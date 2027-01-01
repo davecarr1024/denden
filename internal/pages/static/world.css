@@ -269,6 +269,17 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 /* A name for which there is no such place is not seen, but is still read aloud. */
 .canvas .region.near .point.unroomed .select strong { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .probe.step-name { width: max-content; white-space: nowrap; font-size: 11px; line-height: 1.15; }
+/* The request that is looked at has its place to itself, above what it covers. */
+.canvas .region.near :is(h2, .point.placed, .thing) { z-index: 2; }
+/* A request that it covers steps back: it is very pale, its names are not seen,
+   though still read aloud, and a tap does not choose its steps. That it waits or
+   is in trouble stays at full strength, in its word and its outline. */
+.canvas .region.aside :is(.point, .hex) { opacity: .15; }
+.canvas .region.aside :is(.point strong, .point .sign, h2 > a:first-child, h2 .counts, h2 .left-out, h2 .more, h2 .held) { opacity: 0; }
+.canvas .region.aside :is(.point .select > *, .hex, h2 > a:first-child) { pointer-events: none; }
+.canvas .outlines path.aside:not(.waits, .wrong) { opacity: .3; }
+.canvas .wires a.aside { opacity: .12; }
+.canvas .wires a.aside, .canvas .wires a.aside .hit { pointer-events: none; }
 /* The name of a thing beside them is no larger. */
 [data-size="3"] .thing strong, .region[data-things="3"] .thing strong { font-size: min(11px, calc(11px / var(--scale))); }
 

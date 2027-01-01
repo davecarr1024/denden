@@ -887,10 +887,11 @@ function goHome() {
 
 // Gives the steps and documents of the request that is looked at closely room
 // for their whole names, and moves them apart where the name of a step has none,
-// as far as the window is wide and on nothing of another request. A name that
-// still has no place stays cut below its shape, if it was so and lies on nothing
-// there, and else is not seen. Then all are put where they now stand.
-function makeRoom(titles) {
+// as far as the window is wide. Other requests are not in the way: surround()
+// has those that are covered step back. A name that still has no place stays cut
+// below its shape, if it was so and lies on nothing there, and else is not seen.
+// Then all are put where they now stand.
+function makeRoom() {
   for (const one of scene.regions) {
     const {region, root, own} = one;
     if (!region.classList.contains("near")) continue;
@@ -926,14 +927,10 @@ function makeRoom(titles) {
     if (!names.length) continue;
     const wide = arranged.width - 16;
     const low = Math.max(arranged.left + 8, Math.min(arranged.wide - 8 - wide, centre.x - wide / 2));
-    const elsewhere = [...scene.regions.filter(other => other !== one).flatMap(other => covered(other)), ...titles];
     const meets = (box, some) => some.some(other =>
       box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom);
-    const foreign = box => meets(box, elsewhere);
     const square = ({x, y, radius}) => ({left: x - radius, top: y - radius, right: x + radius, bottom: y + radius});
-    // A name also stays off the edges of the squares of another request's shapes.
-    const shapes = scene.regions.filter(other => other !== one).flatMap(other => other.own.map(square));
-    const clear = box => box.left >= low && box.right <= low + wide && !foreign(box) && !meets(box, shapes);
+    const clear = box => box.left >= low && box.right <= low + wide;
     const across = Math.max(1, Math.min(4, ...own.map(({home, radius}) => {
       const from = home.x - centre.x;
       return from ? (low + (from > 0 ? wide - radius : radius) - centre.x) / from : 4;
@@ -948,14 +945,13 @@ function makeRoom(titles) {
       const boxes = point.below?.map(({x, y, width, height}) =>
         ({left: point.x + x, top: point.y + y, right: point.x + x + width, bottom: point.y + y + height}));
       const others = taken.filter(other => other.of !== point);
-      return boxes?.every(box => !foreign(box) && !meets(box, shapes) && !meets(box, others)) ? boxes : undefined;
+      return boxes?.every(box => !meets(box, others)) ? boxes : undefined;
     };
     // Both ways apart, and only downwards and upwards, the least first.
     let best;
     for (let factor = 1; factor <= 4 && best?.missing !== 0; factor += .25) {
       for (const apart of [[Math.min(factor, across), factor], [1, factor]]) {
         const {missing} = lay(apart, false);
-        if (factor > 1 && own.map(square).some(foreign)) continue;
         if (!best || missing < best.missing) best = {apart, missing};
         if (!missing) break;
       }
@@ -1218,6 +1214,7 @@ function label() {
   // What surround() added before goes, so that the names are placed as if there
   // were none of it.
   scene.canvas.querySelectorAll(".tie").forEach(old => old.remove());
+  scene.canvas.querySelectorAll(".aside").forEach(old => old.classList.remove("aside"));
   for (const {root, things} of scene.regions) {
     for (const thing of things) delete thing.box;
     scene.canvas.querySelector(`.outlines path[data-of="${CSS.escape(root)}"]`)
@@ -1257,27 +1254,22 @@ function label() {
     const full = fullName(link).trim();
     const words = full.split(/\s+/);
     let found = fit(words, block, top, centre.y + ry, clear, within);
-    // The name of the request that is looked at stays at the top. Without room
-    // above its tasks, it goes higher, and surround() has the outline follow.
+    // The name of the request that is looked at stays above all of its tasks and
+    // the lines between them. Without room there, it goes higher, and surround()
+    // has the outline follow.
     if (one.region.classList.contains("near")) {
       const tall = ({lines}) => block.below.reduce((sum, other) => sum + other.height, lines.length * block.height);
-      const highest = Math.min(...boxes.map(box => box.top));
+      // A line bends, and may reach higher than the shapes at its ends.
+      const lines = [...scene.links.values()]
+        .filter(({from, to}) => to.root === one.root && (from.root ?? one.root) === one.root)
+        .map(link => link.paths[1].getBBox().y - 3);
+      const highest = Math.min(...boxes.map(box => box.top), ...lines);
       if (!found || found.y + tall(found) > highest) {
         const wide = width => width <= 2 * rx - 8;
         const above = fit(words, block, 0, 1000, wide, wide);
         if (above) {
-          // Higher up it must not lie on a task of another request. Where one
-          // is in the way, it stays below that, in as many words as have room.
-          const others = measured.filter(other => other.one !== one).flatMap(other => other.boxes);
-          const free = (width, y, high) => wide(width) && y + high <= highest && others.every(box =>
-            centre.x + width / 2 <= box.left || centre.x - width / 2 >= box.right || y + high <= box.top || y >= box.bottom);
-          const y = Math.min(top, highest - tall(above) - 4);
-          const lines = wrap(words, y, block, free);
-          const higher = lines ? {lines, y} : fit(words, block, y, highest, free, free);
-          if (higher) {
-            found = higher;
-            raised.add(name);
-          }
+          found = {...above, y: Math.min(top, highest - tall(above) - 4)};
+          raised.add(name);
         }
       }
     }
@@ -1307,7 +1299,7 @@ function label() {
   const closely = ({one}) => one.region.classList.contains("near");
   const rest = measured.filter(made => !closely(made));
   rest.forEach(entitle);
-  makeRoom(rest.filter(({name}) => !name.parentElement.classList.contains("alone")).map(made => titled(made)[1]));
+  makeRoom();
   for (const made of measured.filter(closely)) {
     made.boxes = covered(made.one);
     entitle(made);
@@ -1455,8 +1447,28 @@ function surround(titles) {
         {round: false, rx: (right - left) / 2, ry: (bottom - top) / 2}, root));
     }
     extents.set(root, {left, right, top, bottom});
+    // Only an outline that grew can cover the cell of another request.
+    if (!held) stepBack(root, {left, right, top, bottom});
     Object.assign(made, {left: Math.min(made.left, left), right: Math.max(made.right, right),
       top: Math.min(made.top, top), bottom: Math.max(made.bottom, bottom)});
+  }
+}
+
+// Has each request whose cell meets what the one that is looked at now covers
+// step back. Nothing of it moves.
+function stepBack(looked, {left, right, top, bottom}) {
+  for (const {region, root} of scene.regions) {
+    if (root === looked) continue;
+    const at = arranged.centres.get(root);
+    const {round, rx, ry} = cell(root);
+    // How far the nearest point of what is covered is from the middle.
+    const x = Math.max(left - at.x, 0, at.x - right);
+    const y = Math.max(top - at.y, 0, at.y - bottom);
+    if (round ? Math.hypot(x / rx, y / ry) >= 1 : x >= rx || y >= ry) continue;
+    const of = CSS.escape(root);
+    for (const drawn of [region, ...scene.canvas.querySelectorAll(`.outlines path[data-of="${of}"], .wires a[data-of="${of}"]`)]) {
+      drawn.classList.add("aside");
+    }
   }
 }
 
@@ -1708,10 +1720,13 @@ function visit(root, tapped) {
   let scale = Math.max(1, all);
   let [x, y] = [(left + right) / 2, (top + bottom) / 2];
   const {region, own} = regions.find(one => one.root === root);
-  // Where not all of it can be seen at that size, the tasks are in the middle.
+  // Where not all of it can be seen at that size, the tasks are in the middle
+  // from side to side, as far as that leaves all of the title in the window.
   if (all < 1) {
-    const middle = places => (Math.min(...places) + Math.max(...places)) / 2;
-    [x, y] = [middle(own.map(point => point.x)), middle(own.map(point => point.y))];
+    const places = own.map(point => point.x);
+    const title = arranged.centres.get(root).x;
+    const slack = Math.max(0, (seen.width - region.querySelector("h2").offsetWidth) / 2 - 4);
+    x = Math.max(title - slack, Math.min(title + slack, (Math.min(...places) + Math.max(...places)) / 2));
   }
   let under;
   for (let tries = 4; ; tries--) {
@@ -1729,7 +1744,16 @@ function visit(root, tapped) {
     // From full size, so that coming less close is not taken for the way back.
     closeIn({scale: 1, x: 0, y: 0, root});
   }
-  if (under) closeIn({...view, y: view.y + under.by, lower: under.by});
+  if (all < 1) {
+    // The title stands at the top of the window, below the link back, and the
+    // rest follows below it.
+    const link = document.querySelector(".everything a")?.getBoundingClientRect();
+    const by = (link ? link.bottom + 4 : viewport.getBoundingClientRect().top) -
+      region.querySelector("h2").getBoundingClientRect().top;
+    closeIn({...view, y: view.y + by, lower: Math.max(0, by)});
+  } else if (under) {
+    closeIn({...view, y: view.y + under.by, lower: under.by});
+  }
   if (tapped) reveal(tapped);
   // A map that is not made larger is no longer scrolled.
   glide(scale === 1 ? `translate(0px, ${-before}px) ${from === "none" ? "" : from}` : from);
@@ -2385,8 +2409,10 @@ document.addEventListener("click", event => {
   settle();
   const box = scene.canvas.getBoundingClientRect();
   const point = new DOMPoint((event.clientX - box.left) / view.scale, (event.clientY - box.top) / view.scale);
-  // A request is where its outline is drawn.
-  const drawn = [...scene.canvas.querySelectorAll(".outlines path")].find(path => path.isPointInFill(point));
+  // A request is where its outline is drawn. One that stepped back gives way.
+  const drawn = [...scene.canvas.querySelectorAll(".outlines path")]
+    .sort((a, b) => a.classList.contains("aside") - b.classList.contains("aside"))
+    .find(path => path.isPointInFill(point));
   if (drawn) visit(drawn.dataset.of);
   else back();
 });
