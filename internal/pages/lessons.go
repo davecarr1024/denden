@@ -95,10 +95,24 @@ type lessonPart struct {
 	// Reader says that whoever asked gets no texts.
 	Reader bool
 	Lines  []lessonLine
+	// Traced says that a request was read for who got a lesson, or that there is
+	// none to read.
+	Traced bool
 	// Before and After are the requests on each side of the first lesson, and
 	// Given is how many of those after it got one.
 	Before, After lessonShares
 	Given         int
+}
+
+// Used is how many of the lessons were given to a request that was read.
+func (p *lessonPart) Used() int {
+	used := 0
+	for _, line := range p.Lines {
+		if len(line.Uses) > 0 {
+			used++
+		}
+	}
+	return used
 }
 
 // lessonShares counts requests, those that needed a repair round after a failed
@@ -128,6 +142,8 @@ type lessonLine struct {
 	// file is.
 	Old, Gone bool
 	Uses      []paceLink
+	// Linked says that the sentence about it leads to its item.
+	Linked bool
 }
 
 // lessons reads the lessons and counts the requests around the first of them.
@@ -243,21 +259,27 @@ func (o *onceReader) countLessons(ctx context.Context, part *lessonPart, first t
 	}
 	names := map[string]string{}
 	requests, complete := o.endedRequests(ctx, ended.Tasks, names, first)
-	part.Partial = part.Partial || !complete || openErr != nil
+	missed := !complete || openErr != nil
 	done := map[string]bool{}
 	for _, r := range requests {
 		done[r.id] = true
 	}
 	var running []lessonRequest
+	read := len(requests)
 	for _, root := range open.GetTasks() {
 		if root.Contract != develop.DevelopChange.Name || task.Final(root.State) || done[root.Id] {
 			continue
 		}
 		names[root.Id] = beginning(textOf(root))
 		r, ok := o.givenTo(ctx, root)
-		part.Partial = part.Partial || !ok
+		if ok {
+			read++
+		}
+		missed = missed || !ok
 		running = append(running, r)
 	}
+	part.Partial = part.Partial || missed
+	part.Traced = read > 0 || !missed
 	requests = slices.Concat(running, requests)
 
 	removed, added := map[string]time.Time{}, map[string]time.Time{}

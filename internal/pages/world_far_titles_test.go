@@ -129,14 +129,16 @@ func TestAHeldRequestKeepsItsWordWhereNamesOverlap(t *testing.T) {
 	w := watch(t, server.URL+"/world")
 	w.Phone(390, 844)
 	w.Wait(`arranged?.width < 390 && document.querySelectorAll(".region.placed h2 .held").length === 2 && ` + rested)
-	// All requests are put in one place, on a map that is drawn smaller.
-	browser.Eval[any](w.Tab, `(() => {
+	// All requests are put in one place, on a map that is drawn smaller. A new
+	// reading draws the map at its own scale again, so this is done in one step
+	// with the look at the names.
+	w.Wait(`(() => {
 		const middle = arranged.centres.get("job");
 		for (const root of arranged.centres.keys()) arranged.centres.set(root, middle);
 		whole.scale = .5;
 		apply();
+		return document.querySelector('.region[data-root="other"] h2').matches(".unnamed") &&
+			[...document.querySelectorAll(".region h2 .held")].every((word) =>
+				word.offsetWidth > 1 && getComputedStyle(word.closest("h2")).opacity !== "0");
 	})()`)
-	w.Wait(`document.querySelector('.region[data-root="other"] h2').matches(".unnamed") &&
-		[...document.querySelectorAll(".region h2 .held")].every((word) =>
-			word.offsetWidth > 1 && getComputedStyle(word.closest("h2")).opacity !== "0")`)
 }

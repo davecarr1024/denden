@@ -847,11 +847,16 @@ all for what it reads besides that table's items.
 failures, who used it, and whether repairs became rarer. It is read from the lessons in
 Knowledge and the recorded tasks. No model is asked, and looking changes nothing.
 
-**The list** has each lesson, the one learned last first: the file, the tests, the commit that
-passed after the repair with a link to its task, how often it was learned, and the requests
-whose writers were given any version of it. A lesson is no longer given if it was not learned
-again for 90 days, or its file is gone. The server has no list of the files on `main`, so it
-knows a file is gone only from a change that Denden landed itself and that deleted or renamed
+**The list** has each lesson, the one learned last first. Above it stands how many of the
+lessons were given to a request that was read, unless no request could be read for it.
+Each lesson's line is one sentence in the words of *What keeps going wrong* on Knowledge:
+changing this file broke these tests, and how often it was learned. The line also says to how
+many requests it was given, if to any, and if it is no longer given, why. A tap opens the rest:
+the commit that passed after the repair with a link to its task, when it was learned last,
+that it is still given, unless the lesson cannot be read, and the requests whose writers were
+given any version of it. An opened lesson stays open when the page reads anew. A lesson is no
+longer given if it was not learned again for 90 days, or its file is gone. The server has no
+list of the files on `main`, so it knows a file is gone only from a change that Denden landed itself and that deleted or renamed
 it.
 
 **Two numbers** count requests for a change, each once, as a share with its count: those that
