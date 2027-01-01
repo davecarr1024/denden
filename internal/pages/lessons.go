@@ -95,10 +95,23 @@ type lessonPart struct {
 	// Reader says that whoever asked gets no texts.
 	Reader bool
 	Lines  []lessonLine
+	// Traced says that the requests were looked through for who got a lesson.
+	Traced bool
 	// Before and After are the requests on each side of the first lesson, and
 	// Given is how many of those after it got one.
 	Before, After lessonShares
 	Given         int
+}
+
+// Used is how many of the lessons were given to a request that was read.
+func (p *lessonPart) Used() int {
+	used := 0
+	for _, line := range p.Lines {
+		if len(line.Uses) > 0 {
+			used++
+		}
+	}
+	return used
 }
 
 // lessonShares counts requests, those that needed a repair round after a failed
@@ -128,6 +141,8 @@ type lessonLine struct {
 	// file is.
 	Old, Gone bool
 	Uses      []paceLink
+	// Linked says that the sentence about it leads to its item.
+	Linked bool
 }
 
 // lessons reads the lessons and counts the requests around the first of them.
@@ -241,6 +256,7 @@ func (o *onceReader) countLessons(ctx context.Context, part *lessonPart, first t
 		part.Partial = true
 		return
 	}
+	part.Traced = true
 	names := map[string]string{}
 	requests, complete := o.endedRequests(ctx, ended.Tasks, names, first)
 	part.Partial = part.Partial || !complete || openErr != nil
