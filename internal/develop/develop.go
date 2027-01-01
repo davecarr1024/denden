@@ -757,12 +757,15 @@ func Sparable(task func(string) *taskv1.Task, t *taskv1.Task) bool {
 }
 
 // keepsFirst reports whether a reason why a change is not ordinary keeps it with the first
-// provider. Only an approval that a model gives does not, unless it is of a contract. Any
+// provider. Only an approval that a model gives does not, unless it is of a contract. Who
+// approves what is internal/approval's to say, and a person approves the list of published
+// contracts and every migration. Any
 // other reason does, also one that is worded in a way not known here.
 func keepsFirst(reason string) bool {
 	for _, step := range []approval.Step{approval.Model, approval.StrongerModel} {
 		if why, found := strings.CutPrefix(reason, "a "+step.String()+" has to approve it: "); found {
-			return strings.HasPrefix(why, "proto/") || strings.HasPrefix(why, "gen/")
+			file, _, _ := strings.Cut(why, ": ")
+			return workspace.Generates([]string{file}) // A contract, which code is made from.
 		}
 	}
 	return true
