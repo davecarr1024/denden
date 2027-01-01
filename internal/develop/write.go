@@ -116,10 +116,16 @@ func (w Writer) fixChange(ctx context.Context, t *work.Task, in *changev1.FixCha
 	facts := asked(in.Patch.GetRequest())
 	facts["title"], facts["explanation"], facts["log"] = in.Patch.GetTitle(), in.Patch.GetExplanation(), in.Checked.GetLog()
 	facts["findings"] = findings(in.Findings)
-	if w.Answerer != nil {
-		facts["diff"] = in.Patch.GetDiff()
+	diff := in.Patch.GetDiff()
+	facts["changed_lines"] = changedLines(diff)
+	// The log alone does not say it: a failed check may have left none.
+	facts["check_failed"] = in.Checked.GetResult() == changev1.Checked_RESULT_FAILED
+	// An editor has only the files of the head, and the diff tells it what the base
+	// holds, without which it could not take a change back.
+	if w.Answerer != nil || len(diff) <= materialLimit && w.mayAsk(diff) {
+		facts["diff"] = diff
 	} else {
-		w.addDeleted(in.Patch.GetDiff(), facts)
+		w.addDeleted(diff, facts)
 	}
 	patch, err := w.edit(ctx, t, in.Patch.GetRequest(), nil, in.Checked.GetHead().GetRepository().GetCommit(), publish.LessonHints(in.Lessons)+fixPrompt, facts)
 	if err != nil {
@@ -129,6 +135,26 @@ func (w Writer) fixChange(ctx context.Context, t *work.Task, in *changev1.FixCha
 		return work.Return(in.Patch)
 	}
 	return work.Return(patch)
+}
+
+// changedLines counts the lines that a patch adds and removes, without those of
+// gen/, which is made again from contracts.
+func changedLines(diff string) int {
+	count, generated, inside := 0, false, false
+	for line := range strings.Lines(diff) {
+		switch {
+		case strings.HasPrefix(line, "diff --git "):
+			// git quotes an unusual name.
+			name := strings.TrimPrefix(strings.TrimPrefix(line, "diff --git "), `"`)
+			generated, inside = strings.HasPrefix(name, "a/gen/"), false
+		case strings.HasPrefix(line, "@@ "):
+			// Before the first of these, signs start the names of the file.
+			inside = true
+		case inside && !generated && (line[0] == '+' || line[0] == '-'):
+			count++
+		}
+	}
+	return count
 }
 
 // addDeleted gives an editor what a patch deleted, which is not among its files,
