@@ -219,8 +219,9 @@ Of [the world's direction](world.md#order-of-work) these pieces are open: things
 cell, a lock that keeps the view where I put it, a tint for each kind of work, and a map that says since when it is cut off.
 
 Denden's first [daily look](design-reviews.md) at its own design, on 1 January, found three things. An earlier child with another
-contract was taken for the right one, which is repaired. A change lands when there is no way to ask about a hold, which #577 ends.
-The choice of work on a chance failure asks Git from inside the loop that starts everything else, which waits for #518.
+contract was taken for the right one, which is repaired. A publisher set up without a way to
+ask about a hold would land what is held, which #577 ends; the server always gives it one.
+The choice of work on a chance failure asks Git from inside the loop that starts everything else, which waits for #518 and the request above.
 
 <a name="knowledge-in-pieces"></a>
 ## Knowledge In Pieces
@@ -251,6 +252,9 @@ if it changes neither `scripts/` nor a guarded folder:
   plan of the evening before. A test now stops that in GitHub's check, and there is room again. An item for each document
   belongs to row 7.
 - `den.sh heartbeat` accepts an address with a bad port.
+- Three leftovers around the choice of work, which go with #535: `TestADeskThatCannotFindOutWhatToReviewTriesAgain` loses
+  one read, and the choice now uses that up; the [names that a status answer shows](design.md#asking-on-github) in the
+  design do not match `madeName`; and [watching](watching.md) says that a finding is always something that failed.
 - Giving up a task that the month's budget held adds up the month once for each such task, under the lock of
   paid claims (#455). It matters only under a budget for a paid API, and there is none.
 - The second question of a writer: the room for that question is an estimate. A guide is kept read-only
@@ -290,7 +294,7 @@ Since [the last one](retrospective-first-landings.md), in the order in which the
   together costs one check instead of many.
 - Requests that listed every wish got hundreds of lines for small problems. Ask for the simplest
   bound. Nothing in the loop says *too big for the problem*. On 1 January one folded line on Bootstrap grew to
-  548 lines in five rounds (#567), and each finding was right about machinery that nobody needed. Asked again with a limit
+  548 lines in four rounds (#567), and nearly all findings were about machinery that nobody needed. Asked again with a limit
   of 150 lines and no reading of its own, it landed by itself.
 - Findings of the second review alone started no repair.
 - Both reviewers missed that a trial copy of Den, with its real data, would alert the real phone.
