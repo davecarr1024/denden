@@ -10,7 +10,9 @@ source "$(dirname "$0")/lib.sh"
 lock_checkout
 
 production="$(scripts/production-packages.sh | paste -sd,)"
-tests=(go test -race -tags integration -count=1 -covermode=atomic -coverpkg="$production")
+# Go ends what hangs after this time and names the test. GitHub ends the whole job after
+# ten minutes, and then nobody learns which one it was.
+tests=(go test -timeout 8m -race -tags integration -count=1 -covermode=atomic -coverpkg="$production")
 if [ "$part" = compile ]; then
   "${tests[@]}" -exec true ./... >/dev/null
   exit
