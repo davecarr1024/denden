@@ -134,8 +134,7 @@ cover, today none. Denden cannot change that file.
    `make submit` refuses a session's change without them, or with a `fail` of a rule that
    blocks. A break of one under `rules` counts as its `rank` says. **Reviewers of a change
    that Denden wrote only read it,** and the request for the review says so. A reviewer
-   whose
-   quota is used up is recorded as *skipped*, never as completed, and is not asked again
+   whose quota is used up is recorded as *skipped*, never as completed, and is not asked again
    to get around the limit.
 
    From the second round on, `make review NOTES=file` tells Codex what was found

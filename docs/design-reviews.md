@@ -115,8 +115,8 @@ The first row would do most: it takes away a fault that reviews found again and 
 
 **Open: authority at the effect.** A contract lists the effects that it is permitted, and a child may
 not declare more than its parent. But the service that makes the change does not look at that list: it
-knows only the kind of worker that calls. `RecordHelp` declares no effect and writes to Knowledge all
-the same. Knowledge is to refuse a write unless the contract of the calling attempt permits it. That is
+knows only the kind of worker that calls. So `RecordHelp`, which declares that it writes to Knowledge,
+could do so just as well if it declared nothing. Knowledge is to refuse a write unless the contract of the calling attempt permits it. That is
 being built, apart from the rules above.
 
 ## 31 December 2026
