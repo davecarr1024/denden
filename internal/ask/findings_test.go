@@ -116,7 +116,7 @@ func TestTheOwnerIsAskedOnceAboutWhatTwoRepairsDidNotEnd(t *testing.T) {
 			// Before the failures, since Denden may ask as soon as they have ended.
 			proposal("wait")
 		}
-		p.fails(n+2)
+		p.fails(n + 2)
 		p.later(time.Hour)
 	}
 	cancel := func(id string) {
@@ -184,7 +184,7 @@ func TestAFindingIsGivenUpAlsoWhileThePlansRunOut(t *testing.T) {
 		if n == 1 {
 			p.used("claude-plan", "weekly", 60, 0)
 		}
-		p.fails(n+2)
+		p.fails(n + 2)
 		p.later(time.Hour)
 	}
 	eventually.Within(t, 30*time.Second, "the owner to be asked", func() error {
