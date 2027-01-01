@@ -81,8 +81,17 @@ func TestATrackpadsPinchStillLeadsByAZoomByHalf(t *testing.T) {
 	tab.Arrives("/world")
 }
 
-func TestAStoppedWayToTheOtherPageLeavesTheMapToZoom(t *testing.T) {
-	t.Parallel()
+// keptSmall is JavaScript for whether a movement has led away and what matches
+// is still as small or large, and as pale, as it made it, for five seconds.
+func keptSmall(selector string) string {
+	return fmt.Sprintf(`gone && window.expiry === 5000 && %s < .66 && !!document.querySelector(%q).style.scale`,
+		opacityOf(selector), selector)
+}
+
+// stoppedWays opens the world, which has a plan farther out. The page whose path
+// is stored in withheld never comes, and answered says that it was asked for.
+func stoppedWays(t *testing.T) (tab *browser.Tab, withheld *atomic.Value, answered <-chan struct{}) {
+	t.Helper()
 	changes := arriving{arrived: &atomic.Int32{}, rewritten: &atomic.Bool{}}
 	for i := range changes.documents {
 		changes.documents[i] = planDocuments(t, planOrderText, planStandsText)
@@ -98,19 +107,76 @@ func TestAStoppedWayToTheOtherPageLeavesTheMapToZoom(t *testing.T) {
 	// without content does that. The load cannot be held and then stopped by a
 	// script, since the browser runs none for a test while another page loads.
 	// What the script of a page reads is not withheld.
-	var withheld atomic.Value
+	withheld = &atomic.Value{}
 	withheld.Store("")
-	answered := make(chan struct{}, 8)
+	asked := make(chan struct{}, 8)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == withheld.Load() && strings.Contains(r.Header.Get("Accept"), "text/html") {
 			w.WriteHeader(http.StatusNoContent)
-			answered <- struct{}{}
+			asked <- struct{}{}
 			return
 		}
 		handler.ServeHTTP(w, r)
 	}))
 	t.Cleanup(server.Close)
-	tab := browser.Open(t, server.URL+"/world")
+	return browser.Open(t, server.URL+"/world"), withheld, asked
+}
+
+// askedFor waits until the page at a path was asked for, and fails the test if a
+// movement did not lead there.
+func askedFor(t *testing.T, answered <-chan struct{}, path string) {
+	t.Helper()
+	select {
+	case <-answered:
+	case <-time.After(30 * time.Second):
+		t.Fatalf("%s was not asked for", path)
+	}
+}
+
+// shownAgain is JavaScript that shows the page again as the browser does with one
+// that it kept whole, and says whether what matches is as before at once.
+func shownAgain(selector string) string {
+	return fmt.Sprintf(`(() => {
+		dispatchEvent(new PageTransitionEvent("pageshow", {persisted: true}));
+		const node = document.querySelector(%q);
+		return !gone && !staying && !waiting && !node.style.opacity && !node.style.scale &&
+			node.getAnimations().length === 0;
+	})()`, selector)
+}
+
+func TestAPageThatWasKeptWholeIsAsBeforeAtOnce(t *testing.T) {
+	t.Parallel()
+	tab, withheld, answered := stoppedWays(t)
+	tab.Phone(390, 844)
+	tab.Wait(worldShown)
+	browser.Eval[any](tab, holdingTurns)
+	at := tab.Middle(".viewport")
+
+	withheld.Store("/plan")
+	tab.Pinch(at, 260, 170)
+	askedFor(t, answered, "/plan")
+	tab.Wait(`fingers.size === 0 && !!staying && ` + keptSmall(".viewport"))
+	if !browser.Eval[bool](tab, shownAgain(".viewport")) {
+		t.Error("the world was not as before at once")
+	}
+	withheld.Store("")
+	tab.Pinch(at, 260, 170)
+	tab.Arrives("/plan")
+
+	tab.Wait(`!!document.querySelector(".planned .plan-cells")`)
+	browser.Eval[any](tab, holdingTurns)
+	withheld.Store("/world")
+	tab.Pinch(tab.Middle(".plan-cells"), 170, 260)
+	askedFor(t, answered, "/world")
+	tab.Wait(`!!waiting && !!staying && ` + keptSmall(".plan-cells"))
+	if !browser.Eval[bool](tab, shownAgain(".plan-cells")) {
+		t.Error("the plan was not as before at once")
+	}
+}
+
+func TestAStoppedWayToTheOtherPageLeavesTheMapToZoom(t *testing.T) {
+	t.Parallel()
+	tab, withheld, answered := stoppedWays(t)
 	tab.Resize(1440, 900)
 	tab.Wait(worldShown)
 	browser.Eval[any](tab, holdingTurns)
@@ -118,19 +184,39 @@ func TestAStoppedWayToTheOtherPageLeavesTheMapToZoom(t *testing.T) {
 	// The movement led away, and its page was asked for. Then the wheel rests.
 	rest := func() {
 		tab.Wait(`gone`)
-		<-answered
+		askedFor(t, answered, withheld.Load().(string))
 		browser.Eval[any](tab, `end()`)
 	}
 
-	withheld.Store("/plan")
-	for range 4 {
-		tab.Wheel(at, 100)
+	// The movement is over, and the map stays as it was until the wait is over.
+	leadAway := func(selector string, at browser.Point, down float64) {
+		for range 4 {
+			tab.Wheel(at, down)
+		}
+		rest()
+		if !browser.Eval[bool](tab, keptSmall(selector)) {
+			t.Errorf("%s did not stay while the other page had not come", selector)
+		}
 	}
-	rest()
+
+	withheld.Store("/plan")
+	leadAway(".viewport", at, 100)
+	browser.Eval[any](tab, `expire()`)
 	tab.Wait(sprung)
+	// A new turn of the wheel does not wait for that. One that goes outwards
+	// again is not painted over by the way back.
+	leadAway(".viewport", at, 100)
+	browser.Eval[any](tab, `addEventListener("wheel", () => {
+		window.painting = document.querySelector(".viewport").getAnimations().length;
+	}, {once: true})`)
+	tab.Wheel(at, 100)
+	tab.Wait(`window.painting === 0 && !gone && ` + opacityOf(".viewport") + ` < 1`)
+	browser.Eval[any](tab, `end()`)
+	tab.Wait(sprung)
+	leadAway(".viewport", at, 100)
 	withheld.Store("")
 	tab.Wheel(at, -100)
-	tab.Wait(closerMap)
+	tab.Wait(`!gone && ` + closerMap)
 	browser.Eval[any](tab, `end()`)
 	tab.Wheel(at, 100)
 	tab.Wait(worldShown)
@@ -144,15 +230,64 @@ func TestAStoppedWayToTheOtherPageLeavesTheMapToZoom(t *testing.T) {
 	browser.Eval[any](tab, holdingTurns)
 	cells := tab.Middle(".plan-cells")
 	withheld.Store("/world")
-	for range 4 {
-		tab.Wheel(cells, -100)
-	}
-	rest()
+	leadAway(".plan-cells", cells, -100)
+	browser.Eval[any](tab, `expire()`)
 	tab.Wait(`!gone && !document.querySelector(".plan-cells").style.opacity`)
 	withheld.Store("")
 	for range 4 {
 		tab.Wheel(cells, -100)
 	}
+	tab.Arrives("/world")
+}
+
+func TestAPinchThatLedAwayLeavesTheMapSmallUntilATouch(t *testing.T) {
+	t.Parallel()
+	tab, withheld, answered := stoppedWays(t)
+	tab.Phone(390, 844)
+	tab.Wait(worldShown)
+	browser.Eval[any](tab, holdingTurns)
+	at := tab.Middle(".viewport")
+
+	withheld.Store("/plan")
+	tab.Pinch(at, 260, 170)
+	askedFor(t, answered, "/plan")
+	// The fingers are lifted, and the page has not come.
+	tab.Wait(`fingers.size === 0 && ` + keptSmall(".viewport"))
+	browser.Eval[any](tab, `expire()`)
+	tab.Wait(sprung)
+	withheld.Store("")
+	tab.Pinch(at, 260, 170)
+	tab.Arrives("/plan")
+
+	tab.Wait(`!!document.querySelector(".planned .plan-cells")`)
+	browser.Eval[any](tab, holdingTurns)
+	withheld.Store("/world")
+	tab.Pinch(tab.Middle(".plan-cells"), 170, 260)
+	askedFor(t, answered, "/world")
+	tab.Wait(keptSmall(".plan-cells"))
+	// A reading, which would draw the map anew at its full size, waits.
+	tab.Wait(`!!waiting`)
+	if !browser.Eval[bool](tab, keptSmall(".plan-cells")) {
+		t.Error("a reading drew the plan anew while the world had not come")
+	}
+	// A new touch on a row brings the map back and opens it. The reading waits
+	// while the finger is down, however long, and then is taken.
+	const first = `.plan-cells li[value="1"] > details`
+	browser.Eval[any](tab, holdingFingers)
+	tab.Tap(tab.Middle(first + ` > summary`))
+	tab.Wait(`!gone && document.querySelector('` + first + `').open`)
+	if !browser.Eval[bool](tab, `(paused(), !!waiting)`) {
+		t.Error("a reading drew the plan anew under the finger")
+	}
+	browser.Eval[any](tab, liftingFingers)
+	if !browser.Eval[bool](tab, `(paused(), !waiting)`) {
+		t.Error("the reading was not taken after the finger was lifted")
+	}
+	tab.Press("\u001b")
+	tab.Wait(`!document.querySelector('` + first + `').open && !history.state?.panel &&
+		!document.querySelector(".plan-cells").style.opacity`)
+	withheld.Store("")
+	tab.Pinch(tab.Middle(".plan-cells"), 170, 260)
 	tab.Arrives("/world")
 }
 

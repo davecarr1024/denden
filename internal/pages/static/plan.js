@@ -79,7 +79,7 @@
   addEventListener("pageshow", event => {
     if (!event.persisted) return;
     turning = pinch = undefined;
-    spring(map());
+    spring(map(), true);
   });
 
   const close = () => {

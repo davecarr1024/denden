@@ -1556,12 +1556,13 @@ function back() {
 let zooming; // The wait for a zoom to rest, while the map is zoomed.
 const pause = 200; // So long without a movement, and a zoom rests.
 
-// A reading that comes while the map is zoomed waits for the rest, and only the
+// A reading that comes while the map is zoomed waits for the rest, and one that
+// comes while the other page loads waits until the map is as before. Only the
 // newest is kept. It is taken from live.js before it changes anything.
 const takeReading = display;
 let waiting;
 display = (...reading) => {
-  if (zooming === undefined) takeReading(...reading);
+  if (zooming === undefined && !gone) takeReading(...reading);
   else waiting = reading;
 };
 
@@ -1569,11 +1570,13 @@ display = (...reading) => {
 function endZoom() {
   if (zooming === undefined) return;
   // Two fingers that hold a pull have not come to rest. A reading, which would
-  // draw the map anew at its full size, goes on waiting.
-  if (fingers.size > 1 && pinch.pulled > 1) return moving();
+  // draw the map anew at its full size, goes on waiting. So it does while the
+  // press that brought the map back is down, which would lose what it is on.
+  if (pressing || (fingers.size > 1 && pinch.pulled > 1)) return moving();
   clearTimeout(zooming);
   zooming = undefined;
-  apply();
+  if (scene) apply(); // The plan has none.
+  if (gone) return; // A reading would draw the map anew at its full size.
   const reading = waiting;
   waiting = undefined;
   if (reading) takeReading(...reading);
@@ -1617,26 +1620,59 @@ let gone = false; // Whether this movement has led to the other page.
 // becomes paler, as far as the way to the other page is gone. With less motion
 // it only becomes paler.
 function lean(node, pulled, by, far = enough) {
+  // A way back that is still on its way would be painted over this movement.
+  for (const springing of node.getAnimations()) springing.cancel();
   const part = Math.min(1, Math.log(pulled) / Math.log(far));
   node.style.opacity = 1 - .35 * part;
   node.style.scale = reduced.matches ? "" : 1 + by * part;
 }
 
-// A movement that stopped early is undone.
-function spring(node) {
+// A movement that stopped early is undone. A page that is shown again is undone
+// atOnce, so that nobody sees it come back.
+function spring(node, atOnce) {
   if (!node?.style.opacity) return;
   const {opacity, scale} = node.style;
   node.style.opacity = node.style.scale = "";
-  if (!reduced.matches) {
+  if (!atOnce && !reduced.matches) {
     node.animate({opacity: [opacity, 1], scale: [scale || 1, 1]}, {duration: 300, easing: "ease-out", id: "move"});
   }
 }
 
-// The movement is over. Nothing says that a reader has stopped the loading of
-// the other page, so the map is as before, and the next movement tries anew.
+let staying; // The map that stays leaned while the other page loads, and its wait.
+const longestLoad = 5000;
+
+// The movement is over. One that led away leaves the map as it is, so that it
+// does not look as if it had failed.
 function release(node) {
+  if (!gone) spring(node);
+  else staying ??= {node, timer: setTimeout(comeBack, longestLoad)};
+}
+
+// Nothing says that a reader has stopped the loading of the other page. So after
+// a while, or at the next touch, press or turn of the wheel, the map is as
+// before, and a movement tries anew.
+function comeBack(event) {
+  const {node, timer} = staying;
+  clearTimeout(timer);
+  staying = undefined;
   gone = false;
   spring(node);
+  pressing = event?.type === "pointerdown";
+  // Not at once, which could take what was just touched from under the finger.
+  if (waiting) moving();
+}
+let pressing = false; // Whether the press that brought the map back is still down.
+// Heard before the map hears it, on the world and on the plan.
+for (const type of ["pointerdown", "wheel"]) {
+  document.addEventListener(type, event => { if (staying) comeBack(event); }, {capture: true, passive: true});
+}
+// The wait for the rest starts anew where the press ends.
+for (const type of ["pointerup", "pointercancel"]) {
+  document.addEventListener(type, () => {
+    if (!pressing) return;
+    pressing = false;
+    if (zooming !== undefined) moving();
+  }, {capture: true, passive: true});
 }
 
 // Goes where a link leads. The entry of an open panel gives way to it.
@@ -1677,7 +1713,11 @@ addEventListener("pageshow", event => {
   if (!event.persisted) return;
   turning = undefined;
   fingers.clear();
-  release(scene?.viewport);
+  waiting = undefined; // What was read before it was left is old by now.
+  pressing = false;
+  spring(staying?.node ?? scene?.viewport, true);
+  if (staying) comeBack();
+  gone = false;
 });
 
 // Where the name of a request lies under the link back, which lies over a corner
