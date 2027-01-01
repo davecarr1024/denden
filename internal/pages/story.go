@@ -9,6 +9,7 @@ import (
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/authority"
+	"github.com/davecarr1024/denden/internal/pace"
 	"github.com/davecarr1024/denden/internal/story"
 	"github.com/davecarr1024/denden/internal/task"
 )
@@ -46,7 +47,7 @@ type went struct {
 
 // howItWent makes the lines of a request from its story. The map gives no
 // transitions, and its lines leave out what only they record.
-func howItWent(r request, transitions []*taskv1.Transition) *went {
+func howItWent(r request, transitions []*taskv1.Transition, holds []pace.Span) *went {
 	nodes := map[string]*node{}
 	var tasks []*taskv1.Task
 	for _, n := range r.All {
@@ -77,6 +78,8 @@ func howItWent(r request, transitions []*taskv1.Transition) *went {
 		var took time.Duration
 		var models []string
 		var handedOn, worked, looked, timed bool
+		var onHold time.Duration
+		onHoldOpen := false
 		waited := map[story.WaitKind]time.Duration{}
 		var kinds []story.WaitKind
 		open := map[story.WaitKind]bool{}
@@ -118,6 +121,11 @@ func howItWent(r request, transitions []*taskv1.Transition) *went {
 				end, open[part.Wait] = timestamppb.New(r.ReadAt), true
 			}
 			if d, ok := between(part.Began, end); ok {
+				// What was held did not wait for a worker.
+				if part.Wait == story.ForWorker {
+					held, still := heldWithin(holds, part.Began.AsTime(), end.AsTime())
+					d, onHold, onHoldOpen = d-held, onHold+held, onHoldOpen || still
+				}
 				if !slices.Contains(kinds, part.Wait) {
 					kinds = append(kinds, part.Wait)
 				}
@@ -149,6 +157,13 @@ func howItWent(r request, transitions []*taskv1.Transition) *went {
 				line.Waited = append(line.Waited, said+" for "+string(kind))
 			}
 		}
+		if onHold > longWait {
+			said := duration(onHold)
+			if onHoldOpen {
+				said = soFar(onHold)
+			}
+			line.Waited = append(line.Waited, said+" on hold")
+		}
 		if p.How == "failed" || p.How == "cancelled" {
 			line.Ended = p.How
 			if p.Reason != taskv1.Reason_REASON_UNSPECIFIED && p.Reason != taskv1.Reason_REASON_CANCELLED {
@@ -163,6 +178,27 @@ func howItWent(r request, transitions []*taskv1.Transition) *went {
 		made.Steps = append(made.Steps, line)
 	}
 	return made
+}
+
+// heldWithin is how much of a span a request was held, and whether it still is
+// at the end of the span.
+func heldWithin(holds []pace.Span, from, to time.Time) (held time.Duration, still bool) {
+	for _, h := range holds {
+		began, ended := h.From, h.To
+		if ended.IsZero() {
+			ended = to
+		}
+		if began.Before(from) {
+			began = from
+		}
+		if ended.After(to) {
+			ended = to
+		}
+		if ended.After(began) {
+			held, still = held+ended.Sub(began), still || h.To.IsZero()
+		}
+	}
+	return held, still
 }
 
 // answered is what a person answered, if that is recorded.

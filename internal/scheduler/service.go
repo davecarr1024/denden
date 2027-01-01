@@ -355,8 +355,11 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 				untried[rest.ID] = true
 			}
 		}
-		// A failure is logged, and the claim has been made all the same.
-		_ = s.giveUp(ctx, unpaid, untried)
+		// Ending a task of the claimed one's own request could cancel what was just
+		// claimed, so the next look does that. A failure is logged, and the claim
+		// has been made all the same.
+		others := slices.DeleteFunc(unpaid, func(id string) bool { return task.Root(id) == task.Root(claimed.Id) })
+		_ = s.giveUp(ctx, others, untried)
 		return connect.NewResponse(&taskv1.ClaimResponse{
 			Task:          claimed,
 			Lease:         &taskv1.Lease{Task: claimed.Id, Attempt: int32(len(claimed.Attempts))},

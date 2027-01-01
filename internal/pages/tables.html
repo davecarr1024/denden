@@ -126,7 +126,7 @@ first fold in #input and in #timeline. */}}{{define "execution"}}
 <h2>What keeps going wrong</h2>
 {{with .Breaking}}<h3>What breaks most often</h3>
 {{if .Unread}}<p class="none">Denden cannot read its lessons now.</p>
-{{else if .Lines}}<ul>{{range .Lines}}<li>{{$ref := .Ref}}{{with .Lesson}}Changing <a href="{{itemlink $ref}}">{{text .File}}</a> broke {{range $i, $test := .Tests}}{{if $i}}, {{end}}{{text $test}}{{end}}{{else}}<a href="{{itemlink $ref}}">A lesson that cannot be read now</a>{{end}}: learned {{.Ref.Version}} times, last {{template "time" .Learned}}.</li>
+{{else if .Lines}}<ul>{{range .Lines}}<li>{{template "broke" .}}, last {{template "time" .Learned}}.</li>
 {{end}}</ul>
 {{else}}<p class="none">No lesson learned in the last 90 days was learned twice; {{.Once}} {{if eq .Once 1}}was{{else}}were{{end}} learned once.</p>
 {{end}}<p><a href="/bootstrap#lessons">Bootstrap says whether repairs became rarer, and which lessons are no longer given.</a></p>

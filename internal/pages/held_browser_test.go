@@ -151,6 +151,8 @@ func TestHoldsThatCannotBeReadAreNotTakenForNone(t *testing.T) {
 		_, body := pageFor(t, api, "ann", path)
 		shows(t, body, "What holds work back is not known now.")
 	}
+	_, story := pageFor(t, api, "ann", "/task?id=job")
+	shows(t, story, "Whether a wait was a hold is not known now.")
 	if !pages.Needs(s.tasks, nil, api.Holdings)(t.Context()).QuestionsUnknown {
 		t.Error("counted without knowing what is held")
 	}

@@ -79,14 +79,15 @@ function replace(html, compared) {
   const href = main.contains(document.activeElement) && document.activeElement.getAttribute("href");
   const same = () => [...main.querySelectorAll("a")].filter((a) => a.getAttribute("href") === href);
   const index = same().indexOf(document.activeElement);
-  // The map and its inspector stay scrolled to where the reader had them.
-  const panes = () => [...main.querySelectorAll(".viewport, aside")];
+  // The map and its inspector stay scrolled to where the reader had them, and so
+  // do the cells of the plan and their rows.
+  const panes = () => [...main.querySelectorAll(".viewport, aside, .plan-cells, .plan-row")];
   const scrolled = panes().map((pane) => [pane.scrollLeft, pane.scrollTop]);
   document.dispatchEvent(new Event("pagereplace"));
   // What the reader opened of a project document stays open. It is found by its
   // words, so that no other entry opens in its place when the document changes.
   // So does the fold of a case of trouble, which is known by its key.
-  const read = () => [...main.querySelectorAll('#goal details, #outside details, details[data-fold^="trouble "]')];
+  const read = () => [...main.querySelectorAll('#goal details, #outside details, .plan-cells details, details[data-fold^="trouble "]')];
   // A principle and a folded part are known by name, as what they say changes.
   const known = (part) => part.dataset.principle || part.dataset.fold || part.textContent;
   const opened = new Set(read().filter((part) => part.open).map(known));

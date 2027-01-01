@@ -1,7 +1,7 @@
 # What Den Needs To Know
 
 See [document sync](knowledge-sync.md) for what is implemented.
-This is the migration checklist for [the bootstrap proof](roadmap.md#the-goal).
+This is the migration checklist for [the bootstrap proof](roadmap.md#roadmap-the-goal).
 A copy of a file proves only that it could be read. For each row, check whether
 a fresh worker can find the right version, apply it, show its evidence and
 recover after a restart without asking a development session.

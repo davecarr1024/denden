@@ -142,7 +142,7 @@ func (p pages) breaking(ctx context.Context, kept []*knowledgev1.VersionSummary,
 		case summary.Ref.Version == 1:
 			board.Once++
 		default:
-			board.Lines = append(board.Lines, lessonLine{Ref: summary.Ref, Learned: summary.RecordedAt})
+			board.Lines = append(board.Lines, lessonLine{Ref: summary.Ref, Learned: summary.RecordedAt, Linked: true})
 		}
 	}
 	slices.SortStableFunc(board.Lines, func(a, b lessonLine) int {

@@ -44,3 +44,6 @@ func (b *Tab) Close() {
 		b.t.Fatal(err)
 	}
 }
+
+// ByHand sends one input as the methods of a hand do.
+func (b *Tab) ByHand(send func(context.Context) error) error { return b.byHand(send) }

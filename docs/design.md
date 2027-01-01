@@ -139,11 +139,11 @@ A view answers: has this contract already been fulfilled for these inputs?
   implementation's values are withdrawn.
   A caller storing a new value names the latest retirement it has seen, so that
   repeating an old request never brings a withdrawn value back.
-- **Every answer explains itself:** reused, or computed because no view matched
-  or the match had been retired.
+- **A lookup explains itself:** a view to reuse, or none because reuse is not
+  allowed, no view matched, or the match had been retired.
 
-Programs can also call `view.Get` in process. The scheduler uses the same
-stored views. Two unfinished tasks can still do the same work.
+The scheduler uses the same stored views. Two unfinished tasks can still do the
+same work.
 
 <a name="the-contract-rule"></a>
 ## The Contract Rule
@@ -156,7 +156,7 @@ This is the hard requirement that everything else must fit:
 It has these consequences:
 
 - **Values are checked, not trusted.** The layer that accepts a value checks
-  it: Views for in-process work, the scheduler for tasks. A value that does not
+  it: Views for a value stored in them, the scheduler for tasks. A value that does not
   match the output type is rejected and counts as a failure. A contract can also
   state a rule that ties the value to its input, such as that every finding
   quotes a claim. It is checked in the same place, whoever made the value. A
@@ -300,8 +300,9 @@ An upgrade then does not wait for them. The program proves this itself, from the
 shape it keeps of each published version (`internal/contract/shapes.txt`) and
 from its own types. A changed or removed field, a new field in a oneof or with
 options, a changed enum or method, and a version raised only because something
-means something else are all refused, and the upgrade waits as before. So does
-one from a version published before the shapes were kept.
+means something else are all refused, also if a later version adds something, and
+the upgrade waits as before. So does one from a version published before the
+shapes were kept.
 
 The shapes say nothing about code. Whoever adds a field sees to it that a task
 without it means what it meant before. Views are not carried: a value is reused
@@ -1249,6 +1250,10 @@ and hands off to the last.
    with the reviewer's provider, and `LandChange` takes the provider of a review from that
    alone, so two answers of one provider never count as two.
 3. `CombineFindings` puts both lists together and leaves out nothing.
+
+Each review question starts with the same sentence and the shared rule files so a provider can
+reuse that prefix from its cache. The final instructions quote a border made from the hash of
+all preceding material to identify where the material ends and the review task begins.
 
 **Project invariants.** The rules that every change is reviewed against are configuration of
 the project, in `.denden/invariants.json`. A program carries that file from the commit it was

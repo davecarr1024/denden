@@ -1,0 +1,18 @@
+{{/* Without the script, a list whose rows open in place. The live script keeps
+     the open one open by data-fold, and one name lets only one be open. */}}
+{{define "planmap"}}
+<div class="plan-map">
+<h1>The plan</h1>
+{{range .Problems}}<p class="flag">{{.}}</p>
+{{end}}{{with .Rows}}<ol class="plan-cells">{{range .}}<li value="{{.Number}}"><details name="plan-cell" data-fold="cell {{.Number}}"><summary{{if .UnderWay}} class="under-way"{{end}}><span class="number">{{.Number}}</span> <strong>{{text .Title}}</strong>{{with .Where}} <span class="why">{{text .}}</span>{{end}}{{with .Now}} <span class="why now">{{len .}} request{{if ne (len .) 1}}s{{end}} now</span>{{end}}</summary>
+<div class="plan-row"><p class="close"><a href="#close" role="button" aria-label="Close">×</a></p>
+<h2>{{text .Title}}</h2>
+{{with .Now}}<p class="why">Requests now</p><ul class="requests">{{range .}}<li><a href="/world?id={{.ID}}">{{text .Name}}</a></li>{{end}}</ul>
+{{end}}{{template "planrow" .}}</div></details></li>
+{{end}}</ol>
+{{end}}{{if .Unread}}<p class="why requests-now">Which requests are at work is not known just now.</p>
+{{else}}{{with .Elsewhere}}<p class="requests-now"><a href="/world">{{if eq . 1}}1 request now is{{else}}{{.}} requests now are{{end}} not matched to a row</a></p>
+{{end}}{{end}}{{range .Sources}}<p class="why source">From {{.Path}} on main at revision {{text .Revision}}, read {{template "time" .ReadAt}}.</p>
+{{end}}<p class="to-plan"><a href="/world">Back to the world</a></p>
+</div>
+{{end}}

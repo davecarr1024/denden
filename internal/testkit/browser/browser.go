@@ -139,9 +139,19 @@ func (b *Tab) Resize(width, height int64) {
 // laidOut waits until the page has laid itself out for a new window. The browser tells
 // it only with its next frame, so until then a shape is still where it was before, and
 // a click there hits nothing.
+//
+// When the window becomes a phone's, the browser sometimes forgets a part of the page that
+// keeps space for a scroll bar (scrollbar-gutter), which no phone has. That part then
+// stays too narrow until something else changes in it, and a test meets that at any later
+// moment. So the page is made narrower and wide again, which lays all of it out anew. No
+// frame comes between, so the page isn't told.
 func (b *Tab) laidOut() {
 	b.t.Helper()
 	Eval[bool](b, `(() => {
+		const {style, offsetWidth} = document.documentElement, width = style.width;
+		style.width = offsetWidth - 20 + "px";
+		document.documentElement.getBoundingClientRect();
+		style.width = width;
 		window.browserFrames = 0;
 		const frame = () => { if (++browserFrames < 3) requestAnimationFrame(frame); };
 		requestAnimationFrame(frame);

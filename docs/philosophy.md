@@ -36,7 +36,7 @@ The first test was finding claims that had gone stale. The next is all the work
 it took to get that check built. Give Denden one job now done by hand. Pick a
 real change, follow it through failure and recovery, and leave a result that
 someone else can check. Keep the coordination outside Denden visible until
-Denden takes it over. The [roadmap](roadmap.md#the-goal) says
+Denden takes it over. The [roadmap](roadmap.md#roadmap-the-goal) says
 what will count.
 
 Use what happened to choose the next small step. If I am stuck, find what

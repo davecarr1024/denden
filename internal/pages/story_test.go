@@ -89,7 +89,7 @@ func TestHowItWentHasALineForEachStepThatDidSomething(t *testing.T) {
 		">… said: …</a></li>",
 		">Judge</a> · running for 2m0s</li>",
 		">Review</a> · took 1m0s · <b>cancelled</b></li>",
-		">Fix</a> · <b>failed: attempts exhausted</b></li>",
+		">Fix</a> · <b>failed: no tries were left</b></li>",
 		">Look</a> · took under 1s</li>",
 		"1 step that only plans or hands on is left out.",
 	} {

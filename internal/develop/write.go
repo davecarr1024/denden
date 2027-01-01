@@ -10,6 +10,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -319,7 +320,9 @@ that each declares, so that a new name does not clash with one. It may be
 incomplete, so a name missing from it may still be taken. To change a file of the commit, it must be in "files":
 return its path, and either its complete new "contents", or "replace": pieces,
 each with "old", copied from the file so exactly that it is in it just once, and
-"new", which takes its place. They are applied in order. Set the other of the two
+"new", which takes its place. Each "old" should be a few whole lines, enough to
+be found exactly once, and must not be a single common line such as a closing
+brace. They are applied in order. Set the other of the two
 to null. Replace pieces of a long file, so that the answer stays small. To add a
 file, return a path that the commit does not have, with its contents and a null
 "replace". Give each path once and leave out unchanged files. You cannot delete
@@ -414,14 +417,9 @@ func material(ctx context.Context, files *workspace.Workspace, head string, requ
 	return shown, paths, nil
 }
 
-// addTests gives the tests in the directories of the Go files shown, to be read
-// and not replaced, as far as the question has room for them, and names the
-// others. A model that cannot look around would otherwise change code without
-// seeing what holds it. A test named for a file that is shown comes first, so that
-// the same task always gets the same material.
-func (w Writer) addTests(ctx context.Context, files *workspace.Workspace, head string, paths []string,
-	shown map[string]string, prompt string, facts map[string]any,
-) {
+// testsBeside returns the directories of the Go files shown, and the tests in
+// them that are not shown, those named for a file that is shown first.
+func testsBeside(paths []string, shown map[string]string) (map[string]bool, []string) {
 	dirs, named := map[string]bool{}, map[string]bool{}
 	for name := range shown {
 		if stem, ok := strings.CutSuffix(name, ".go"); ok {
@@ -439,7 +437,19 @@ func (w Writer) addTests(ctx context.Context, files *workspace.Workspace, head s
 			rest = append(rest, name)
 		}
 	}
-	all, tests := slices.Concat(first, rest), map[string]string{}
+	return dirs, slices.Concat(first, rest)
+}
+
+// addTests gives the tests in the directories of the Go files shown, to be read
+// and not replaced, as far as the question has room for them, and names the
+// others. A model that cannot look around would otherwise change code without
+// seeing what holds it. A test named for a file that is shown comes first, so that
+// the same task always gets the same material.
+func (w Writer) addTests(ctx context.Context, files *workspace.Workspace, head string, paths []string,
+	shown map[string]string, prompt string, facts map[string]any,
+) {
+	dirs, all := testsBeside(paths, shown)
+	tests := map[string]string{}
 	// The room is what the question leaves with every name among the omitted.
 	// What the files declare comes first: it is small, and matters most where the
 	// tests do not fit.
@@ -567,8 +577,16 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 	if err != nil {
 		return said{}, nil, err
 	}
-	if may, _ := facts["may_need"].(bool); may && edits == nil && fits(ctx, files, head, tree, need, shown, len(input)) {
-		return said{}, nil, &missing{error: errors.New("the writer asks for more files"), paths: need}
+	var notShown string
+	if may, _ := facts["may_need"].(bool); may && edits == nil && len(need) > 0 {
+		can, err := w.showable(ctx, files, head, tree, need, shown, answerInstructions+prompt, facts)
+		if err != nil {
+			return said{}, nil, err
+		}
+		if len(can) > 0 {
+			return said{}, nil, &missing{error: errors.New("the writer asks for more files"), paths: can}
+		}
+		notShown = strings.Map(printable, strings.Join(need, ", "))
 	}
 	if _, repair := facts["diff"]; edits == nil || !repair && len(edits) == 0 {
 		// The answer cost something. Keep its usage, and let the editor
@@ -577,8 +595,14 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 		why := strings.Join(strings.Fields(strings.Map(printable, answer.Explanation)), " ")
 		// Judged before it is cut, because a part of the login is one too many.
 		if w.Login == "" || !strings.Contains(why, w.Login) {
-			told := []rune(why)
-			unavailable.WaitingFor += ", because of the writer that answers: " + string(told[:min(len(told), 600)])
+			unavailable.WaitingFor += ", because of the writer that answers: " + cut(why)
+		}
+		if notShown != "" {
+			unavailable.WaitingFor += "; the files it asked for could not be shown"
+			// The names are the model's words too.
+			if w.mayAsk(notShown) {
+				unavailable.WaitingFor += ": " + cut(notShown)
+			}
 		}
 		return said{}, nil, unavailable
 	}
@@ -600,29 +624,60 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 // lookLimit is the most files that a writer may ask to see.
 const lookLimit = 8
 
-// fits reports whether a writer may be shown the files that it asks for: a few
-// files of the commit that it does not have yet, which a second question of
-// about the same size still has room for. A guide is not one: asking for it would
-// make it a file that may be changed.
-func fits(ctx context.Context, files *workspace.Workspace, head string, tree, need []string, shown map[string]string, asked int) bool {
-	if len(need) == 0 || len(need) > lookLimit || len(shown)+len(need) > fileLimit {
-		return false
-	}
-	// The tests and the declared names give way to files.
-	left := materialLimit - len(question("", map[string]any{"files": shown})) - min(asked, materialLimit/4)
+// showable returns which of the files that a writer asks for it may be shown, in
+// the order named: a few files of the commit that it does not have yet, which the
+// second question has room for and may hold. A guide is not one: asking for it
+// would make it a file that may be changed. No more than fileLimit files are
+// read, however many are named. A read that fails is an error, because the file
+// may well be shown another time.
+func (w Writer) showable(ctx context.Context, files *workspace.Workspace, head string, tree, need []string,
+	shown map[string]string, prompt string, facts map[string]any,
+) ([]string, error) {
+	// The least that the second question can be: the tests and the declared names
+	// give way to files, and the rest does not.
+	all := maps.Clone(shown)
+	next := maps.Clone(facts)
+	delete(next, "declared")
+	next["may_need"], next["files"], next["tests"] = false, all, map[string]string{}
+	var can []string
+	read := map[string]bool{}
 	for _, name := range need {
+		if len(can) == lookLimit || len(all) >= fileLimit || len(read) == fileLimit {
+			break
+		}
 		_, seen := shown[name]
-		if _, found := slices.BinarySearch(tree, name); !found || seen || strings.HasPrefix(name, "gen/") || slices.Contains(guideFiles, name) {
-			return false
+		if _, found := slices.BinarySearch(tree, name); !found || seen || read[name] ||
+			strings.HasPrefix(name, "gen/") || slices.Contains(guideFiles, name) {
+			continue
 		}
-		content, ok, err := files.File(ctx, head, name, max(left, 0))
-		if err != nil || !ok {
-			return false
+		read[name] = true
+		content, ok, err := files.File(ctx, head, name, materialLimit)
+		var refusal *workspace.Refusal
+		if errors.As(err, &refusal) {
+			continue
 		}
-		left -= entrySize(name, content)
+		if err != nil {
+			return nil, err
+		}
+		if !ok || !w.mayAsk(content) {
+			continue
+		}
+		all[name] = content
+		_, next["tests_left_out"] = testsBeside(tree, all)
+		// The second writer would give up on a question that fails either check.
+		if input := question(prompt, next); len(input) > materialLimit || !w.mayAsk(input) {
+			delete(all, name)
+			continue
+		}
+		can = append(can, name)
 	}
-	// The last one may take more as the question writes it than it is long.
-	return left >= 0
+	return can, nil
+}
+
+// cut shortens what a model said to what a wait keeps of it.
+func cut(text string) string {
+	told := []rune(text)
+	return string(told[:min(len(told), 600)])
 }
 
 // printable replaces what cannot be stored or shown, such as a NUL, with a space.

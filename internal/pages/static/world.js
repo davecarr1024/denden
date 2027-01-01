@@ -52,6 +52,7 @@ let rewrite = () => {};
 let expired = false; // Whether what was selected left the map.
 let focused; // What on the map had the keyboard before the page was replaced.
 let opened = false; // Whether the map has been shown.
+let waited = false; // Whether a question waited above the map before the page was replaced.
 let legend = false; // Whether the reader opened the legend.
 let legendAt = 0; // How far the legend was scrolled before the page was replaced.
 
@@ -166,7 +167,7 @@ function lettering(name) {
   const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
   const size = parseFloat(style.fontSize);
   const column = getComputedStyle(name).flexDirection === "column";
-  const others = [...name.querySelectorAll(".held, .counts, .left-out, .more")]
+  const others = [...name.querySelectorAll(".held, .stands, .counts, .left-out, .more")]
     .filter(other => other.offsetWidth > 1)
     .map(other => ({width: other.offsetWidth, height: other.offsetHeight}));
   // Beside a short name stand the counts, on its line.
@@ -184,7 +185,7 @@ function lettering(name) {
 function heading({region, long}, far = false) {
   const name = region.querySelector("h2");
   const full = fullName(name.querySelector("a")).trim();
-  const others = [...name.querySelectorAll(".held, .counts, .left-out, .more")].map(other => other.textContent);
+  const others = [...name.querySelectorAll(".held, .stands, .counts, .left-out, .more")].map(other => other.textContent);
   return measure(JSON.stringify([long, far, full, others]), () => {
     const probe = element("div", undefined, long ? "region long" : "region");
     const copy = name.cloneNode(true);
@@ -802,8 +803,9 @@ function stepWords(text) {
 // cut, a name that has no room for all of it is cut after a whole word, and a
 // part that is longer than the window is cut with "…". The steps get the room in
 // their order. On a map that is looked at so closely, a name that keeps its
-// size on the screen takes so much less of the map.
-function nameSteps(steps, taken, clear, wide, cut, closeness = 1) {
+// size on the screen takes so much less of the map. With cut, a name without
+// any such room may also stay where stay() says.
+function nameSteps(steps, taken, clear, wide, cut, closeness, stay) {
   const found = new Map();
   const find = (point, text, broken) => {
     const {one, two, line} = stepWords(text);
@@ -845,6 +847,11 @@ function nameSteps(steps, taken, clear, wide, cut, closeness = 1) {
         if (find(point, cutAfter(words, count).join(" "), true)) break;
       }
     }
+    const below = cut && !found.has(point) && stay(point, taken);
+    if (below) {
+      taken.push(...below);
+      found.set(point, {below});
+    }
     return true;
   });
   return {found, missing: rest.length};
@@ -864,8 +871,8 @@ function goHome() {
     const {root, own} = one;
     one.stepped = []; // What its outline has to hold, and its things stay off.
     for (const {node, item} of own) {
-      if (!node.matches(".stepped, .unroomed")) continue;
-      node.classList.remove("stepped", "unroomed");
+      if (!node.matches(".stepped, .unroomed, .below")) continue;
+      node.classList.remove("stepped", "unroomed", "below");
       const link = node.querySelector(".select");
       const strong = link.querySelector("strong");
       strong.textContent = fullName(strong);
@@ -881,7 +888,8 @@ function goHome() {
 // Gives the steps and documents of the request that is looked at closely room
 // for their whole names, and moves them apart where the name of a step has none,
 // as far as the window is wide and on nothing of another request. A name that
-// still has no place is not seen. Then all are put where they now stand.
+// still has no place stays cut below its shape, if it was so and lies on nothing
+// there, and else is not seen. Then all are put where they now stand.
 function makeRoom(titles) {
   for (const one of scene.regions) {
     const {region, root, own} = one;
@@ -903,6 +911,14 @@ function makeRoom(titles) {
       }
     }
     const names = [...movers, ...others];
+    // Where those that are seen now, cut below their shapes, stand from them.
+    for (const point of names) {
+      const {node} = point;
+      const ring = point.look === "asks" ? 6 : 0;
+      point.below = node.classList.contains("nameless") ? undefined : [...node.querySelectorAll("strong, .sign")]
+        .filter(words => words.offsetWidth > 1).map(words => ({x: words.offsetLeft - node.offsetWidth / 2,
+          y: words.offsetTop - point.radius - ring, width: words.offsetWidth, height: words.offsetHeight}));
+    }
     for (const point of names) {
       point.full = fullName(point.node.querySelector("strong")).trim();
       point.node.classList.add("stepped");
@@ -924,7 +940,15 @@ function makeRoom(titles) {
     })));
     const lay = ([sideways, down], cut, order = movers, closeness = 1) => {
       stand(own, centre, sideways, down);
-      return nameSteps(order, [...covered(one, true), ...own.map(square)], clear, wide, cut, closeness);
+      return nameSteps(order, [...covered(one, true), ...own.map(square)], clear, wide, cut, closeness, stay);
+    };
+    // Where a name that was only cut below its shape would stand if it stayed
+    // so, with the sign that goes down with it, if nothing is there.
+    const stay = (point, taken) => {
+      const boxes = point.below?.map(({x, y, width, height}) =>
+        ({left: point.x + x, top: point.y + y, right: point.x + x + width, bottom: point.y + y + height}));
+      const others = taken.filter(other => other.of !== point);
+      return boxes?.every(box => !foreign(box) && !meets(box, shapes) && !meets(box, others)) ? boxes : undefined;
     };
     // Both ways apart, and only downwards and upwards, the least first.
     let best;
@@ -937,17 +961,25 @@ function makeRoom(titles) {
       }
     }
     // How far the steps move apart does not depend on how closely the map is
-    // looked at, and the places of their names do. Where not all have room for
-    // their whole names, the more important come first.
+    // looked at, and the places of their names do. The steps, and before them a
+    // document that is selected, have room before any other document. Where they
+    // all have it for their whole names, they keep those places. Else the more
+    // important come first.
     const closeness = Math.max(1, view.scale);
-    let named = lay(best.apart, false, names, closeness);
-    if (named.missing) named = lay(best.apart, true, ranked(names), closeness);
+    const chosen = point => point.item && point.task === selected;
+    const leading = [...names.filter(chosen), ...names.filter(point => !point.item)];
+    const documents = names.filter(point => point.item && !chosen(point));
+    let named = lay(best.apart, false, [...leading, ...documents], closeness);
+    if (named.missing) {
+      const led = leading.every(point => named.found.has(point));
+      named = lay(best.apart, true, led ? [...leading, ...ranked(documents)] : ranked(names), closeness);
+    }
     for (const point of names) {
       const {node} = point;
       const spot = named.found.get(point);
       const link = node.querySelector(".select");
-      if (!spot) {
-        node.classList.replace("stepped", "unroomed");
+      if (!spot || spot.below) {
+        node.classList.replace("stepped", spot ? "below" : "unroomed");
         if (!point.item) link.title = point.full;
         continue;
       }
@@ -971,7 +1003,9 @@ function makeRoom(titles) {
       link.setAttribute("aria-label", [point.full, ...[...link.children]
         .filter(part => part !== strong && !part.matches(".halo")).map(part => part.textContent)].join(" "));
     }
-    if (best.apart.some(factor => factor > 1)) one.stepped.push(...own.map(square));
+    if (best.apart.some(factor => factor > 1)) {
+      one.stepped.push(...own.map(square), ...names.flatMap(point => named.found.get(point)?.below ?? []));
+    }
   }
   for (const {own} of scene.regions) {
     for (const point of own) {
@@ -1001,6 +1035,8 @@ function place() {
   canvas.style.height = plan.tall + "px";
   const outlines = canvas.querySelector(".outlines");
   outlines.replaceChildren();
+  // The new outlines breathe on by the clock of the page, for the 3.6s of a breath.
+  outlines.style.setProperty("--breath", -(performance.now() % 3600) + "ms");
   // Only the places of what is drawn now are kept.
   const before = stood;
   stood = new Map();
@@ -1037,12 +1073,18 @@ function place() {
     }
     const path = svg("path", {d: outline(centre, cell(root), root)});
     if (ended) path.classList.add("ended");
+    if (region.dataset.stands) path.classList.add(region.dataset.stands);
+    // The outline of a request at work breathes, and a quiet request is a bit
+    // dimmer. A reading of an older server says neither.
+    if (region.dataset.runs === "yes") path.classList.add("runs");
+    const resting = region.dataset.runs === "no" && !ended && !region.dataset.stands && !region.querySelector("h2 .held");
+    for (const drawn of [region, path]) drawn.classList.toggle("resting", resting);
     path.dataset.of = root;
     outlines.append(path);
     // One ended task may say the name already, where it is named.
     const called = fullName(region.querySelector("h2 a"));
     region.classList.toggle("alone", ended && own.length === 1 && own[0].title === called &&
-      !own[0].node.classList.contains("nameless"));
+      !own[0].node.classList.contains("nameless") && !region.dataset.stands);
     region.classList.add("placed");
   }
   join(before);
@@ -1093,6 +1135,8 @@ function covered({region, own, things = []}, bare) {
       }
       add(point.x - node.offsetWidth / 2 + words.offsetLeft, point.y - point.radius - ring + words.offsetTop,
         words.offsetWidth, words.offsetHeight);
+      // A sign goes down with a name that stays below its shape.
+      if (words.matches(".sign")) boxes.at(-1).of = point;
     }
   }
   for (const hex of region.querySelectorAll(".hex")) {
@@ -1238,10 +1282,10 @@ function label() {
       }
     }
     if (!found) {
-      // A held request keeps its word where its name has no room.
-      const held = !!name.querySelector(".held");
-      name.classList.toggle("unnamed", view.scale < 1 && !held);
-      name.classList.toggle("nameless", view.scale < 1 && held);
+      // A held or marked request keeps its word where its name has no room.
+      const worded = !!name.querySelector(".held, .stands");
+      name.classList.toggle("unnamed", view.scale < 1 && !worded);
+      name.classList.toggle("nameless", view.scale < 1 && worded);
       return;
     }
     name.style.top = found.y + "px";
@@ -1272,20 +1316,20 @@ function label() {
   scene.canvas.style.setProperty("--scale", view.scale);
   if (view.scale >= 1) return;
   const boxes = names.map(({name, rx}) =>
-    ({name, rx, held: name.querySelector(".held"), box: name.getBoundingClientRect()}));
+    ({name, rx, said: [...name.querySelectorAll(".held, .stands")], box: name.getBoundingClientRect()}));
   const taken = [];
-  // Held requests come first, so that other names give way to their word.
-  boxes.sort((a, b) => !!b.held - !!a.held).forEach(({name, rx, held, box}) => {
+  // Held and marked requests come first, so that other names give way to their words.
+  boxes.sort((a, b) => !!b.said.length - !!a.said.length).forEach(({name, rx, said, box}) => {
     const out = name.classList.contains("unnamed") || (2 * rx - 8) * view.scale < 30 || taken.some(other =>
       box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom);
     if (!out) {
       taken.push(box);
       return;
     }
-    // The word that a request is held stays, also where its name has to go.
-    name.classList.toggle("unnamed", !held);
-    name.classList.toggle("nameless", !!held);
-    if (held) taken.push(held.getBoundingClientRect());
+    // The words of a request stay, also where its name has to go.
+    name.classList.toggle("unnamed", !said.length);
+    name.classList.toggle("nameless", said.length > 0);
+    taken.push(...said.map(word => word.getBoundingClientRect()));
   });
 }
 
@@ -1490,9 +1534,11 @@ function look(scale, x, y, root, zoomed) {
   // The things around a request, and its outline, may reach past the arrangement.
   const {left, right, top, bottom} = reached();
   x = within(x, viewport.scrollLeft, seen.width, left, right);
-  y = within(y, viewport.scrollTop, seen.height, top, bottom);
+  // What was moved down to clear the link back may stay so.
+  const {lower = 0} = view;
+  y = within(y, viewport.scrollTop + lower, seen.height - lower, top, bottom);
   // Only a request that was gone to is followed. Names need no more than to be near.
-  closeIn({scale, x, y, root, near: root ?? nearest(scale, x, y, seen)}, zoomed);
+  closeIn({scale, x, y, root, near: root ?? nearest(scale, x, y, seen), lower}, zoomed);
 }
 
 // Back to the whole map, which then follows the live work again.
@@ -1522,6 +1568,9 @@ display = (...reading) => {
 // The zoom rests: what is on the map is arranged once for how close it now is.
 function endZoom() {
   if (zooming === undefined) return;
+  // Two fingers that hold a pull have not come to rest. A reading, which would
+  // draw the map anew at its full size, goes on waiting.
+  if (fingers.size > 1 && pinch.pulled > 1) return moving();
   clearTimeout(zooming);
   zooming = undefined;
   apply();
@@ -1530,15 +1579,116 @@ function endZoom() {
   if (reading) takeReading(...reading);
 }
 
+// Starts the wait for the rest anew.
+function moving() {
+  clearTimeout(zooming);
+  zooming = setTimeout(endZoom, pause);
+}
+
 // Closer or farther around a point of the window, which may itself have moved.
 function zoom(factor, atX, atY, byX = 0, byY = 0) {
   settle();
-  const box = scene.canvas.getBoundingClientRect();
+  // A movement that turned back from a pull may find the map still smaller. It
+  // is then shown as it is at once, and what was seen at the point stays there.
+  const {canvas, viewport} = scene;
+  const leant = parseFloat(getComputedStyle(viewport).scale) || 1;
+  const frame = viewport.getBoundingClientRect();
+  const [midX, midY] = [frame.left + frame.width / 2, frame.top + frame.height / 2];
+  const [onX, onY] = [midX + (atX - midX) / leant, midY + (atY - midY) / leant];
+  for (const springing of viewport.getAnimations()) springing.finish();
+  const box = canvas.getBoundingClientRect();
   const scale = Math.min(most(), view.scale * factor);
   const part = 1 - scale / view.scale;
-  clearTimeout(zooming);
-  zooming = setTimeout(endZoom, pause);
-  look(scale, view.x + (atX - box.left) * part + byX, view.y + (atY - box.top) * part + byY, undefined, true);
+  moving();
+  look(scale, view.x + (onX - box.left) * part + atX - onX + byX,
+    view.y + (onY - box.top) * part + atY - onY + byY, undefined, true);
+}
+
+// The world and the plan are two distances of one map. A movement that goes on
+// past one of them, by a zoom by half, leads to the other. The wheel, which one
+// turns by habit, has to go farther: about four notches. plan.js uses these for
+// the way back.
+const enough = 1.5;
+const wheeled = Math.exp(.95); // Three notches are .75 of this logarithm, four are 1.
+const linger = 400; // So long without a turn of the wheel, and that movement is over.
+let gone = false; // Whether this movement has led to the other page.
+
+// The map grows or shrinks a little with the movement, by so much at most, and
+// becomes paler, as far as the way to the other page is gone. With less motion
+// it only becomes paler.
+function lean(node, pulled, by, far = enough) {
+  const part = Math.min(1, Math.log(pulled) / Math.log(far));
+  node.style.opacity = 1 - .35 * part;
+  node.style.scale = reduced.matches ? "" : 1 + by * part;
+}
+
+// A movement that stopped early is undone.
+function spring(node) {
+  if (!node?.style.opacity) return;
+  const {opacity, scale} = node.style;
+  node.style.opacity = node.style.scale = "";
+  if (!reduced.matches) {
+    node.animate({opacity: [opacity, 1], scale: [scale || 1, 1]}, {duration: 300, easing: "ease-out", id: "move"});
+  }
+}
+
+// The movement is over. Nothing says that a reader has stopped the loading of
+// the other page, so the map is as before, and the next movement tries anew.
+function release(node) {
+  gone = false;
+  spring(node);
+}
+
+// Goes where a link leads. The entry of an open panel gives way to it.
+function follow(link) {
+  gone = true;
+  if (history.state?.panel) location.replace(link.getAttribute("href"));
+  else location.assign(link.getAttribute("href"));
+}
+
+// Takes a movement that began while the map was whole and goes on outwards, and
+// says whether it did. One that only brings a closer map back ends there.
+function pull(gesture, pulled) {
+  if (gone) return true;
+  // A finger that trembles may bring the map a hair closer.
+  gesture.out &&= view.scale <= whole.scale * 1.05;
+  const link = document.querySelector(".world .to-plan a");
+  gesture.pulled = gesture.out && link ? Math.max(1, pulled) : 1;
+  if (gesture.pulled === 1) {
+    spring(scene.viewport);
+    return false;
+  }
+  back();
+  moving(); // A reading waits, as it does for a zoom.
+  const far = gesture.far ?? enough; // Two fingers set none.
+  lean(scene.viewport, gesture.pulled, -.08, far);
+  if (gesture.pulled >= far) follow(link);
+  return true;
+}
+
+let turning; // The movement of the wheel that goes on.
+let pinch; // That of two fingers.
+function endTurn() {
+  turning = undefined;
+  release(scene?.viewport);
+}
+// A page that was kept whole is shown again.
+addEventListener("pageshow", event => {
+  if (!event.persisted) return;
+  turning = undefined;
+  fingers.clear();
+  release(scene?.viewport);
+});
+
+// Where the name of a request lies under the link back, which lies over a corner
+// of the map: how far down it has to go, and where it starts now.
+function underLink(region) {
+  const link = document.querySelector(".everything a")?.getBoundingClientRect();
+  const name = region.querySelector("h2 > a").getBoundingClientRect();
+  if (!link || name.left >= link.right || link.left >= name.right || name.top >= link.bottom || link.top >= name.bottom) {
+    return undefined;
+  }
+  return {by: link.bottom + 4 - name.top, top: name.top};
 }
 
 // Goes to a request, so that it fills the map. What was tapped there, if
@@ -1555,15 +1705,31 @@ function visit(root, tapped) {
   const seen = room(viewport);
   const all = Math.min(most(), seen.width / (right - left), seen.height / (bottom - top));
   // At least to the size at which everything has its name.
-  const scale = Math.max(1, all);
+  let scale = Math.max(1, all);
   let [x, y] = [(left + right) / 2, (top + bottom) / 2];
+  const {region, own} = regions.find(one => one.root === root);
   // Where not all of it can be seen at that size, the tasks are in the middle.
   if (all < 1) {
-    const {own} = regions.find(region => region.root === root);
     const middle = places => (Math.min(...places) + Math.max(...places)) / 2;
     [x, y] = [middle(own.map(point => point.x)), middle(own.map(point => point.y))];
   }
-  look(scale, viewport.scrollLeft + seen.width / 2 - x * scale, viewport.scrollTop + seen.height / 2 - y * scale, root);
+  let under;
+  for (let tries = 4; ; tries--) {
+    look(scale, viewport.scrollLeft + seen.width / 2 - x * scale, viewport.scrollTop + seen.height / 2 - y * scale, root);
+    // A name that the link back would lie on stands below it.
+    under = underLink(region);
+    if (!under || !tries || scale === 1) break;
+    // Where that puts the lowest step past the window, the request is looked at
+    // less closely, as far as that goes.
+    const lowest = canvas.getBoundingClientRect().top +
+      Math.max(...covered({region, own}).map(box => box.bottom)) * view.scale;
+    const over = lowest + under.by + 4 - Math.min(viewport.getBoundingClientRect().bottom, innerHeight);
+    if (over <= 0) break;
+    scale = Math.max(1, .99 * scale * (1 - over / (lowest - under.top)));
+    // From full size, so that coming less close is not taken for the way back.
+    closeIn({scale: 1, x: 0, y: 0, root});
+  }
+  if (under) closeIn({...view, y: view.y + under.by, lower: under.by});
   if (tapped) reveal(tapped);
   // A map that is not made larger is no longer scrolled.
   glide(scale === 1 ? `translate(0px, ${-before}px) ${from === "none" ? "" : from}` : from);
@@ -1604,18 +1770,16 @@ function resize() {
   if (!scene?.canvas.isConnected) return;
   const {width, height} = room(scene.viewport);
   if (!width || !height) return;
-  // Looking closer keeps the places, until the window is turned or resized, or
-  // there is more room than the map covers as closely as it is looked at.
+  // Looking closer keeps the places and the scale, until the window is turned or
+  // gets another width. Where there is more room than the map covers, as when a
+  // phone's bars slide away, that room stays empty.
   if (closer()) {
-    const seen = room(scene.viewport);
-    const short = (length, space) => length * view.scale < space - 1;
     if (innerWidth !== view.window) {
       back();
       revealChosen();
     }
     // Beside the inspector it stays where what is selected is seen.
     else if (inspected()) return;
-    else if (short(arranged.wide, seen.width) || short(arranged.tall, seen.height)) back();
     // A map that was moved, also without being made larger, stays on what is drawn.
     else if (magnified() || view.x || view.y) look(view.scale, view.x, view.y, view.root);
     return;
@@ -1734,10 +1898,11 @@ function draw(live) {
   const links = new Map();
   const regions = [...canvas.querySelectorAll(".region")].map(region => ({region, root: region.dataset.root,
     ended: !!region.dataset.ended,
-    // The word of a held request stands below its name, as part of a long one.
+    // The word of a held or marked request stands below its name, as part of a
+    // long one.
     long: region.classList.toggle("long", region.querySelector("h2 a").firstChild.textContent.length > 10 ||
-      !!region.querySelector("h2 .held")),
-    notes: region.querySelectorAll("h2 :is(.held, .left-out, .more)").length,
+      !!region.querySelector("h2 :is(.held, .stands)")),
+    notes: region.querySelectorAll("h2 :is(.held, .stands, .left-out, .more)").length,
     own: [...region.querySelectorAll(".point")].map(read).sort((a, b) => a.order - b.order),
     things: [...region.querySelectorAll(".thing")].map(node => ({node, task: node.dataset.thing,
       beside: node.dataset.beside, made: node.dataset.made,
@@ -1894,12 +2059,20 @@ function draw(live) {
       shown.forEach((a, i) => a.onclick = made[i].onclick);
       return;
     }
-    const focus = shown.indexOf(document.activeElement);
+    const had = shown.find(a => a === document.activeElement);
     const button = inspect.contains(document.activeElement) && document.activeElement.matches(".steer button")
       ? document.activeElement.value : undefined;
     inspect.written = into.innerHTML;
     inspect.replaceChildren(...into.childNodes);
-    made[focus]?.focus({preventScroll: true});
+    if (had) {
+      // Something new may stand before the link that had the keyboard, so it is
+      // found by what it is, not by where it was. Its words may change.
+      const leads = a => a.getAttribute("href") === had.getAttribute("href");
+      const says = a => leads(a) && a.textContent === had.textContent;
+      const again = is => made.filter(is)[shown.filter(is).indexOf(had)];
+      // A link that is gone leaves the keyboard on the one that closes the inspector.
+      (again(says) ?? again(leads) ?? inspector().querySelector('[data-panel="close"]')).focus({preventScroll: true});
+    }
     if (button) inspect.querySelector(`.steer button[value="${button}"]`)?.focus({preventScroll: true});
     localize();
   }
@@ -2102,6 +2275,13 @@ function draw(live) {
   // What is selected may be far down the map. Later, the reader decides where to look.
   if (!opened && selected !== undefined) show(anchor(selected));
   opened = true;
+  // A question that arrives moves the link back down, which may then lie on the
+  // name of the request that was gone to. It is then gone to anew.
+  const followed = regions.find(region => region.root === view.root);
+  if (!waited && world.querySelector("#waits") && closer() && followed && underLink(followed.region)) {
+    visit(view.root);
+    revealChosen();
+  }
 }
 
 // The first tap on "Stop this request" only shows the button that does it. That
@@ -2147,6 +2327,7 @@ document.addEventListener("submit", async event => {
 
 draw(false);
 document.addEventListener("pagereplace", () => {
+  waited = !!document.querySelector(".world #waits");
   focused = document.activeElement?.closest(".map-layout, .nothing") ? document.activeElement : null;
   scrolled = scene?.viewport.scrollTop ?? 0;
   legendAt = document.querySelector(".map-layout .legend")?.scrollTop ?? 0;
@@ -2189,7 +2370,8 @@ document.addEventListener("click", event => {
 // A task and a line are links of their own.
 document.addEventListener("click", event => {
   if (!scene || !event.target.closest?.(".viewport")) return;
-  const name = event.target.closest(".region h2 a");
+  // The word beside a name leads to its own page.
+  const name = event.target.closest(".region h2 > a:first-child");
   if (name) {
     // Held with a key, it opens its task as any link does.
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -2226,7 +2408,10 @@ document.addEventListener("pointerdown", event => {
   if (!scene || event.button !== 0 || !event.target.closest?.(".viewport")) return;
   const [x, y] = [event.clientX, event.clientY];
   fingers.set(event.pointerId, {x, y, fromX: x, fromY: y});
-  if (fingers.size > 1) dragged = true;
+  if (fingers.size > 1) {
+    dragged = true;
+    pinch = {out: fingers.size === 2 && !closer(), pulled: 1, apart: between().apart};
+  }
 });
 document.addEventListener("pointermove", event => {
   const finger = fingers.get(event.pointerId);
@@ -2239,7 +2424,11 @@ document.addEventListener("pointermove", event => {
   Object.assign(finger, {x: event.clientX, y: event.clientY});
   const now = between();
   if (fingers.size > 1) {
-    zoom(before.apart ? now.apart / before.apart : 1, before.x, before.y, now.x - before.x, now.y - before.y);
+    const was = pinch.pulled;
+    if (pull(pinch, now.apart ? pinch.apart / now.apart : 1)) return;
+    // Back from a pull, the map comes closer only past where the fingers began.
+    const from = was > 1 ? pinch.apart : before.apart;
+    zoom(from ? now.apart / from : 1, before.x, before.y, now.x - before.x, now.y - before.y);
   } else if (dragged || Math.hypot(finger.x - finger.fromX, finger.y - finger.fromY) > 8) {
     // A drag is no click, also where it moves nothing.
     dragged = true;
@@ -2256,7 +2445,11 @@ document.addEventListener("pointermove", event => {
 for (const type of ["pointerup", "pointercancel"]) {
   document.addEventListener(type, event => {
     // Lifting one of two fingers ends their zoom.
-    if (fingers.delete(event.pointerId) && fingers.size === 1) endZoom();
+    if (fingers.delete(event.pointerId)) {
+      if (fingers.size === 1) endZoom();
+      if (pinch) pinch.out = false;
+      release(scene?.viewport);
+    }
     const from = scene?.canvas.style.translate;
     if (!from) return;
     scene.canvas.style.translate = "";
@@ -2296,7 +2489,13 @@ document.addEventListener("wheel", event => {
   if (!event.deltaY) return;
   // One notch of a mouse wheel is a step, and not the whole way.
   const turn = Math.max(-25, Math.min(25, event.deltaY * (event.deltaMode ? 16 : 1)));
-  zoom(Math.exp(-turn / 100), event.clientX, event.clientY);
+  const factor = Math.exp(-turn / 100);
+  clearTimeout(turning?.timer);
+  turning ??= {out: !closer(), pulled: 1};
+  turning.far = event.ctrlKey ? enough : wheeled;
+  turning.timer = setTimeout(endTurn, linger);
+  // A turn inwards ends a pull at once.
+  if (!pull(turning, factor < 1 ? turning.pulled / factor : 1)) zoom(factor, event.clientX, event.clientY);
 }, {passive: false});
 
 // Each of these starts the wait anew.

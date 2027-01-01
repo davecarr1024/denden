@@ -1,3 +1,6 @@
+{{/* One sentence on what was learned, for Knowledge and Bootstrap. */}}{{define "broke"}}{{with .Lesson}}Changing {{if $.Linked}}<a href="{{itemlink $.Ref}}">{{text .File}}</a>{{else}}{{text .File}}{{end}} broke {{range $i, $test := .Tests}}{{if $i}}, {{end}}{{text $test}}{{end}}{{else}}{{if .Linked}}<a href="{{itemlink .Ref}}">A lesson that cannot be read now</a>{{else}}A lesson that cannot be read now{{end}}{{end}}: {{template "learnedtimes" .}}{{end}}
+{{define "learnedtimes"}}learned {{.Ref.Version}} time{{if ne .Ref.Version 1}}s{{end}}{{end}}
+{{define "without"}}Without a pull request: {{.Shown.Without}} of the {{if .After.Enough}}{{.Shown.Of}} since{{else}}last {{.Shown.Of}} before{{end}} the first lesson{{end}}
 {{define "lessons"}}
 <section id="lessons">
 <details><summary><h2>Lessons from repairs: {{if .Unread}}cannot be read now{{else if .Lines}}{{len .Lines}} kept{{else}}none kept yet{{end}}</h2></summary>
@@ -9,10 +12,13 @@
 {{end}}{{with .After}}{{if .Enough}}<p>Since the first lesson, of {{.Of}} requests: {{.Repaired}} of {{.Of}} needed a repair round after a failed check, and {{.Without}} of {{.Of}} ended without a pull request.</p>
 {{else}}<p>Since the first lesson: Too few to say. {{.Of}} of the 30 requests needed have ended.</p>
 {{end}}{{end}}<p>{{.Given}} of the {{.After.Of}} requests since the first lesson got one.</p>
-{{end}}<p class="why">Cancelled and running requests are left out. One request is about 3 points at 30. Look again at 60. The lessons should be taken out if at 60 the share that needed a repair is not at least 10 points lower, or the share without a pull request is higher. Other changes to Den in the same time can move these numbers.</p>
+{{if .Shown.Of}}{{if or .Reader (not .Shown.Latest)}}<p>{{template "without" .}}</p>
+{{else}}<details data-fold="trouble without"><summary>{{template "without" .}}</summary><ul>{{range .Shown.Latest}}<li><a href="{{link .ID}}">{{text .Name}}</a>, ended {{template "time" .At}}</li>{{end}}</ul></details>
+{{end}}{{end}}{{end}}<p class="why">Cancelled and running requests are left out. One request is about 3 points at 30. Look again at 60. The lessons should be taken out if at 60 the share that needed a repair is not at least 10 points lower, or the share without a pull request is higher. Other changes to Den in the same time can move these numbers.</p>
 <h3>What was learned, newest first</h3>
-<ul>{{range .Lines}}<li data-item="{{text .Ref.Item}}">{{with .Lesson}}<b>{{text .File}}</b><br>Tests: {{range $i, $test := .Tests}}{{if $i}}, {{end}}{{text $test}}{{end}}<br>Repaired by commit {{text (printf "%.12s" .Commit)}} of <a href="{{link .Task}}">task {{text .Task}}</a>{{else}}<a href="{{itemlink .Ref}}">{{text .Ref.Item}}</a>{{end}}<br>Learned {{.Ref.Version}} time{{if ne .Ref.Version 1}}s{{end}}, last {{template "time" .Learned}}.
-{{if .Old}}No longer given: not learned again for 90 days.{{else if .Gone}}No longer given: its file is gone.{{else}}Still given, as far as the server knows.{{end}}<br>{{with .Uses}}Given to: {{range $i, $use := .}}{{if $i}}, {{end}}<a href="{{link $use.ID}}">{{text $use.Name}}</a>{{end}}{{else}}No request that was read was given it.{{end}}</li>
+{{if .Traced}}<p>Lessons given to a request that was read: {{.Used}} of {{len .Lines}}.</p>
+{{end}}{{/* The live script keeps a fold open by a data-fold that begins with "trouble ". */}}<ul>{{range .Lines}}<li data-item="{{text .Ref.Item}}"><details data-fold="trouble lesson {{.Ref.Item}}"><summary>{{if $.Reader}}{{text .Ref.Item}}: {{template "learnedtimes" .}}{{else}}{{template "broke" .}}{{end}}.{{with len .Uses}} Given to {{.}} request{{if ne . 1}}s{{end}}.{{end}}{{if .Old}} No longer given: not learned again for 90 days.{{else if .Gone}} No longer given: its file is gone.{{end}}</summary>
+<p>{{with .Lesson}}Repaired by commit {{text (printf "%.12s" .Commit)}} of <a href="{{link .Task}}">task {{text .Task}}</a>{{else}}<a href="{{itemlink .Ref}}">{{text .Ref.Item}}</a>{{end}}<br>Learned last {{template "time" .Learned}}.{{if and (or .Lesson $.Reader) (not (or .Old .Gone))}}<br>Still given, as far as the server knows.{{end}}{{with .Uses}}<br>Given to: {{range $i, $use := .}}{{if $i}}, {{end}}<a href="{{link $use.ID}}">{{text $use.Name}}</a>{{end}}{{end}}</p></details></li>
 {{end}}</ul>
 <p class="why">A file counts as gone only if a change that Denden landed deleted or renamed it.{{if .Reader}} Only who may act here sees what a lesson says, or whether its file is gone.{{end}}</p>
 {{else}}<p class="none">No lesson is kept yet, so there is nothing to compare.</p>

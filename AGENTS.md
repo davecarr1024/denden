@@ -86,8 +86,10 @@ Each subject has one home, and other places link to it. The design says only wha
 What is planned is in the roadmap and the proposal, and moves to the design when it ships.
 Check the claims about today against the code. A test checks that links lead somewhere.
 
-**Each section of the [design](docs/design.md) has a name that stays,** on a line right above its
-heading. A link uses the name. Whoever words the heading anew or moves the section keeps the name, and a new
+**Each section of the [design](docs/design.md), [developing](docs/developing.md),
+[watching](docs/watching.md), [decisions](docs/decisions.md), [roadmap](docs/roadmap.md) and
+[standing](docs/standing.md) has a name that stays,** on a line right above its heading. A link
+uses the name. Whoever words the heading anew or moves the section keeps the name, and a new
 section gets a new one, which no other section of any document has.
 
 ## Safety

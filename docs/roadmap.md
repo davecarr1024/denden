@@ -5,6 +5,7 @@
 says what runs. The [proposal](v2.md) explains how the planned parts fit.
 Treat unmarked work as planned. Revisit the mechanisms at each retrospective.
 
+<a name="roadmap-the-goal"></a>
 ## The Goal
 
 **Denden is bootstrapped when it can sustain its own development dependably,
@@ -48,6 +49,7 @@ For each kind, distinguish a static permission check, a rehearsal, and a
 delivered live request. Report what was omitted and why. Repeat the comparison
 at each retrospective. A short run of easy changes cannot establish autonomy.
 
+<a name="what-stays-firm"></a>
 ### What Stays Firm
 
 These goals are firm. How Denden reaches them is [the best answer so far](v2.md#where-this-leads),
@@ -71,6 +73,7 @@ themselves. What was not recorded cannot be collected later, so recording comes 
 A sign is never a reason to skip a check. A change that saves tokens and lets more faults through
 is not better.
 
+<a name="the-order"></a>
 ### The Order
 
 **One list, worked from the top.** [Where each row stands](standing.md#where-each-piece-stands)
@@ -129,6 +132,7 @@ to them. On the same day I asked to build what these roles need properly, in thi
 
 The last one is not needed yet, and nothing is created before I take the step.
 
+<a name="my-five-requests"></a>
 ### My Five Requests
 
 I made these on 30 December. Denden builds them, and the
@@ -156,6 +160,7 @@ I made these on 30 December. Denden builds them, and the
    that it did not name. So the box came first, and it is built.
 5. The title of a page stays the same when I leave its browser tab.
 
+<a name="saying-that-it-does-not-know"></a>
 ### Saying That It Does Not Know
 
 *I do not know* is a valid result of a task at every stage, first of taking in a request and of
@@ -173,6 +178,7 @@ closes with a note that says why, and can be opened again with its text and its 
 
 It starts with a request from the box. I sent one without meaning, and Denden made a proposal of it.
 
+<a name="upkeep"></a>
 ### Upkeep
 
 Requests for the pages add up to clutter, and changes add up to a design that no longer fits.
@@ -191,6 +197,7 @@ pages hang together, and how well the code still fits the design.
 It comes with [planning](#the-order), and first runs once my five requests have landed, because they
 all change the same pages.
 
+<a name="a-repeatable-development-loop"></a>
 ### A Repeatable Development Loop
 
 This first checkpoint is open. I choose the problem and judge the
@@ -219,10 +226,11 @@ through deployment.
   what still takes a session outside this loop.
 
 This checkpoint can be reached with safe stopped upgrades. It does not
-close [the goal](#the-goal). A run of ordinary requests cannot establish
+close [the goal](#roadmap-the-goal). A run of ordinary requests cannot establish
 that Denden can maintain its own scheduler, recover its Knowledge or take
 over all the duties of a session. Those show in the [days without a session](#days-without-a-session).
 
+<a name="claude-and-codex-are-interchangeable"></a>
 ### Claude And Codex Are Interchangeable
 
 The next change should let a writer finish a real program edit when
@@ -292,6 +300,7 @@ work.
   protected file, shared reasoning or a missing check and require refusal.
   Until the exception ships, keep that live proof open.
 
+<a name="what-sessions-still-do"></a>
 ### What Sessions Still Do
 
 **How they reach Den.** The sessions run in the cloud, outside my private network. So they cannot
@@ -325,7 +334,7 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | 18 | Finds out what the repository does not say, by looking it up, measuring, or trying the real program | Tasks of their own: one looks something up and keeps the source, one runs a named measurement in isolation. No writer gets a network | Open |
 | 19 | Fits together changes that conflict | A change that does not fit a `main` that moved goes to the fixer, instead of to a person | Partly there: one that still fits is brought up to date, also when its first check failed on an old base. One that does not fit was refused again in every round while its repairs went on (`ask-8206613019`) |
 | 20 | Looks at a change as it will run: how the server starts it, and what a page looks like | Reviewers get the files of the deployment for changes that need them. A check draws the changed pages, and a model looks at them | Open. [Tasks that carry pictures](design-reviews.md#looking-at-pages) come first. In #114 this found an alert that a trial copy would have sent |
-| 21 | Makes sure that something works on Den after its release, not only that it landed | Each request says what will show that it works, and a check after the release looks for that | Open. With 7 |
+| 21 | Makes sure that something works on Den after its release, not only that it landed | Each request says what will show that it works, and a check after the release looks for that | A line `Shows:` in a request is looked up after its release with #537, which waits for my yes |
 | 22 | Prepares what only I can do | One list in Den: each entry with its current steps, its date if it has one, and what waits for it. A program checks it once it is done | Open. With 8 |
 | 23 | Keeps what Denden depends on up to date | A regular request, once 12 opens the files that name the versions | Open. After 12 |
 | 24 | Keeps what Den knows safe if its machine is lost | A task of Denden's own that puts Knowledge into a [private repository](v2.md#backup-away-from-the-machine), at intervals or after enough has changed, and a restore that is tried | [Copying Knowledge and filling an empty Den from it](design.md#den-and-backup) and [sending the copy each night](hosting.md#keep-knowledge-off-the-machine) are built, and tell of a failure on the Trouble page. I have to set up the repository once. A task of Denden's own instead of the server's timer is open. The cloud keeps daily copies of the disk |
@@ -378,6 +387,7 @@ replace is not built.
 What runs next, who runs it, and what happens when a plan is used up is said by contracts and
 decided by the scheduler, [never by a worker](v2.md#falling-back).
 
+<a name="days-without-a-session"></a>
 ### Days Without A Session
 
 How long has no session done anything for Denden, and how many releases came in that time? Denden
@@ -418,13 +428,14 @@ At the mark, a [retrospective](#finishing-a-milestone) includes the
 | What a session did | Nothing |
 | Requests that ended well, of all that began | Reported. No request waits without a reason that Den shows |
 | Work that Denden chose, of all that landed | Reported. I may choose all of it |
-| Kinds of work, against [the history](#the-goal) | Also protected files, a migration, and a repair of Denden itself |
+| Kinds of work, against [the history](#roadmap-the-goal) | Also protected files, a migration, and a repair of Denden itself |
 | How often I was asked, and how often without need | Reported |
 | Use of both plans for each accepted change | Reported, beside that of the five landings |
 | Promises to me that were missed | Within their budget, and no answer lost |
 
 The retrospective says whether seven days and five releases were enough.
 
+<a name="den-stays-reachable"></a>
 ### Den Stays Reachable
 
 I lost an answer to a proposal on 29 December 2026 because Den was unavailable when I sent
@@ -464,6 +475,7 @@ in one of them. In this order:
 4. **A short stop remains** for a change to the data that both versions cannot use. The page
    says that Den is being upgraded, instead of only failing, and nothing that I typed is lost.
 
+<a name="the-first-five-landings"></a>
 ### The First Five Landings
 
 Keep the earlier test as evidence of what one delivery loop could already do.
@@ -525,6 +537,7 @@ to propose.
 by hand, through the public API and command line like anyone else. The
 [delivery rules](../AGENTS.md#delivery) hold for every change.
 
+<a name="moving-development-onto-denden"></a>
 ### Moving Development Onto Denden
 
 Bootstrapping ends when all development of Denden happens on Denden. The sessions
@@ -545,10 +558,11 @@ three stages:
    contract files that it names, with the code generated from them. The README comes next,
    for a request that names it.
 
-3. **Denden by default.** As we work toward [the goal](#the-goal), all work
+3. **Denden by default.** As we work toward [the goal](#roadmap-the-goal), all work
    starts as a request to Denden. A session is an exception, for repairing Denden
    when it cannot repair itself.
 
+<a name="requests-to-denden"></a>
 #### Requests To Denden
 
 The requests are on Den's page of changes and in their pull requests, and their tasks record
@@ -590,6 +604,7 @@ somebody had to step in, with the reason.
 | The same (`ask-8231601079`) | To be asked again: a session sent it before the end of an unpaid round was on `main`, and the writer changed nothing and said so |
 | The world follows a mouse (`ask-8228985171`) | Asked again as `ask-8229590648`: a repaired head failed only because `main` had moved during its check. #251 lets such a head be brought up in every round |
 
+<a name="who-decides-what-is-built"></a>
 ### Who Decides What Is Built
 
 - **What this plan has already decided** goes ahead without asking me again.
@@ -602,6 +617,7 @@ somebody had to step in, with the reason.
 Only I answer a proposal, never a session. The first one, about being
 told on my phone that a decision waits, was approved on 28 December.
 
+<a name="finishing-a-milestone"></a>
 ### Finishing A Milestone
 
 A milestone or a version is finished when its proof passes, its shipped behavior
@@ -625,8 +641,10 @@ like any change:
 
 Only fixes, and milestones that already run beside this one, go on meanwhile.
 
+<a name="v2-denden-develops-itself"></a>
 ## V2: Denden Develops Itself
 
+<a name="milestone-0-watch-it-run"></a>
 ### Milestone 0: Watch It Run
 
 **Goal:** I can watch a task in a browser, on a copy that I rely on.
@@ -666,6 +684,7 @@ and a rehearsed upgrade, and the [pull request rule](design.md#pull-requests) in
 - A test holds a retirement open while a worker claims the same question. The task
   keeps its answer, and no view of it is stored.
 
+<a name="milestone-1-the-live-world"></a>
 ### Milestone 1: The Live World
 
 **Goal:** I can inspect every part of Denden in tables, and then in the first
@@ -706,6 +725,7 @@ It must not get worse.
 - The keyboard reaches everything, every sign has words, and the text pages work
   without the world.
 
+<a name="milestone-2-write-check-fix"></a>
 ### Milestone 2: Write, Check, Fix
 
 **Goal:** from my request, Denden reaches a head that passes every check, and
@@ -787,6 +807,7 @@ The coordinator covers reviews and landings outside the
 - One real request ends in a patch on `main` without edits by hand. Its task shows
   the request, base, model, and cost.
 
+<a name="milestone-3-first-review"></a>
 ### Milestone 3: First Review
 
 **Goal:** Denden [reviews one head once](v2.md#the-first-round), beside the reviews
@@ -826,6 +847,7 @@ limit on a real large change:
 - One real change is reviewed by hand and by Denden, the lists are compared in
   writing, and that shows whether reviewers need more files.
 
+<a name="milestone-4-a-ready-pull-request"></a>
 ### Milestone 4: A Ready Pull Request
 
 **Goal:** Denden goes from my request, or from a pull request made by hand, to one
@@ -861,7 +883,7 @@ project, and a person, and only the project's is built now:
    *Done* with #70, which took eight minutes from the request. The design says [how to
    stop it](design.md#landing-ordinary-changes).
 8. More becomes ordinary. Every folder that decides how Denden develops is closed by a list
-   in the code, so [the goal](#the-goal) cannot be reached before one of them is open.
+   in the code, so [the goal](#roadmap-the-goal) cannot be reached before one of them is open.
    `internal/drift/` is open, and so is `internal/develop/` without `write.go`, now that
    `LandChange` checks two things that it took from there on trust: that a commit was
    reviewed only once, and that nobody widened what the request may change. A change also
@@ -900,6 +922,7 @@ Codex](design.md#first-model-provider), which stops at a ceiling of the plan.
   questions.
 - An ordinary change goes from my request to running on Den with no step by hand.
 
+<a name="milestone-5-my-approval-and-landing"></a>
 ### Milestone 5: My Approval, And Landing
 
 **Goal:** I sign with a passkey, what I signed can be checked anywhere, and Denden lands
@@ -916,6 +939,7 @@ for now.
 [waits for my signed yes](design.md#the-owners-approval) and then lands, if it touches only
 files that the standards list for it.
 
+<a name="the-first-signed-change"></a>
 #### The First Signed Change
 
 I [decided](decisions.md#who-decides) to try this on Den before the rehearsal below. *Done* on
@@ -935,6 +959,7 @@ protected waits for step 2 of the rollout below.
   the signature on another computer, and the [off-machine
   copy](v2.md#backup-away-from-the-machine) of my approval, which landing is to require later.
 
+<a name="landing-what-i-signed"></a>
 #### Landing What I Signed
 
 **Result.** Use [signed approvals](v2.md#approvals-only-i-can-make),
@@ -1003,6 +1028,7 @@ proof. It grants no authority over protected work.
   shows as needing me. After a refusal for lack of space, a later upgrade succeeds
   without a command by hand, and the newest verified backup remains.
 
+<a name="when-reviews-by-hand-end"></a>
 #### When Reviews By Hand End
 
 They go on, beside Denden's, until two things are true:
@@ -1019,8 +1045,9 @@ They go on, beside Denden's, until two things are true:
 The proof holds for the tested reviewer contracts, prompts, models, and threshold,
 and a change to any of them starts it again. Whether the reviews by hand then
 really end is my decision. An ordinary change lands without one already, so it counts for
-[the goal](#the-goal). Any other counts only once they have ended.
+[the goal](#roadmap-the-goal). Any other counts only once they have ended.
 
+<a name="milestone-6-reports-backups-and-rules"></a>
 ### Milestone 6: Reports, Backups, And Rules
 
 **Goal:** I can see what happened, losing the machine loses at most a day, and all
@@ -1041,12 +1068,14 @@ restore; [reports and status](v2.md#reports); and
 
 **V2 ends here.**
 
+<a name="what-comes-after"></a>
 ## What Comes After
 
 These are directions. The retrospective before each decides its contents and order,
 and I can start one early by writing down the evidence. Each should hand a real
 duty over to Denden. Everything further away is in [ideas](ideas.md).
 
+<a name="experiments"></a>
 ### Experiments
 
 **Candidates only.** Each waits for its trigger, a cost or failure that Den has recorded, and
@@ -1064,6 +1093,7 @@ Batches and a search among them are [ideas](ideas.md#scheduling) until something
 A general planner and a policy language wait as well. No experiment is a condition for the
 development loop.
 
+<a name="v3-several-changes-at-once"></a>
 ### V3: Several Changes At Once
 
 - **Needs:** V2. Named callers with separate permissions, timers and notifications,
@@ -1074,6 +1104,7 @@ development loop.
   survives that the first moved `main`, both stay inside one budget, and a caller
   without the right to land is refused.
 
+<a name="v4-attention"></a>
 ### V4: Attention
 
 One place that shows every project, where I can act and not only look: overview,
@@ -1089,6 +1120,7 @@ and gives no right to act.
 - **Ends when,** in a normal week on three projects, I overlooked no question that
   held work up, and used no other tool to find them.
 
+<a name="v5-improvement"></a>
 ### V5: Improvement
 
 Denden reviews its own work in the background, with a small budget, and proposes
@@ -1100,6 +1132,7 @@ changes as experiments that can be undone. Rules, limits, and approvals stay min
   Use the [comparison and rollback rules](v2.md#learning-which-offer-to-take).
 - **Ends when** one change that Denden proposed is measured, and kept or undone.
 
+<a name="v6-reach"></a>
 ### V6: Reach
 
 Separate ideas, none planned. One is promoted when its evidence appears.
@@ -1123,6 +1156,7 @@ questions and cost are planned first. Today it only means that a design counts a
 state that is kept only on the disk of one machine, workers that have to sit beside the scheduler, or code
 that assumes one copy of the server.
 
+<a name="v1-tasks"></a>
 ## V1: Tasks
 
 **Done.** Can a program, a model, a person, or a group of tasks stand in for each

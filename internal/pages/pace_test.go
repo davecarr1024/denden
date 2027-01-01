@@ -23,7 +23,7 @@ import (
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/task"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
-	alignment "github.com/davecarr1024/denden/internal/upkeep"
+	"github.com/davecarr1024/denden/internal/upkeep"
 )
 
 // holding is a scheduler with requests that are made up. What is broken fails:
@@ -149,7 +149,7 @@ func TestDendensOwnUpkeepIsNoRequest(t *testing.T) {
 	h.tasks = append(h.tasks,
 		&taskv1.Task{Id: "records", Contract: project.RecordHelp.Name, State: taskv1.State_STATE_SUCCEEDED},
 		&taskv1.Task{Id: "lessons", Contract: publish.KeepLessons.Name, State: taskv1.State_STATE_SUCCEEDED},
-		&taskv1.Task{Id: "aligned", Contract: alignment.ReviewAlignment.Name, State: taskv1.State_STATE_SUCCEEDED},
+		&taskv1.Task{Id: "aligned", Contract: upkeep.ReviewAlignment.Name, State: taskv1.State_STATE_SUCCEEDED},
 		&taskv1.Task{Id: "old", Contract: develop.WriteChange.Name, State: taskv1.State_STATE_SUCCEEDED, SubmittedAt: timestamppb.New(noon.Add(-30 * time.Hour))})
 	h.history = []*taskv1.Transition{
 		{Task: "lessons", To: taskv1.State_STATE_SUCCEEDED, At: timestamppb.New(noon)},

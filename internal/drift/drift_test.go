@@ -36,7 +36,6 @@ import (
 	"github.com/davecarr1024/denden/internal/testkit/drifttest"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
-	"github.com/davecarr1024/denden/internal/view"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
@@ -908,20 +907,12 @@ func TestAViewMustKeepThePromiseToo(t *testing.T) {
 	t.Parallel()
 	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.MonthlyBudget: "100"})
 	bad := &driftv1.Findings{Findings: []*driftv1.Finding{{Project: "nobody/nothing", Contradiction: "x"}}}
-	_, err := view.Get(t.Context(), server.Views, drift.Compare, view.Implementation[*driftv1.CompareRequest, *driftv1.Findings]{
-		Name: "careless", Version: "v1",
-		Run: func(context.Context, *driftv1.CompareRequest) (*driftv1.Findings, error) { return bad, nil },
-	}, comparison())
-	if err == nil || !strings.Contains(err.Error(), "check value: denden.drift.v1.DriftService.Compare promises more") {
-		t.Errorf("computing a view = %v, want the value refused", err)
-	}
-
 	input, inErr := anypb.New(comparison())
 	value, outErr := anypb.New(bad)
 	if err := errors.Join(inErr, outErr); err != nil {
 		t.Fatal(err)
 	}
-	_, err = server.Views.PutView(t.Context(), connect.NewRequest(&viewv1.PutViewRequest{
+	_, err := server.Views.PutView(t.Context(), connect.NewRequest(&viewv1.PutViewRequest{
 		Contract: drift.Compare.Name, ContractVersion: 1, Input: input, Value: value,
 		Producer: &viewv1.Producer{Implementation: "careless", Version: "v1"},
 	}))

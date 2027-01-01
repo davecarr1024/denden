@@ -91,6 +91,7 @@ func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /decision", p.show("decision", p.decision))
 	mux.HandleFunc("GET /passkey", p.show("page", p.passkey))
 	mux.HandleFunc("GET /bootstrap", p.show("page", p.bootstrap))
+	mux.HandleFunc("GET /plan", p.show("page", p.planMap))
 	mux.HandleFunc("GET /changes", p.show("page", p.changes))
 	mux.HandleFunc("GET /tasks", p.show("page", p.taskTable))
 	mux.HandleFunc("GET /execution", p.show("page", p.execution))
@@ -251,6 +252,8 @@ type node struct {
 	Went *went
 	// Hold says that its request is held. Only the map asks for it.
 	Hold *heldMark
+	// Mark says why its request stands out. Only the map asks for it.
+	Mark *cellMark
 	// Steer is what its panel offers to do with its request. Only the map asks for it.
 	Steer *steer
 	// Told is what came of any other task on the map that ended well.
@@ -320,6 +323,8 @@ type request struct {
 	Twin bool
 	// Hold says that it is held. Only the map asks for it.
 	Hold *heldMark
+	// Mark says why it stands out. Only the map asks for it.
+	Mark *cellMark
 	// Awaited is what it waits for if nothing of it runs, and AlsoAwaited counts
 	// the other tasks that it waits for.
 	Awaited     *node
@@ -424,6 +429,13 @@ type world struct {
 	// which a task failed. OnHold counts the held ones with no task at work, which
 	// are not among the idle.
 	Working, Idle, Failed, OnHold int
+	// Why says why nothing runs, if the map shows no request and is complete.
+	Why *whyNothing
+	// Unwell says that nothing may call all well: a request on the map is in
+	// trouble, or what is wrong is not known.
+	Unwell bool
+	// Unsure says that it is not known whether anything is in trouble.
+	Unsure bool
 	counts
 }
 
@@ -466,6 +478,10 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	if err != nil {
 		return page{}, err
 	}
+	// Read once. The map is still shown if it cannot be.
+	wrong, sure := p.openCases(ctx)
+	content.Unsure = !sure && p.Trouble != nil
+	content.Unwell = content.Unsure
 	for i := range content.Regions {
 		region := &content.Regions[i]
 		if !p.timeEnds(ctx, region) {
@@ -474,6 +490,8 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 		region.keepLive()
 		region.findKnown()
 		region.markHeld(ctx, holds[region.ID])
+		region.standOut(wrong[region.ID])
+		content.Unwell = content.Unwell || region.Live && len(wrong[region.ID]) > 0
 		if err := p.offerSteering(ctx, region); err != nil {
 			return page{}, err
 		}
@@ -505,7 +523,7 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	for _, region := range content.Regions {
 		// Also of a root that is not drawn, since this counts the tries of the others.
 		if region.Live {
-			region.Root.Went = howItWent(region, nil)
+			region.Root.Went = howItWent(region, nil, holdSpans(holds[region.ID]))
 			region.Root.Went.Result += p.later(ctx, region)
 			for _, n := range region.All {
 				if n.Visible && n != region.Root {
@@ -518,6 +536,9 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	// more that ended within the window.
 	if len(shown.Done) == recentRequests {
 		content.Incomplete = content.Incomplete || fallsShort(shown.Done)
+	}
+	if !content.Live && !content.Incomplete {
+		content.Why = p.whyIdle(ctx, shown.Done)
 	}
 	made.Name, made.Content = "world", content
 	made.Title += " · World"
@@ -648,7 +669,12 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 		}
 	}
 	if id == root {
-		content.Went = howItWent(whole, content.Events)
+		holds, err := p.Holdings.read(ctx)
+		content.Went = howItWent(whole, content.Events, holdSpans(holds[whole.ID]))
+		if err != nil { // The story is still told, with held time as waiting.
+			p.log.ErrorContext(ctx, "which requests are held could not be read", "code", connect.CodeOf(err))
+			content.Went.Result += " Whether a wait was a hold is not known now."
+		}
 		content.Went.Result += p.later(ctx, whole)
 	}
 	return page{Title: shown.Key + ": " + shown.Sign.Words, ReadAt: listed.ReadAt, Name: "task", Content: content}, nil

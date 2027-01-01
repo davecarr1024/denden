@@ -11,6 +11,7 @@ UTC. How it works is in the document that it links to.
   say is marked as one, under [Not Confirmed](#not-confirmed).
 - **This file is public.** A decision that names private things stays out.
 
+<a name="the-goal"></a>
 ## The Goal
 
 | Decided | On |
@@ -34,6 +35,7 @@ UTC. How it works is in the document that it links to.
 | Bootstrapping comes first, and being able to look inside comes second. | 2026-12-28 |
 | Low cost of models and machines is a main goal, through planning and scaling. | 2026-12-28 |
 
+<a name="how-it-is-built"></a>
 ## How It Is Built
 
 | Decided | On |
@@ -70,6 +72,7 @@ UTC. How it works is in the document that it links to.
 | Fetching knowledge is one processor, with parameters for what and how much around it. Preparing it for whoever consumes it is another. | 2026-12-28 |
 | Retrospectives at the milestones look for lessons, missing features, and changes to the plan. | 2026-12-28 |
 
+<a name="who-decides"></a>
 ## Who Decides
 
 | Decided | On |
@@ -91,7 +94,7 @@ UTC. How it works is in the document that it links to.
 | While Claude is out of quota, a second review by Codex may stand in for Claude's, for ordinary changes with a low impact. This ends once the project's own numbers of reviews are built: then one review is enough there. [How that works](design.md#a-second-opinion-while-a-plan-is-used-up). | 2026-12-29 |
 | In a first review Claude looks for simplifications and Codex for defects, so that Codex's weekly limit lasts. Codex takes both only while Claude's plan is used up. | 2026-12-30 |
 | How many reviews a change needs is a setting of the project, with a number that it wants and a number that it needs. For Denden itself that is two and one. The second review comes only from another provider: a second one from the same provider costs time and money and adds little, so it is left out. The one that is needed is the first review, which Claude gives while Codex's plan is used up. A second opinion is dropped for any delay that its provider reports, not only for a used-up plan, and the change says that it had one review. Changes that are hard to undo, such as security, money, the rules for landing and upgrades, also need a person's yes, which takes the place of the second review. | 2026-12-30 |
-| Until 5 January 2027 the pace of Codex's weekly limit comes before a second provider's reading in what sessions land. One reading by Claude, independent of who wrote it, is enough for the ordinary parts of a batch, and Codex reads what is hard to undo: security, money, the rules for landing, contracts and upgrades. Denden's own rules for landing stay as they are. | 2026-12-30 |
+| While Codex is at its stop or used too fast, the pace of Codex's weekly limit comes before a second provider's reading in what sessions land. One reading by Claude, independent of who wrote it, is enough for the ordinary parts of a batch, and Codex reads what is hard to undo: security, money, the rules for landing, contracts and upgrades. Denden's own rules for landing stay as they are. | 2026-12-30 |
 | What an approval needs depends on what users could notice, measured by service levels if possible. | 2026-12-29 |
 | The standards for approvals are settings with sensible defaults. They include policies for changes that affect production, and for spending. | 2026-12-28 |
 | Changes are approved without me if they are obvious, by a stronger model if that makes sense, and by me if needed. Every decision can take that path. | 2026-12-28 |
@@ -99,6 +102,7 @@ UTC. How it works is in the document that it links to.
 | Merging is a setting of an organization, a project, or a person. In this project Denden may merge. | 2026-12-28 |
 | Nothing new that costs money starts without my yes. | 2026-12-28 |
 
+<a name="what-i-see"></a>
 ## What I See
 
 | Decided | On |
@@ -153,6 +157,7 @@ UTC. How it works is in the document that it links to.
 | Details open on demand instead of filling the page. | 2026-12-28 |
 | The use of a plan is shown as a share of it, and not as money. | 2026-12-28 |
 
+<a name="not-confirmed"></a>
 ## Not Confirmed
 
 Taken for now, until I say otherwise:
@@ -183,6 +188,7 @@ Taken for now, until I say otherwise:
 - Knowledge in small pieces, and as a service of its own, stays last in the order, unless a review
   finds a broken rule that nobody had noticed.
 
+<a name="ideas-of-mine"></a>
 ## Ideas Of Mine
 
 Suggested, and not decided:

@@ -6,6 +6,7 @@ package pages
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -49,44 +50,64 @@ type documentCache struct {
 // document reads a project document. A failure is something to say on the page,
 // and never keeps the rest of the page from being shown.
 func (p pages) document(ctx context.Context, path string) projectDocument {
+	return p.documentsOf(ctx, path)[0]
+}
+
+// documentsOf reads project documents from one version, which holds them all,
+// so that what is read of one fits what is read of another. It returns one for
+// each path, in their order.
+func (p pages) documentsOf(ctx context.Context, paths ...string) []projectDocument {
+	none := func(problem string) []projectDocument {
+		return slices.Repeat([]projectDocument{{Problem: problem}}, len(paths))
+	}
 	if authority.Reader(ctx) { // Also what is kept from an earlier reading is not for them.
-		return projectDocument{Problem: "Only who may act here sees what the project documents say."}
+		return none("Only who may act here sees what the project documents say.")
 	}
 	ctx, cancel := context.WithTimeout(ctx, documentWait)
 	defer cancel()
-	unreadable := projectDocument{Problem: "Denden cannot read the project documents now."}
+	const unreadable = "Denden cannot read the project documents now."
 	listed, err := p.Knowledge.ListItems(ctx, connect.NewRequest(&knowledgev1.ListItemsRequest{Prefix: project.Documents, Limit: 1}))
 	if err != nil {
-		return unreadable
+		return none(unreadable)
 	}
 	items := listed.Msg.Items
 	if len(items) == 0 || items[0].GetRef().GetItem() != project.Documents {
-		return projectDocument{Problem: "The project documents have not been synced yet."}
+		return none("The project documents have not been synced yet.")
 	}
 	version, revision := items[0].Ref.Version, items[0].GetSource().GetRevision()
+	read := make([]projectDocument, len(paths))
+	all := true
 	p.documents.mu.Lock()
-	last, kept := p.documents.last[path]
+	for i, path := range paths {
+		last, kept := p.documents.last[path]
+		read[i] = last
+		all = all && kept && last.Version == version && last.Revision == revision
+	}
 	p.documents.mu.Unlock()
-	if kept && last.Version == version && last.Revision == revision {
-		return last
+	if all {
+		return read
 	}
 	// The latest version may be an edit by hand, which is not what the document
 	// says at its revision.
 	checked, err := project.Reconciled(ctx, p.Tasks, revision, version)
 	if err != nil {
-		return unreadable
+		return none(unreadable)
 	}
 	if !checked {
-		return projectDocument{Problem: "Denden has no record that it checked the latest project documents against main, so nothing of them is shown."}
+		return none("Denden has no record that it checked the latest project documents against main, so nothing of them is shown.")
 	}
 	got, err := p.Knowledge.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{Item: project.Documents, Version: version}))
 	if err != nil {
-		return unreadable
+		return none(unreadable)
 	}
-	read := textIn(got.Msg.GetVersion(), path)
-	read.Version, read.Revision, read.RecordedAt = version, revision, items[0].GetRecordedAt()
+	for i, path := range paths {
+		read[i] = textIn(got.Msg.GetVersion(), path)
+		read[i].Version, read[i].Revision, read[i].RecordedAt = version, revision, items[0].GetRecordedAt()
+	}
 	p.documents.mu.Lock()
-	p.documents.last[path] = read
+	for i, path := range paths {
+		p.documents.last[path] = read[i]
+	}
 	p.documents.mu.Unlock()
 	return read
 }
