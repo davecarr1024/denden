@@ -65,33 +65,40 @@ type planState struct {
 	tasks map[string][]*taskv1.Task
 	// short says that the last look at the plans found none with room.
 	short bool
+	// gaveUp is the hour in which findings were last given up during such a wait, as the name
+	// of a choice.
+	gaveUp string
 }
 
-// waitsForRoom reports whether Denden is to start nothing of its own, because every plan
-// with a reading that is recent enough to go by is heading to run out. Without such a
-// reading, also if none can be read, it does not wait. It logs when it begins to.
+// waitsForRoom reports whether Denden is to ask for no choice and start no chosen change,
+// because every plan with a reading is heading to run out or used up. It logs when it
+// begins to wait. Without any reading, also if none can be read, it does not.
+//
+// A reading is made only when its plan is used. So an old one holds nothing back, or the
+// wait could keep it old, unless it says that the plan is used up until a later reset.
 func (d Desk) waitsForRoom(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, plansWait)
 	defer cancel()
-	usable, room := false, false
+	short := false
 	listed, err := d.Plans.ListReadings(ctx, connect.NewRequest(&planv1.ListReadingsRequest{}))
 	if err == nil {
 		now := listed.Msg.ReadAt.AsTime()
-		for _, r := range listed.Msg.Readings {
-			if now.Sub(r.ReadAt.AsTime()) >= readingage.Limit {
-				continue
-			}
-			usable = true
-			room = room || !slices.ContainsFunc(r.Windows, func(w *planv1.Window) bool {
+		hasRoom := func(r *planv1.Reading) bool {
+			recent := now.Sub(r.ReadAt.AsTime()) < readingage.Limit
+			return !slices.ContainsFunc(r.Windows, func(w *planv1.Window) bool {
+				usedUp := w.UsedPercent >= r.StopPercent
+				if !recent {
+					return usedUp && w.ResetsAt.AsTime().After(now)
+				}
 				left, _ := plans.AtReset(w, r.StopPercent, r.ReadAt.AsTime(), now)
 				// A window that is used up can have exactly nothing left.
-				return left < 0 || left == 0 && w.UsedPercent >= r.StopPercent
+				return left < 0 || left == 0 && usedUp
 			})
 		}
+		short = len(listed.Msg.Readings) > 0 && !slices.ContainsFunc(listed.Msg.Readings, hasRoom)
 	}
-	short := usable && !room
 	if short && !d.planned.short {
-		d.Log.InfoContext(ctx, "starts nothing by itself, because the model plans are heading to run out")
+		d.Log.InfoContext(ctx, "asks for no choice and starts no chosen change, because the model plans are heading to run out")
 	}
 	d.planned.short = short
 	return short
@@ -143,8 +150,8 @@ func (d Desk) onHold(ctx context.Context, requests []*taskv1.Task) (map[string]b
 
 // planNext starts what was chosen last, or has the next piece of work chosen, if a writer
 // is free, nothing that Denden chose goes on, the project allows one more today, and a model
-// plan has room. A held request does not go on here. What to choose is a task's to say, and which provider
-// answers, and when, is the scheduler's.
+// plan has room. A held request does not go on here. What to choose is a task's to say, and
+// which provider answers, and when, is the scheduler's.
 //
 // A choice is named after its hour, so however often this is called, and by however many
 // desks, there is one in an hour, and those of a day can be looked up. A choice that found
@@ -217,16 +224,23 @@ func (d Desk) planNext(ctx context.Context) (failed error) {
 	if full, err := d.full(ctx, made, key); err != nil || full {
 		return err
 	}
-	if d.waitsForRoom(ctx) {
+	waits := d.waitsForRoom(ctx)
+	if waits && d.planned.gaveUp == key {
 		return nil
 	}
-	last = nil // A new choice weighs the plan, so nothing is proposed after the one before it.
+	if !waits {
+		last = nil // A new choice weighs the plan, so nothing is proposed after the one before it.
+	}
 	record, err := d.record(ctx, base, unfinished, held)
 	if err != nil {
 		return err
 	}
 	if err := d.giveUp(ctx, base, record, proposals > 0); err != nil {
 		return err
+	}
+	if waits { // The owner still hears of what repairs did not end, looked up once an hour.
+		d.planned.gaveUp = key
+		return nil
 	}
 	_, err = work.Submit(ctx, work.Client{Tasks: d.Tasks, CapMicrodollars: choiceCap * 1e6, Origin: byDenden}, key, planning.ChooseNext,
 		&planningv1.ChooseNextRequest{Repository: &changev1.Repository{Name: d.Hub.Repository, Commit: base}, Record: record})

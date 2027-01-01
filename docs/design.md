@@ -1839,9 +1839,10 @@ publisher's commit, and a program built from none starts nothing. The choice, th
 and its change start from the current `main`, even if Den is behind.
 
 The publisher asks for no choice and starts no chosen change while every model plan with a
-reading less than an hour old is used up or, at its pace so far, runs out before a window of it
-resets; one plan with room, or no such reading, holds nothing back. A choice already made keeps
-its usual time limit, and the log says once when the wait begins.
+reading is used up or, at its pace so far, runs out before a window of it resets. A reading is
+made only when its plan is used, so one that is an hour old holds nothing back unless it says
+that the plan is used up until a later reset. A choice already made keeps its usual time limit,
+proposals to the owner go on, and the log says once when the wait begins.
 
 1. **Record.** The choice gets what became of the last 25 changes, and the titles of this
    repository's open pull requests, not a stranger's, which would let them steer it. The choice

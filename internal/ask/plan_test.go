@@ -400,8 +400,8 @@ func TestDendenStartsNothingOfItsOwnWhileThePlansRunOut(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 3)
 	p.used("claude-plan", "weekly", 60, 0)
-	// Used up, with no pace to go by.
-	p.used("codex-plan", "monthly", 80, 0)
+	// Used up until its reset, which an old reading tells as well.
+	p.used("codex-plan", "monthly", 80, 2*time.Hour)
 	p.plans(p.hub.Base)
 	p.waited(1)
 	if own := p.own(); len(own) != 0 {
@@ -477,8 +477,8 @@ func TestAnOldOrUnreadableReadingHoldsNothingBack(t *testing.T) {
 			t.Parallel()
 			p := plan(t, 3)
 			p.readings = test.readings
-			// The other plan has no reading.
 			p.used("claude-plan", "weekly", 60, test.ago)
+			p.used("codex-plan", "monthly", 80, 0)
 			p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "Ring")
 			p.plans(p.hub.Base)
 			p.changes(1)
