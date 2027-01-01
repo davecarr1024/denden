@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [slow, others]
+        part: [pages, publish, others]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -76,7 +76,6 @@ jobs:
 
   # The longest tests, on two machines of their own. They measure no coverage.
   home-test:
-    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -89,6 +88,12 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: coverage/seed
+          key: check-image-${{ github.sha }}
+          restore-keys: check-image-
+      - run: scripts/image-cache.sh in
       - run: scripts/cluster-test.sh ${{ matrix.part }}
 
   coverage:
