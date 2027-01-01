@@ -5,7 +5,7 @@
 # Without an argument all run.
 source "$(dirname "$0")/lib.sh"
 part="${1:-all}"
-case "$part" in all | home | home-restored | home-upgraded | others) ;;
+case "$part" in all | home-only-* | home | home-restored | home-upgraded | others) ;;
 *) echo "usage: scripts/cluster-test.sh [home | home-restored | home-upgraded | others]"; exit 1 ;; esac
 lock_checkout
 
@@ -36,6 +36,7 @@ trap 'exit 130' INT TERM
 # One names its parts and the other leaves just those out, so that a new one runs too.
 restored='^TestDenKeepsEverything$/^(restored|broken)$'
 case "$part" in
+home-only-*) n="${part#home-only-}"; chosen=(-v -run "^TestDenKeepsEverything\$/^${n//-/_}\$") ;;
 home) chosen=() ;;
 home-restored) chosen=(-run "$restored") ;;
 home-upgraded) chosen=(-skip "$restored") ;;

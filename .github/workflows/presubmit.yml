@@ -79,7 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [home-restored, home-upgraded]
+        part: [home-only-restored, home-only-broken, home-only-in-place, home-only-at-home, home-only-upgraded]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -88,12 +88,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - uses: actions/cache/restore@v6
-        with:
-          path: coverage/seed
-          key: check-image-${{ github.sha }}
-          restore-keys: check-image-
-      - run: scripts/image-cache.sh in
       - run: scripts/cluster-test.sh ${{ matrix.part }}
 
   coverage:
