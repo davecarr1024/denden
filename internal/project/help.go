@@ -52,9 +52,16 @@ const (
 	publishContract = "denden.change.v1.ChangeService.PublishChange"
 	openContract    = "denden.change.v1.ChangeService.OpenChange"
 	landContract    = "denden.change.v1.ChangeService.LandChange"
+	// The two that go on with a DevelopChange.
+	nextContract     = "denden.change.v1.ChangeService.NextStep"
+	answeredContract = "denden.change.v1.ChangeService.Answered"
 )
 
 var (
+	// changing are the contracts of the requests that can have developed,
+	// published, opened or landed a pull request. No other tells who helped.
+	changing = []string{developContract, nextContract, answeredContract, publishContract, openContract, landContract}
+
 	// askedName is a name that Denden gave a request, or a step of its proposal.
 	askedName = regexp.MustCompile(`^(ask-([0-9]+)|wish-[a-z2-7]{26})(-step-[0-9]+)?$`)
 	// chosenName is the name of a request that Denden chose and worded itself.
@@ -133,6 +140,10 @@ func (r recorder) record(ctx context.Context, _ *work.Task, in *reviewv1.RecordH
 		return none, &work.Postponement{Delay: time.Minute, WaitingFor: err.Error()}
 	case errors.Is(err, errConflict), errors.Is(err, errRefused):
 		return none, &work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: err.Error()}
+	case err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded):
+		// Whatever call was under way then failed, which says nothing of access.
+		r.log.WarnContext(ctx, "recording who helped used up its time")
+		return none, &work.Postponement{Delay: 15 * time.Minute, WaitingFor: "another attempt, because this one used up its time"}
 	case err != nil:
 		// What GitHub and the services say may hold more than belongs in a task.
 		r.log.WarnContext(ctx, "could not record who helped")
@@ -328,17 +339,37 @@ func (r recorder) pulls(ctx context.Context, brought []string) ([]*arrived, erro
 }
 
 // asked is a request with all of its tasks, and when it was made and last
-// changed.
+// changed. A change that counts for every landing may be given as earlier than it
+// was, but as no earlier than that.
 type asked struct {
 	root          *taskv1.Task
 	made, changed time.Time
 	tasks         []*taskv1.Task
 }
 
-// requests returns the requests that changed since a time, without the tasks of
-// those made after until, which nothing landed by then came from. It lists twice
-// as many each time until it sees an older one, so what it costs grows with the
-// requests since then and not with all that there ever were.
+// lastSeen returns the latest time that tasks show of themselves. Their request
+// changed then or later, because not every change leaves a time on a task.
+func lastSeen(tasks []*taskv1.Task) time.Time {
+	var last time.Time
+	see := func(at *timestamppb.Timestamp) {
+		if at.AsTime().After(last) {
+			last = at.AsTime()
+		}
+	}
+	for _, t := range tasks {
+		see(t.SubmittedAt)
+		for _, attempt := range t.Attempts {
+			see(attempt.StartedAt)
+			see(attempt.EndedAt)
+		}
+	}
+	return last
+}
+
+// requests returns the requests for a change that changed since a time and were
+// made by until, because nothing that landed by then came from a later one. It
+// lists twice as many each time until it sees an older one. Only for requests
+// that can matter does it ask for more than the list says.
 func (r recorder) requests(ctx context.Context, since, until time.Time) ([]asked, error) {
 	var all []asked
 	seen := map[string]bool{}
@@ -348,35 +379,33 @@ func (r recorder) requests(ctx context.Context, since, until time.Time) ([]asked
 			return nil, errUnavailable
 		}
 		for _, root := range listed.Msg.Tasks {
-			if seen[root.Id] {
+			one := asked{root: root, made: root.SubmittedAt.AsTime()}
+			if seen[root.Id] || !slices.Contains(changing, root.Contract) || one.made.After(until) {
 				continue
 			}
 			seen[root.Id] = true
-			history, err := r.tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root.Id}))
-			if err != nil {
-				return nil, errUnavailable
-			}
-			one := asked{root: root}
-			for _, step := range history.Msg.Transitions {
-				at := step.At.AsTime()
-				if at.After(one.changed) {
-					one.changed = at
-				}
-				if one.made.IsZero() || at.Before(one.made) {
-					one.made = at
-				}
-			}
-			if one.changed.Before(since) {
-				return all, nil
-			}
-			if one.made.After(until) {
-				continue
-			}
 			tree, err := r.tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Root: root.Id}))
 			if err != nil {
 				return nil, errUnavailable
 			}
 			one.tasks = tree.Msg.Tasks
+			one.changed = lastSeen(one.tasks)
+			// What changed this late counts for every landing up to until. Of
+			// anything older only the history says when it changed last.
+			if one.changed.Before(until.Add(-helpWindow)) {
+				history, err := r.tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root.Id}))
+				if err != nil {
+					return nil, errUnavailable
+				}
+				for _, step := range history.Msg.Transitions {
+					if at := step.At.AsTime(); at.After(one.changed) {
+						one.changed = at
+					}
+				}
+			}
+			if one.changed.Before(since) {
+				return all, nil
+			}
 			all = append(all, one)
 		}
 		if len(listed.Msg.Tasks) < int(limit) {
