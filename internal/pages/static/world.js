@@ -67,6 +67,16 @@ const whole = {scale: 1, x: 0, y: 0};
 let view = whole;
 let unplaced = false; // Whether there was no room to place what is drawn.
 const closer = () => view !== whole;
+// Farther than whole is a distance of its own: how large the whole map is drawn,
+// of its size there. The view stays that of the whole map, and so does all that
+// is laid out by its scale.
+let away = 1;
+const farthest = .42;
+const sunk = 24; // How much lower the farthest map stands, below the project's name.
+const farther = () => away < 1;
+const distant = () => transformed({scale: whole.scale * away, x: arranged.width / 2 * (1 - away),
+  y: arranged.height / 2 * (1 - away) + sunk * (1 - away) / (1 - farthest)});
+const screenSize = () => innerWidth + " " + innerHeight;
 const magnified = () => view.scale > whole.scale;
 const transformed = ({scale, x, y}) => `translate(${x}px, ${y}px) scale(${scale})`;
 let asked = false; // Whether the reader selected what the inspector shows.
@@ -424,7 +434,7 @@ function keepPlaces(regions, key) {
     centres.set(root, centre);
     standing.push([made, centre]);
   }
-  for (const [root, centre] of pack(arrived, width, Infinity, new Map(), false, standing)) centres.set(root, centre);
+  for (const [root, centre] of placeRequests(arrived, width, Infinity, new Map(), false, standing)) centres.set(root, centre);
   // A request that grows may reach past any side of the map, which can then be
   // moved that far, and no farther than what is drawn now. A map that is
   // scrolled stays long enough to stay so.
@@ -438,12 +448,18 @@ function keepPlaces(regions, key) {
     clusters: new Map([...radii].map(([root, {spots}]) => [root, spots]))};
 }
 
+// The places of the requests in their project. Today they are only packed, and
+// later a request will stand at the piece of the plan that it serves.
+const placeRequests = (...packing) => pack(...packing);
+
 // Where everything stands in a room of this size. The same shapes in the same
 // room stay where they are. Else each stays as near as it can to where it was.
+// Seen closer, or farther out in the same window, what is there keeps its place.
 function arrange(regions, width, height) {
   // Which shapes are named matters only where not all of them are. The order of
   // the requests does not: one that ends is read after those that have not.
-  const key = level => JSON.stringify([closer(), width, height, regions.map(region => {
+  const held = closer() || (farther() && arranged?.screen === screenSize());
+  const key = level => JSON.stringify([held, width, height, regions.map(region => {
     const {root, ended, long, notes, own} = region;
     const {words, block} = heading(region);
     return [root, ended, long, notes, words, block.below.map(other => other.height),
@@ -456,7 +472,7 @@ function arrange(regions, width, height) {
   const first = going.length ? going : regions;
   const later = regions.filter(region => !first.includes(region));
   if (arranged && key(arranged.level) === arranged.key) return arranged;
-  if (closer()) return arranged = keepPlaces(regions, key);
+  if (held) return arranged = keepPlaces(regions, key);
   const same = arranged?.width === width && arranged.height === height;
   const wantedIn = (across, down) => new Map([...arranged?.centres ?? []].map(([root, {x, y}]) =>
     [root, {x: x * across / arranged.across, y: y * down / arranged.down}]));
@@ -484,7 +500,7 @@ function arrange(regions, width, height) {
       const clusters = first.map(region => made(region, level));
       if (level < last && clusters.some(one => !one.round)) return undefined;
       const wanted = wantedIn(across, down);
-      const packed = (room, aims, hold) => pack(clusters, across, room, aims, hold, [], step);
+      const packed = (room, aims, hold) => placeRequests(clusters, across, room, aims, hold, [], step);
       // What fits without scrolling comes before the places of a map that had grown.
       let centres = same && kept ? packed(down, wanted, true) : undefined;
       if (!centres) {
@@ -512,7 +528,7 @@ function arrange(regions, width, height) {
         for (const centre of centres.values()) centre.y -= top;
         const below = Math.max(...clusters.map(one => centres.get(one.root).y + one.ry)) + gap;
         const ended = later.map(region => made(region, last));
-        for (const [root, {x, y}] of pack(ended, across, Infinity, new Map(), false, [], step)) {
+        for (const [root, {x, y}] of placeRequests(ended, across, Infinity, new Map(), false, [], step)) {
           centres.set(root, {x, y: y + below});
         }
         clusters.push(...ended);
@@ -569,7 +585,7 @@ function arrange(regions, width, height) {
     const {clusters, centres, across, down, tall} = laid;
     const fit = scaled(laid);
     arranged = {key: key(level), width, height, basis, across, down, grown, fit, titles, left: 0, wide: across, top: 0, tall,
-      level, centres, clusters: new Map(clusters.map(made => [made.root, made.spots])),
+      screen: screenSize(), level, centres, clusters: new Map(clusters.map(made => [made.root, made.spots])),
       radii: new Map(clusters.map(made => [made.root, made]))};
     return arranged;
   }
@@ -1085,7 +1101,78 @@ function place() {
   }
   join(before);
   canvas.querySelectorAll(".region[data-age]").forEach(fade);
+  placeProject(plan);
   apply();
+}
+
+// The place of the project in the world is its own: the middle of the room,
+// whatever its requests do. Its outline is that of a cell, round that middle,
+// and holds them all. Its name stands above it and its line below.
+function placeProject(plan) {
+  const project = scene.canvas.querySelector(".project");
+  if (!project) { // A page of an older server, which is only seen whole.
+    away = 1;
+    return;
+  }
+  const middle = {x: plan.width / 2 / plan.fit, y: plan.height / 2 / plan.fit};
+  const cells = [...plan.radii].map(([root, {rx, ry, round}]) => {
+    const {x, y} = plan.centres.get(root);
+    return {x: x - middle.x, y: y - middle.y, rx, ry, round};
+  });
+  const wide = Math.max(1, ...cells.map(({x, rx}) => Math.abs(x) + rx));
+  const high = Math.max(1, ...cells.map(({y, ry}) => Math.abs(y) + ry));
+  // How much larger than those sides an oval has to be to hold every cell.
+  const grown = Math.max(0, ...cells.flatMap(({x, y, rx, ry, round}) => round
+    ? Array.from({length: 16}, (_, i) =>
+      Math.hypot((x + rx * Math.cos(i * Math.PI / 8)) / wide, (y + ry * Math.sin(i * Math.PI / 8)) / high))
+    : [Math.hypot((Math.abs(x) + rx) / wide, (Math.abs(y) + ry) / high)]));
+  const least = .3 * Math.min(plan.width, plan.height) / plan.fit;
+  const size = {round: true, rx: Math.max(least, wide * grown / .96), ry: Math.max(least, high * grown / .96)};
+  project.querySelector("path").setAttribute("d", outline(middle, size, "project"));
+  for (const [words, y] of [[".project-name", middle.y - size.ry], [".project-line", middle.y + size.ry]]) {
+    Object.assign(project.querySelector(words).style, {left: middle.x + "px", top: y + "px"});
+  }
+}
+
+// Whether a request that arrived while the places were kept stands outside the
+// room of the whole map.
+const overflowing = () => !unplaced && (arranged.left < 0 || arranged.top < 0 || arranged.wide > arranged.across ||
+  arranged.tall > arranged.down + 1);
+
+// Shows what is seen at this distance. It follows the size of the map in the
+// window, whatever scale the whole map has there, and lays nothing out.
+function showDistance() {
+  const {canvas} = scene;
+  canvas.classList.toggle("farther", farther());
+  const button = document.querySelector(".zoom-out");
+  const words = farther() ? "Zoom in" : "Zoom out";
+  if (button && button.textContent !== words) button.textContent = words;
+  if (!farther()) return;
+  const share = (from, to) => Math.max(0, Math.min(1, (away - from) / (to - from)));
+  for (const [name, value] of Object.entries({away, back: 1 / (whole.scale * away), cell: share(1, farthest),
+    words: share(.7, .9), last: share(.55, .75), name: share(.55, farthest)})) {
+    canvas.style.setProperty("--" + name, value);
+  }
+}
+
+// Draws the whole map at this distance.
+function reach(to) {
+  if (to < 1) scene.viewport.scrollTop = 0;
+  away = scene.canvas.querySelector(".project") ? to : 1;
+  apply(true);
+  wake();
+}
+
+// Comes back to the whole map from farther out, or goes to the farthest view, in
+// one glide.
+function travel(to) {
+  if (unplaced) return;
+  clearTimeout(idle);
+  settle();
+  const from = scene.canvas.style.transform || "none";
+  reach(to);
+  if (!farther() && overflowing()) place();
+  glide(from);
 }
 
 // The name of a request as the server wrote it. What is shown of it is broken
@@ -1499,11 +1586,12 @@ function stepBack(looked, {left, right, top, bottom}, round) {
 function apply(zoomed) {
   const {canvas, viewport, regions} = scene;
   const far = view.scale < 1;
-  canvas.style.transform = closer() || far ? transformed(view) : "";
+  canvas.style.transform = farther() ? distant() : closer() || far ? transformed(view) : "";
   viewport.classList.toggle("closer", closer());
   viewport.classList.toggle("shrunk", whole.scale < 1);
   // A page of an older server has no such link.
   document.querySelector(".everything")?.toggleAttribute("hidden", !closer());
+  showDistance();
   if (zoomed) return;
   canvas.style.setProperty("--scale", view.scale);
   canvas.classList.toggle("far", far);
@@ -1541,6 +1629,7 @@ function glide(from) {
 function closeIn(next, zoomed) {
   const first = !closer();
   view = {...next, ended: scene.regions.find(region => region.root === next.root)?.ended, window: innerWidth};
+  away = 1;
   if (first) wake();
   apply(zoomed);
 }
@@ -1575,6 +1664,7 @@ function look(scale, x, y, root, zoomed) {
 
 // Back to the whole map, which then follows the live work again.
 function back() {
+  if (farther()) return travel(1);
   if (!closer()) return;
   clearTimeout(idle);
   settle();
@@ -1600,12 +1690,13 @@ display = (...reading) => {
 // The zoom rests: what is on the map is arranged once for how close it now is.
 function endZoom() {
   if (zooming === undefined) return;
-  // Two fingers that hold a pull have not come to rest. A reading, which would
-  // draw the map anew at its full size, goes on waiting.
-  if (fingers.size > 1 && pinch.pulled > 1) return moving();
+  // Two fingers that hold the map farther out have not come to rest. A reading,
+  // which would draw the map anew under them, goes on waiting.
+  if (fingers.size > 1 && farther()) return moving();
   clearTimeout(zooming);
   zooming = undefined;
-  apply();
+  if (!closer() && !farther() && overflowing()) place();
+  else apply();
   const reading = waiting;
   waiting = undefined;
   if (reading) takeReading(...reading);
@@ -1620,97 +1711,34 @@ function moving() {
 // Closer or farther around a point of the window, which may itself have moved.
 function zoom(factor, atX, atY, byX = 0, byY = 0) {
   settle();
-  // A movement that turned back from a pull may find the map still smaller. It
-  // is then shown as it is at once, and what was seen at the point stays there.
-  const {canvas, viewport} = scene;
-  const leant = parseFloat(getComputedStyle(viewport).scale) || 1;
-  const frame = viewport.getBoundingClientRect();
-  const [midX, midY] = [frame.left + frame.width / 2, frame.top + frame.height / 2];
-  const [onX, onY] = [midX + (atX - midX) / leant, midY + (atY - midY) / leant];
-  for (const springing of viewport.getAnimations()) springing.finish();
-  const box = canvas.getBoundingClientRect();
+  const box = scene.canvas.getBoundingClientRect();
   const scale = Math.min(most(), view.scale * factor);
   const part = 1 - scale / view.scale;
   moving();
-  look(scale, view.x + (onX - box.left) * part + atX - onX + byX,
-    view.y + (onY - box.top) * part + atY - onY + byY, undefined, true);
+  look(scale, view.x + (atX - box.left) * part + byX, view.y + (atY - box.top) * part + byY, undefined, true);
 }
 
-// The world and the plan are two distances of one map. A movement that goes on
-// past one of them, by a zoom by half, leads to the other. The wheel, which one
-// turns by habit, has to go farther: about four notches. plan.js uses these for
-// the way back.
-const enough = 1.5;
-const wheeled = Math.exp(.95); // Three notches are .75 of this logarithm, four are 1.
-const linger = 400; // So long without a turn of the wheel, and that movement is over.
-let gone = false; // Whether this movement has led to the other page.
-
-// The map grows or shrinks a little with the movement, by so much at most, and
-// becomes paler, as far as the way to the other page is gone. With less motion
-// it only becomes paler.
-function lean(node, pulled, by, far = enough) {
-  const part = Math.min(1, Math.log(pulled) / Math.log(far));
-  node.style.opacity = 1 - .35 * part;
-  node.style.scale = reduced.matches ? "" : 1 + by * part;
-}
-
-// A movement that stopped early is undone.
-function spring(node) {
-  if (!node?.style.opacity) return;
-  const {opacity, scale} = node.style;
-  node.style.opacity = node.style.scale = "";
-  if (!reduced.matches) {
-    node.animate({opacity: [opacity, 1], scale: [scale || 1, 1]}, {duration: 300, easing: "ease-out", id: "move"});
-  }
-}
-
-// The movement is over. Nothing says that a reader has stopped the loading of
-// the other page, so the map is as before, and the next movement tries anew.
-function release(node) {
-  gone = false;
-  spring(node);
-}
-
-// Goes where a link leads. The entry of an open panel gives way to it.
-function follow(link) {
-  gone = true;
-  if (history.state?.panel) location.replace(link.getAttribute("href"));
-  else location.assign(link.getAttribute("href"));
-}
-
-// Takes a movement that began while the map was whole and goes on outwards, and
-// says whether it did. One that only brings a closer map back ends there.
-function pull(gesture, pulled) {
-  if (gone) return true;
+// Takes a movement that goes outwards from the whole map, or that is made farther
+// out, and says whether it did. One that only brings a closer map back ends at
+// the whole.
+function recede(gesture, factor) {
   // A finger that trembles may bring the map a hair closer.
   gesture.out &&= view.scale <= whole.scale * 1.05;
-  const link = document.querySelector(".world .to-plan a");
-  gesture.pulled = gesture.out && link ? Math.max(1, pulled) : 1;
-  if (gesture.pulled === 1) {
-    spring(scene.viewport);
-    return false;
-  }
-  back();
+  if (unplaced || (!farther() && !(gesture.out && factor < 1))) return false;
+  if (closer()) back();
+  settle();
   moving(); // A reading waits, as it does for a zoom.
-  const far = gesture.far ?? enough; // Two fingers set none.
-  lean(scene.viewport, gesture.pulled, -.08, far);
-  if (gesture.pulled >= far) follow(link);
+  const to = Math.max(farthest, away * factor);
+  reach(to > .999 ? 1 : to);
   return true;
 }
 
+const linger = 400; // So long without a turn of the wheel, and that movement is over.
 let turning; // The movement of the wheel that goes on.
 let pinch; // That of two fingers.
 function endTurn() {
   turning = undefined;
-  release(scene?.viewport);
 }
-// A page that was kept whole is shown again.
-addEventListener("pageshow", event => {
-  if (!event.persisted) return;
-  turning = undefined;
-  fingers.clear();
-  release(scene?.viewport);
-});
 
 // Where the name of a request lies under the link back, which lies over a corner
 // of the map: how far down it has to go, and where it starts now.
@@ -1789,7 +1817,8 @@ function visit(root, tapped) {
 // Moves the map, smoothly, as far as it takes for a shape, and the name below
 // it, to be seen beside the inspector.
 function reveal(shape) {
-  if (!inspected()) return;
+  // Farther out, all of the map is beside the inspector or under it as it stands.
+  if (!inspected() || farther()) return;
   settle();
   const aside = inspector();
   const parts = [shape.querySelector(".shape") ?? shape, shape.querySelector("strong")]
@@ -1913,6 +1942,7 @@ function draw(live) {
     previous = facts;
     arranged = scene = undefined;
     view = whole;
+    away = 1;
     stood.clear();
     watching.disconnect();
     // The next map comes with its legend closed.
@@ -2023,7 +2053,7 @@ function draw(live) {
     render();
     if (within && drawn(was)) anchor(was).focus({preventScroll: true});
     // The whole map that made room goes back where it was.
-    if (!magnified()) back();
+    if (!magnified() && !farther()) back();
     document.dispatchEvent(new Event("panel"));
   };
   function show(node) {
@@ -2051,6 +2081,8 @@ function draw(live) {
     a.href = fragment(id);
     pressable(a, id).onclick = event => {
       event.preventDefault();
+      // What is gone to from the inspector is seen on the whole map.
+      if (farther()) travel(1);
       choose(id);
       const target = anchor(id);
       target.focus({preventScroll: true});
@@ -2421,6 +2453,24 @@ document.addEventListener("click", event => {
   // The link is gone, and the keyboard goes to the map.
   scene.viewport.focus({preventScroll: true});
 });
+// Without a pointer, a button, which is seen only while it has the keyboard, and
+// - on the map go to the farthest view, and it and + come back.
+function goFarthest() {
+  back();
+  travel(farthest);
+}
+document.addEventListener("click", event => {
+  if (!scene || !event.target.closest?.(".zoom-out")) return;
+  if (farther()) travel(1);
+  else goFarthest();
+});
+// With Ctrl or Command the keys stay the browser's own, and in a field they are text.
+document.addEventListener("keydown", event => {
+  if (!scene || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target !== document.body && !event.target.closest?.(".viewport")) return;
+  if (event.key === "-" && !farther()) goFarthest();
+  else if ((event.key === "+" || event.key === "=") && farther()) travel(1);
+});
 // A tap on a request, or its name, goes to it, and one on empty space goes back.
 // A task and a line are links of their own.
 document.addEventListener("click", event => {
@@ -2439,7 +2489,8 @@ document.addEventListener("click", event => {
   if (shut()) return;
   settle();
   const box = scene.canvas.getBoundingClientRect();
-  const point = new DOMPoint((event.clientX - box.left) / view.scale, (event.clientY - box.top) / view.scale);
+  const drawnAt = view.scale * away;
+  const point = new DOMPoint((event.clientX - box.left) / drawnAt, (event.clientY - box.top) / drawnAt);
   // A request is where its outline is drawn. One that stepped back gives way.
   const drawn = [...scene.canvas.querySelectorAll(".outlines path")]
     .sort((a, b) => a.classList.contains("aside") - b.classList.contains("aside"))
@@ -2467,7 +2518,7 @@ document.addEventListener("pointerdown", event => {
   fingers.set(event.pointerId, {x, y, fromX: x, fromY: y});
   if (fingers.size > 1) {
     dragged = true;
-    pinch = {out: fingers.size === 2 && !closer(), pulled: 1, apart: between().apart};
+    pinch = {out: fingers.size === 2 && !closer()};
   }
 });
 document.addEventListener("pointermove", event => {
@@ -2481,11 +2532,9 @@ document.addEventListener("pointermove", event => {
   Object.assign(finger, {x: event.clientX, y: event.clientY});
   const now = between();
   if (fingers.size > 1) {
-    const was = pinch.pulled;
-    if (pull(pinch, now.apart ? pinch.apart / now.apart : 1)) return;
-    // Back from a pull, the map comes closer only past where the fingers began.
-    const from = was > 1 ? pinch.apart : before.apart;
-    zoom(from ? now.apart / from : 1, before.x, before.y, now.x - before.x, now.y - before.y);
+    const by = before.apart ? now.apart / before.apart : 1;
+    if (recede(pinch, by)) return;
+    zoom(by, before.x, before.y, now.x - before.x, now.y - before.y);
   } else if (dragged || Math.hypot(finger.x - finger.fromX, finger.y - finger.fromY) > 8) {
     // A drag is no click, also where it moves nothing.
     dragged = true;
@@ -2505,7 +2554,6 @@ for (const type of ["pointerup", "pointercancel"]) {
     if (fingers.delete(event.pointerId)) {
       if (fingers.size === 1) endZoom();
       if (pinch) pinch.out = false;
-      release(scene?.viewport);
     }
     const from = scene?.canvas.style.translate;
     if (!from) return;
@@ -2524,7 +2572,7 @@ document.addEventListener("click", event => {
 // and opens the inspector for it. A question still leads to For you, and the
 // keyboard only selects.
 document.addEventListener("click", event => {
-  if (!scene || view.scale >= 1 || !event.detail || event.defaultPrevented) return;
+  if (!scene || (view.scale >= 1 && !farther()) || !event.detail || event.defaultPrevented) return;
   const shape = event.target.closest?.(".region .point:not(.asks), .region .hex");
   if (!shape) return;
   event.preventDefault();
@@ -2548,17 +2596,15 @@ document.addEventListener("wheel", event => {
   const turn = Math.max(-25, Math.min(25, event.deltaY * (event.deltaMode ? 16 : 1)));
   const factor = Math.exp(-turn / 100);
   clearTimeout(turning?.timer);
-  turning ??= {out: !closer(), pulled: 1};
-  turning.far = event.ctrlKey ? enough : wheeled;
+  turning ??= {out: !closer()};
   turning.timer = setTimeout(endTurn, linger);
-  // A turn inwards ends a pull at once.
-  if (!pull(turning, factor < 1 ? turning.pulled / factor : 1)) zoom(factor, event.clientX, event.clientY);
+  if (!recede(turning, factor)) zoom(factor, event.clientX, event.clientY);
 }, {passive: false});
 
 // Each of these starts the wait anew.
 function wake() {
   clearTimeout(idle);
-  if (closer()) idle = setTimeout(rest, patient);
+  if (closer() || farther()) idle = setTimeout(rest, patient);
 }
 for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "touchmove"]) {
   document.addEventListener(type, wake, {capture: true, passive: true});
@@ -2570,7 +2616,7 @@ const inspecting = () => asked;
 // The wait is over. While something is selected, it starts again, since a new
 // reading may clear the selection.
 function rest() {
-  if (!closer() || !scene) return;
+  if ((!closer() && !farther()) || !scene) return;
   if (inspecting()) wake();
   else back();
 }
