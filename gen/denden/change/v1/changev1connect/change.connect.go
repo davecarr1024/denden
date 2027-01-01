@@ -144,8 +144,10 @@ type ChangeServiceClient interface {
 	// Version 2 also says whether a model may approve it, and who wrote it.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	AssessChange(context.Context, *connect.Request[v1.AssessChangeRequest]) (*connect.Response[v1.Assessment], error)
-	// JudgeChange has a model say whether a change may land. It is an opinion: nothing
-	// lands by it. Whoever asks leaves the task to a provider that wrote none of it.
+	// JudgeChange has a model say whether a change may land without a person. Whoever asks
+	// leaves the task to a provider that wrote none of it.
+	// Version 2 says yes only if the change loosens no limit, permission or rule, costs no
+	// money and can be undone, and no longer judges whether the change is good.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	JudgeChange(context.Context, *connect.Request[v1.JudgeChangeRequest]) (*connect.Response[v1.Judgment], error)
 	// ExplainChange has a model say in plain words what a change would do, for a person who
@@ -450,8 +452,10 @@ type ChangeServiceHandler interface {
 	// Version 2 also says whether a model may approve it, and who wrote it.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	AssessChange(context.Context, *connect.Request[v1.AssessChangeRequest]) (*connect.Response[v1.Assessment], error)
-	// JudgeChange has a model say whether a change may land. It is an opinion: nothing
-	// lands by it. Whoever asks leaves the task to a provider that wrote none of it.
+	// JudgeChange has a model say whether a change may land without a person. Whoever asks
+	// leaves the task to a provider that wrote none of it.
+	// Version 2 says yes only if the change loosens no limit, permission or rule, costs no
+	// money and can be undone, and no longer judges whether the change is good.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	JudgeChange(context.Context, *connect.Request[v1.JudgeChangeRequest]) (*connect.Response[v1.Judgment], error)
 	// ExplainChange has a model say in plain words what a change would do, for a person who

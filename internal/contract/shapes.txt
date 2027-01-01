@@ -62,3 +62,4 @@ denden.upkeep.v1.UpkeepService.ReviewAlignment 1 01afd2c9c007 2b7dc8e208bb 2d7e3
 denden.upkeep.v1.UpkeepService.GatherPieces 1 00fa1b406530 0dd7b9bb0fa7 4c3667a90e02 57a03a449fba 5c55034f829e 6702d8e1c309 703d01d1dd5a 7c7537dc26c2 87a5e902a7f0 9b8e3a5f0b09 a0a9506faaf4 a606ff22272d bd19ffb4ec70 bf5e4fd6ba1d c1ef566069ae d3ed9af87f35 dae655b32081
 denden.upkeep.v1.UpkeepService.JudgePiece 1 01b1dbbea93c 1b048a934bdb 4c3667a90e02 4e6f1b726f46 4faeb8f48755 57a03a449fba 63bbc7a9c7a2 703d01d1dd5a 7c7537dc26c2 81d115295a25 87a5e902a7f0 8f1460ed0498 92e8149c256e 9b8e3a5f0b09 a0a9506faaf4 a606ff22272d b225ef8f8abe bd19ffb4ec70 bdc27341e0b1 c1ef566069ae c38359acab01 dae655b32081
 denden.upkeep.v1.UpkeepService.CheckPieces 1 01b1dbbea93c 0a176908e14c 2f8697b24e4f 4e6f1b726f46 4faeb8f48755 63bbc7a9c7a2 81d115295a25 827899d31851 8f1460ed0498 b56afda6a152 bdc27341e0b1 c38359acab01 c6555c43c52d f8101055c6c5
+denden.change.v1.ChangeService.JudgeChange 2

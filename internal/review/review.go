@@ -357,18 +357,7 @@ func Available(m model.Model, plan string) work.Implementation {
 	return work.Implement(AvailableOpinion, m.Name(), questionVersion,
 		func(ctx context.Context, t *work.Task, in *reviewv1.AvailableOpinionRequest) (work.Result[*reviewv1.Findings], error) {
 			found, err := ask(ctx, t, m, opinion, in.Material)
-			var later *work.Postponement
-			var outage *work.Outage
-			waitingFor := ""
-			switch {
-			case errors.As(err, &later):
-				waitingFor = later.WaitingFor
-			case errors.As(err, &outage):
-				waitingFor = outage.Of + " to answer"
-			default:
-				return found, err
-			}
-			return found, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: m.Name() + " was out, waiting for " + waitingFor}
+			return found, model.AtOnce(m, err)
 		}).Costing(m.MaxMicrodollars()).OnQuota(plan)
 }
 

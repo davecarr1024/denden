@@ -3,6 +3,8 @@ package approval_test
 import (
 	"encoding/base64"
 	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -58,6 +60,7 @@ func TestTheHighestStepOfAFileCounts(t *testing.T) {
 	const (
 		owner  = "it says who has to approve what"
 		rules  = "it holds the rules of approval, or what enforces them"
+		starts = "it holds what starts, asks for or connects the work"
 		unseen = "a mistake in it could pass unseen, or last"
 	)
 	for name, want := range map[string]approval.Need{
@@ -67,16 +70,17 @@ func TestTheHighestStepOfAFileCounts(t *testing.T) {
 		"internal/drift/own.go": {Step: approval.Person, Why: "mine"},
 		// Nobody has said what these can do.
 		"README.md.go":    {Step: approval.Person, Why: "no policy names it"},
-		"cmd/a.go":        {Step: approval.Person, Why: rules},
+		"cmd/a.go":        {Step: approval.Person, Why: starts},
 		"other/docs/a.md": {Step: approval.Person, Why: "no policy names it"},
 		// Whatever the standards say, these stay.
 		"docs/design.md":                 {Step: approval.StrongerModel, Why: unseen},
 		"internal/pages/static/live.js":  {Step: approval.StrongerModel, Why: unseen},
 		".denden/project.json":           {Step: approval.Owner, Why: owner},
 		"internal/approval/approval.go":  {Step: approval.Owner, Why: owner},
-		"internal/publish/land.go":       {Step: approval.Person, Why: rules},
-		"internal/task/apply.go":         {Step: approval.Person, Why: "it holds a limit on spending"},
-		"internal/authority/a.go":        {Step: approval.Person, Why: "it holds logins, secrets, or what confines a program"},
+		"internal/publish/land.go":       {Step: approval.Owner, Why: rules},
+		"internal/task/apply.go":         {Step: approval.Owner, Why: rules},
+		"internal/work/work.go":          {Step: approval.Person, Why: "it holds a limit on spending"},
+		"internal/config/a.go":           {Step: approval.Person, Why: "it holds logins, secrets, or what confines a program"},
 		"internal/develop/write.go":      {Step: approval.Person, Why: "it holds logins, secrets, or what confines a program"},
 		"internal/develop/write_test.go": {Step: approval.Rule},
 	} {
@@ -91,18 +95,23 @@ func TestTheFloorHoldsWhateverTheStandardsSay(t *testing.T) {
 	t.Parallel()
 	open := approval.Standards{Policies: []approval.Policy{{Effect: "all", Step: "rule"}}}
 	floor := map[approval.Step][]string{
-		approval.Owner: {".denden/", "docs/decisions.md", "internal/approval/"},
+		approval.Owner: {
+			".denden/", "docs/decisions.md", "internal/approval/", ".github/", "AGENTS.md", "CLAUDE.md", "scripts/submit.sh", "scripts/coverage-exceptions.txt",
+			"internal/decision/", "internal/github/", "internal/judge/", "internal/passkey/", "internal/project/", "internal/publish/", "internal/review/",
+			"internal/workspace/", "internal/postgres/migrations/", "internal/task/", "internal/authority/", "internal/testkit/", "internal/contract/shape.go",
+			"internal/contract/published_test.go", "internal/contract/shapes_test.go", "tools/", "Makefile", ".golangci.yml", "buf.yaml", "buf.gen.yaml", "compose.test.yaml",
+		},
 		approval.Person: {
-			".github/", "AGENTS.md", "CLAUDE.md", "compose.yaml", "scripts/", "cmd/", "internal/app/", "internal/passkey/", "internal/pages/static/passkey.js", "internal/stop/stop.go", "project.go",
-			"internal/ask/", "internal/authority/", "internal/claude/", "internal/cli/", "internal/codex/", "internal/config/",
-			"internal/contract/", "internal/decision/", "internal/develop/write.go", "internal/github/", "internal/httpserver/",
-			"internal/model/", "internal/planning/", "internal/plans/", "internal/postgres/", "internal/program/", "internal/project/", "internal/propose/",
-			"internal/publish/", "internal/push/", "internal/review/", "internal/runas/", "internal/scheduler/", "internal/task/",
-			"internal/work/", "internal/workspace/",
+			"Dockerfile", "go.mod", "go.sum", "compose.yaml", "scripts/", "cmd/", "internal/app/", "internal/pages/static/passkey.js", "internal/stop/stop.go", "project.go",
+			"internal/ask/", "internal/claude/", "internal/cli/", "internal/codex/", "internal/config/",
+			"internal/contract/", "internal/develop/write.go", "internal/httpserver/",
+			"internal/model/", "internal/planning/", "internal/plans/", "internal/postgres/", "internal/program/", "internal/propose/",
+			"internal/push/", "internal/runas/", "internal/scheduler/",
+			"internal/work/",
 		},
 		approval.StrongerModel: {
-			"Dockerfile", "go.mod", "go.sum", "gen/", "proto/", "docs/design.md", "docs/roadmap.md", "docs/v2.md", "internal/knowledge/",
-			"internal/pages/decisions.go", "internal/pages/decisions.html", "internal/pages/pages.html", "internal/pages/static/live.js", "internal/pages/static/world.css", "internal/testkit/", "internal/value/",
+			"gen/", "proto/", "docs/design.md", "docs/roadmap.md", "docs/v2.md", "internal/knowledge/",
+			"internal/pages/decisions.go", "internal/pages/decisions.html", "internal/pages/pages.html", "internal/pages/static/live.js", "internal/pages/static/world.css", "internal/value/",
 		},
 	}
 	for want, paths := range floor {
@@ -188,6 +197,49 @@ func TestOnlyValidStandardsLetDendenStartSomething(t *testing.T) {
 	} {
 		if got := approval.Daily(text); got != want {
 			t.Errorf("%s allows %d, want %d", text, got, want)
+		}
+	}
+}
+
+// A file that nobody thought of would go to a model.
+func TestWhatTheCheckRunsIsLeftToTheOwner(t *testing.T) {
+	t.Parallel()
+	text, err := os.ReadFile("../../" + approval.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := approval.Parse(string(text))
+	runs := map[string]bool{}
+	for _, pattern := range []string{"../../.github/workflows/*", "../../scripts/check.sh"} {
+		files, err := filepath.Glob(pattern)
+		if err != nil || len(files) == 0 {
+			t.Fatalf("%s names %q, %v", pattern, files, err)
+		}
+		for _, name := range files {
+			text, err := os.ReadFile(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, script := range regexp.MustCompile(`scripts/[\w-]+\.sh`).FindAllString(string(text), -1) {
+				runs[script] = true
+			}
+		}
+	}
+	if len(runs) < 4 {
+		t.Errorf("the check runs only %v", runs)
+	}
+	for script := range runs {
+		if got := s.ForFile(script); got.Step != approval.Owner {
+			t.Errorf("the check runs %s, which needs a %s", script, got.Step)
+		}
+	}
+	files, err := os.ReadDir("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, one := range files {
+		if got := s.ForFile(one.Name()); one.Type().IsRegular() && one.Name() != ".git" && got.Why == "no policy names it" {
+			t.Errorf("nobody says who approves a change to %s", one.Name())
 		}
 	}
 }
