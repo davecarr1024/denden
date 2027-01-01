@@ -19,9 +19,10 @@ correction from there. Nothing stands still to wait for an opinion.
    Of several ways, take the one that makes something useful and visible sooner with fewer new concepts.
    Check it against [what Denden must not become](docs/philosophy.md#what-i-do-not-want-denden-to-become).
 3. **Ask the owner only** about money, a step that cannot be undone and that no decision covers, such as
-   deleting data, a rule or permission that would become looser, a change that
-   [needs the owner's yes](docs/decisions.md#who-decides), a real change of the goals, and what only the
-   owner can know or do. Recommend an answer, and go on with everything else meanwhile.
+   deleting data, a limit, a permission, or a rule for reviews or landing that
+   [would become looser](docs/decisions.md#who-decides), a real change of the goals, and what only the
+   owner can know or do. If it isn't clear whether something is one of these, ask.
+   Recommend an answer, and go on with everything else meanwhile.
    A new feature that the owner did not ask for is [proposed](docs/design.md#proposals) first, whoever thought of it.
 4. **Write it down the same day,** as [below](#documents) says. What stands only in a conversation is lost.
 
@@ -161,8 +162,10 @@ touches what guards security, budgets, plan ceilings, or landing itself.
    changed, whoever coordinates looks after it lands, and that nobody has is no finding.
 4. Stage the change and get it reviewed by somebody who did not write it. One review is needed and
    [two are wanted](docs/decisions.md#who-decides), the second only from another provider: a fresh
-   Claude, and `make review`, which asks Codex with the Astra model. What is hard to undo, such as
-   security, money, landing and upgrades, needs the owner's yes beside one review. A review covers the
+   Claude, and `make review`, which asks Codex with the Astra model. A change that [loosens a limit,
+   a permission or a rule, costs money or can't be undone](docs/decisions.md#who-decides) needs the owner's yes
+   beside it. The reviewer says whether it is one, and not its writer. Any other change
+   to a protected part lands after its review, and the owner hears of it. A review covers the
    whole pull request: every commit since `main` with its message, and the full
    difference from the merge base to the staged tree. Each gives a verdict on each rule of
    `.denden/invariants.json` as it is on `main`: pass, fail or unknown, with a line that shows
