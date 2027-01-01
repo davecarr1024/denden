@@ -169,6 +169,12 @@ func (g *GitHub) Block(branch string) {
 	g.git(g.dir(), "update-ref", "refs/heads/"+branch, g.Base)
 }
 
+// Land puts main at a branch's commit, as a person might.
+func (g *GitHub) Land(branch string) {
+	g.t.Helper()
+	g.git(g.dir(), "update-ref", "refs/heads/main", "refs/heads/"+branch)
+}
+
 // Aside makes a commit that is not on main, and returns it.
 func (g *GitHub) Aside() string {
 	g.t.Helper()

@@ -236,21 +236,23 @@ func TestAModelsYesLandsWhatIsNotLeftToTheOwner(t *testing.T) {
 		alter                    func(*taskv1.Task)
 		want                     string
 		lost                     bool // The first look at the record fails.
+		landed                   bool // By a person, before it is this change's turn.
 	}{
-		"it loosens nothing":                  {want: ""},
-		"it loosens nothing, looked up again": {lost: true},
-		"what a person may approve":           {command: edit + "; mkdir cmd; echo x > cmd/x"},
-		"what no policy names":                {command: edit + "; mkdir internal/other; echo x > internal/other/x"},
-		"a large change":                      {command: "seq 401 >> docs/a.md"},
-		"it loosens something":                {answer: "yes", want: "a model says no to it, in task round/next/judge0; " + needed},
-		"it is not sure":                      {answer: "unsure", want: "a model says unsure to it, in task round/next/judge0; " + needed},
-		"nobody was asked":                    {asked: -1, want: none},
-		"two were asked":                      {asked: 1, want: none},
-		"a project that did not choose this":  {setting: unjudgedDocs, want: needed},
-		"a file of the rules":                 {command: edit + "; echo x >> docs/decisions.md", want: needed + "; the owner has to approve it: docs/decisions.md: it holds what the owner has decided"},
-		"it was not told the reasons":         {ask: func(in *changev1.JudgeChangeRequest) { in.Reasons = nil }, want: none},
-		"it was not told a finding":           {ask: func(in *changev1.JudgeChangeRequest) { in.Findings = in.Findings[1:] }, want: none},
-		"it judged another patch":             {ask: func(in *changev1.JudgeChangeRequest) { in.Patch.Title = "Another" }, want: none},
+		"it loosens nothing":                     {want: ""},
+		"it loosens nothing, looked up again":    {lost: true},
+		"what a person may approve":              {command: edit + "; mkdir cmd; echo x > cmd/x"},
+		"what no policy names":                   {command: edit + "; mkdir internal/other; echo x > internal/other/x"},
+		"a large change":                         {command: "seq 401 >> docs/a.md"},
+		"it loosens something":                   {answer: "yes", want: "a model says no to it, in task round/next/judge0; " + needed},
+		"it is not sure":                         {answer: "unsure", want: "a model says unsure to it, in task round/next/judge0; " + needed},
+		"it is not sure, but a person landed it": {answer: "unsure", landed: true, lost: true},
+		"nobody was asked":                       {asked: -1, want: none},
+		"two were asked":                         {asked: 1, want: none},
+		"a project that did not choose this":     {setting: unjudgedDocs, want: needed},
+		"a file of the rules":                    {command: edit + "; echo x >> docs/decisions.md", want: needed + "; the owner has to approve it: docs/decisions.md: it holds what the owner has decided"},
+		"it was not told the reasons":            {ask: func(in *changev1.JudgeChangeRequest) { in.Reasons = nil }, want: none},
+		"it was not told a finding":              {ask: func(in *changev1.JudgeChangeRequest) { in.Findings = in.Findings[1:] }, want: none},
+		"it judged another patch":                {ask: func(in *changev1.JudgeChangeRequest) { in.Patch.Title = "Another" }, want: none},
 		"the writer judged it": {alter: func(one *taskv1.Task) {
 			for _, attempt := range one.Attempts {
 				attempt.Implementation = "round/other"
@@ -296,6 +298,9 @@ func TestAModelsYesLandsWhatIsNotLeftToTheOwner(t *testing.T) {
 						}
 					})
 				}
+				if test.landed {
+					o.hub.Land(in.PullRequest.Head.Branch)
+				}
 				if test.lost {
 					o.Tasks.Next("List", worktest.Refused(connect.CodeInvalidArgument))
 				}
@@ -303,7 +308,7 @@ func TestAModelsYesLandsWhatIsNotLeftToTheOwner(t *testing.T) {
 					t.Error(err)
 				}
 			})
-			if want := map[bool]string{true: "claude-code: so"}[test.want == ""]; got.GetCleared() != want {
+			if want := map[bool]string{true: "claude-code: so"}[test.want == "" && !test.landed]; got.GetCleared() != want {
 				t.Errorf("%q cleared it, want %q", got.GetCleared(), want)
 			}
 			if strings.Join(got.GetReasons(), "; ") != test.want || (got.GetCommit() != "") != (test.want == "") {
