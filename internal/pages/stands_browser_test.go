@@ -1,0 +1,118 @@
+//go:build integration
+
+package pages_test
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net/http/httptest"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/davecarr1024/denden/internal/pages"
+	"github.com/davecarr1024/denden/internal/plans"
+	"github.com/davecarr1024/denden/internal/testkit/browser"
+	"github.com/davecarr1024/denden/internal/testkit/dbtest"
+	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
+	"github.com/davecarr1024/denden/internal/trouble"
+)
+
+// unseenMarks is JavaScript for what is wrong with the words that mark cells:
+// one that is not seen, is too small to read, or lies on a shape, a mark, other
+// words or a control.
+const unseenMarks = `(() => {
+	const seen = (n) => n.checkVisibility({checkOpacity: true}) && n.getBoundingClientRect().width > 2;
+	const boxes = (n) => {
+		if (!n.matches("h2 > a:first-child")) return [n.getBoundingClientRect()];
+		// Each line of a title.
+		const range = document.createRange();
+		range.selectNodeContents(n.firstChild);
+		return [...range.getClientRects()];
+	};
+	const others = [...document.querySelectorAll(
+		".point .shape, .point strong, .point .sign, .hex, .halo .tried, .halo .mark, " +
+		".region h2 > a:first-child, .region h2 :is(.stands, .counts, .left-out, .more), #waits a, .key, #den")]
+		.filter(seen).flatMap((n) => boxes(n).filter((b) => b.width > 2).map((box) => ({n, box})));
+	const meet = (a, b) => a.left < b.right - 2 && b.left < a.right - 2 && a.top < b.bottom - 2 && b.top < a.bottom - 2;
+	const wrong = [];
+	for (const word of document.querySelectorAll(".region h2 .stands")) {
+		const said = word.closest(".region").dataset.root + ": " + word.textContent;
+		const at = word.getBoundingClientRect();
+		const top = document.elementFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+		if (!seen(word) || at.height < 8 || at.left < 0 || at.right > innerWidth || !word.contains(top)) {
+			wrong.push(said + " is not seen");
+		}
+		for (const {n, box} of others) {
+			if (n !== word && meet(at, box)) {
+				wrong.push(said + " lies on " + (n.getAttribute("class") ?? n.tagName) + " " + n.textContent.trim());
+			}
+		}
+	}
+	return wrong;
+})()`
+
+func TestAPhoneShowsWhichRequestWaitsAndWhichIsInTrouble(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	s.submit(nil, "ask", tt.Review("draft"))
+	s.change("lamps", "Light the lamps at dusk")
+	for i, title := range []string{
+		"Ring softly", "Find the bell", "Show the next train", "Name each platform on the board",
+		"Tell the owner when a build fails", "Keep the titles inside their own cells",
+		"Let one tap open the whole story", "Sweep the hall", "Paint the signs blue",
+	} {
+		s.change(fmt.Sprint("request-", i), title)
+	}
+
+	var over atomic.Bool
+	noticed := func(context.Context) (trouble.Report, error) {
+		report := trouble.Report{Looked: time.Now()}
+		if !over.Load() {
+			report.Cases = []trouble.Open{{Title: "The lamps are stuck", Task: "lamps"}}
+		}
+		return report, nil
+	}
+	api := pages.API{Tasks: s.tasks, Knowledge: s.items, Views: s.views, Trouble: noticed}
+	api.Plans = plans.NewService(dbtest.New(t), slog.New(slog.DiscardHandler))
+	server := httptest.NewServer(pages.Handler(api, "denden", "", nil))
+	t.Cleanup(server.Close)
+
+	const (
+		marked = `arranged?.width < 390 && document.querySelectorAll(".point.placed").length === 11 &&
+			document.querySelector('.region[data-root="ask"] h2 .stands')?.textContent === "Waits for you" &&
+			document.querySelector('.region[data-root="lamps"] h2 .stands')?.textContent === "In trouble" &&
+			document.querySelectorAll(".region h2 .stands").length === 2 && ` + rested
+		// The color of the outline of a request.
+		stroke = `getComputedStyle(document.querySelector('.outlines path[data-of="%s"]')).stroke`
+	)
+	open := func() watched {
+		t.Helper()
+		w := watch(t, server.URL+"/world")
+		w.Phone(390, 844)
+		w.Wait(marked)
+		return w
+	}
+	w := open()
+	if got := browser.Eval[[]string](w.Tab, unseenMarks); len(got) > 0 {
+		t.Errorf("the words: %q", got)
+	}
+	colors := map[string]bool{}
+	for _, root := range []string{"ask", "lamps", "request-0"} {
+		colors[browser.Eval[string](w.Tab, fmt.Sprintf(stroke, root))] = true
+	}
+	if len(colors) != 3 {
+		t.Errorf("the outlines have the colors %v, want one for each state", colors)
+	}
+	w.Tap(w.Middle(`.region[data-root="lamps"] h2 .stands`))
+	w.Arrives("/trouble")
+
+	w = open()
+	over.Store(true)
+	w.Wait(`!document.querySelector('.region[data-root="lamps"] h2 .stands') &&
+		!document.querySelector(".outlines path.wrong") && !!document.querySelector(".outlines path.waits")`)
+	w.Wait(rested)
+	w.Tap(w.Middle(`.region[data-root="ask"] h2 .stands`))
+	w.Arrives("/for-you")
+}

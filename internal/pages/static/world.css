@@ -48,9 +48,15 @@ body:has(.world) { max-width: none; }
 .outlines, .wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .outlines path { fill: #ffffffb8; stroke: #a9b596; stroke-width: 1.5; fill-rule: evenodd; }
 .outlines .ended { fill: #ffffff55; stroke: #cfd3c4; }
+/* A request that waits for the owner, or is in trouble, has a stronger outline,
+   as strong on a map that is drawn smaller. */
+.outlines path:is(.waits, .wrong) { stroke-width: calc(3.5px / min(var(--scale, 1), 1)); }
+.outlines path.waits { stroke: var(--asks); }
+.outlines path.wrong { stroke: var(--bad); }
+.old .outlines path:is(.waits, .wrong) { stroke: var(--quiet); }
 .region h2 { position: absolute; z-index: 1; width: max-content; transform: translateX(-50%);display: flex; align-items: baseline; gap: .4rem; margin: 0; font-size: .8rem; line-height: 1.2; color: var(--ink); white-space: nowrap; overflow: hidden; }
 /* The script breaks the name into lines that stand within the outline. */
-.region h2 a { display: block; white-space: pre; text-align: center; }
+.region h2 > a:first-child { display: block; white-space: pre; text-align: center; }
 .region.long h2 { flex-direction: column; align-items: center; gap: 0; }
 .region .counts { font-size: .68rem; font-weight: 500; color: var(--quiet); }
 /* The name and the counts give way to it.
@@ -58,12 +64,16 @@ body:has(.world) { max-width: none; }
 .region h2:has(.left-out, .more) { overflow: visible; }
 .region h2:has(.left-out, .more) .counts { overflow: hidden; }
 .region :is(.left-out, .more) { flex: none; font-size: .85em; font-weight: 500; color: var(--quiet); }
-/* That a request is held is said at every distance, also where there is no room for its name. */
-.region h2:has(.held) { overflow: visible; }
-.region h2:has(.held) .counts { overflow: hidden; }
-.region .held { flex: none; max-width: 10em; white-space: normal; text-align: center; font-size: .85em; font-weight: 700; color: var(--ink); }
-.canvas.far .region h2:has(.held) { flex-direction: column; align-items: center; gap: 0; }
-.region h2.nameless a { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* That a request is held, waits for the owner or is in trouble is said at every
+   distance, also where there is no room for its name. */
+.region h2:has(.held, .stands) { overflow: visible; }
+.region h2:has(.held, .stands) .counts { overflow: hidden; }
+.region :is(.held, .stands) { flex: none; max-width: 10em; white-space: normal; text-align: center; font-size: .85em; font-weight: 700; color: var(--ink); }
+.region[data-stands="waits"] .stands { color: var(--asks); }
+.region[data-stands="wrong"] .stands { color: var(--bad); }
+.old .region[data-stands] .stands { color: var(--quiet); }
+.canvas.far .region h2:has(.held, .stands) { flex-direction: column; align-items: center; gap: 0; }
+.region h2.nameless > a:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* What has ended fades as a whole. */
 .region[data-age] h2, .region[data-age] .hex { opacity: var(--fade, 1); }
 .outlines .fading, .wires .fading { filter: opacity(var(--fade, 1)); }
@@ -216,6 +226,7 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 #inspect h4 { margin: .9rem 0 .4rem; }
 #inspect .story { margin-bottom: .8rem; padding-bottom: .6rem; border-bottom: 1px solid var(--edge); }
 #inspect .result { font-weight: 650; }
+#inspect .in-trouble { margin-bottom: .8rem; padding-bottom: .4rem; border-bottom: 1px solid var(--edge); font-weight: 650; color: var(--bad); }
 #inspect .steer button { margin: 0 .4rem .2rem 0; }
 #inspect .steer [hidden] { display: none; }
 #inspect [role="button"] { display: inline-block; margin: .18rem .3rem .18rem 0; padding: .25rem .45rem; background: var(--paper); border: 1px solid var(--edge); color: #173c66; text-decoration: none; }
