@@ -297,8 +297,11 @@ func TestBootstrapListsTheLessonsAndCountsTheRequestsAroundTheFirst(t *testing.T
 		"Since the first lesson, of 30 requests: 9 of 30 needed a repair round after a failed check, and 3 of 30 ended without a pull request.",
 		"2 of the 30 requests since the first lesson got one.",
 		"One request is about 3 points at 30. Look again at 60.", "at least 10 points lower", "Other changes to Den")
-	shows(t, entryOf(t, section, lesson), "<b>internal/x/x.go</b>", "Tests: TestFirst, TestSecond", "commit 0123456789ab of",
-		"task taught</a>", "Learned 2 times", "Still given", ">Words of open-one</a>", ">Words of dropped</a>", ">Words of a-00</a>", ">Words of a-01</a>")
+	shows(t, section, "Lessons given to a request that was read: 1 of 1.")
+	shows(t, entryOf(t, section, lesson),
+		"<summary>Changing internal/x/x.go broke TestFirst, TestSecond: learned 2 times. Given to 4 requests.</summary>",
+		"commit 0123456789ab of", "task taught</a>", "Learned last <time", "Still given",
+		">Words of open-one</a>", ">Words of dropped</a>", ">Words of a-00</a>", ">Words of a-01</a>")
 	lacks(t, entryOf(t, section, lesson), "Words of a-02")
 }
 
@@ -356,7 +359,50 @@ func TestBootstrapSaysWhichLessonsAreNoLongerGivenAndThatTooFewCanSayNothing(t *
 	for i, want := range []string{"not learned again for 90 days", "its file is gone", "its file is gone", "Still given"} {
 		shows(t, entryOf(t, section, lessons[i]), want)
 	}
-	shows(t, entryOf(t, section, lessons[1]), "No request that was read was given it.", "Learned 1 time,")
+	shows(t, entryOf(t, section, lessons[1]), "learned 1 time. No longer given: its file is gone.</summary>")
+	lacks(t, entryOf(t, section, lessons[1]), "Given to", "No request", "Still given")
+}
+
+func TestBootstrapTellsEachLessonInOneSentenceAndSaysOnceHowManyWereGiven(t *testing.T) {
+	t.Parallel()
+	recent := []time.Duration{10 * time.Hour}
+	none := keptLesson{file: "internal/none.go", recorded: recent}
+	one := keptLesson{file: "internal/one.go", recorded: recent}
+	two := keptLesson{file: "internal/two.go", recorded: recent}
+	old := keptLesson{file: "internal/old.go", recorded: []time.Duration{91 * 24 * time.Hour}}
+	book := changeBook{}
+	for i, given := range []keptLesson{one, two, two, old} {
+		book.add(t, pastChange{
+			id: fmt.Sprintf("r-%d", i), state: taskv1.State_STATE_SUCCEEDED, pull: true,
+			asked: 3 * time.Hour, ended: 2 * time.Hour, given: given.ref(),
+		})
+	}
+	shelf := lessonShelf{lessons: []keptLesson{none, one, two, old}}
+
+	section := lessonsOn(t, lessonPages(lessonAPI(book, shelf)), "")
+	shows(t, section, "Lessons given to a request that was read: 3 of 4.")
+	lacks(t, section, "No request that was read")
+	const broke = " broke TestFirst, TestSecond: learned 1 time."
+	for _, test := range []struct {
+		lesson keptLesson
+		line   string
+	}{
+		{none, ""},
+		{one, " Given to 1 request."},
+		{two, " Given to 2 requests."},
+		{old, " Given to 1 request. No longer given: not learned again for 90 days."},
+	} {
+		shows(t, entryOf(t, section, test.lesson), "<summary>Changing "+test.lesson.file+broke+test.line+"</summary>")
+	}
+	lacks(t, entryOf(t, section, none), "Given to")
+
+	shelf.getsFail = true
+	section = lessonsOn(t, lessonPages(lessonAPI(book, shelf)), "")
+	shows(t, entryOf(t, section, one),
+		"<summary>A lesson that cannot be read now: learned 1 time. Given to 1 request.</summary>",
+		">"+one.ref().Item+"</a>")
+	// Whether its file is gone cannot be checked.
+	lacks(t, entryOf(t, section, none), "Still given")
 }
 
 func TestAReaderOfBootstrapGetsTheCountsOfTheLessonsWithoutTexts(t *testing.T) {
@@ -370,11 +416,13 @@ func TestAReaderOfBootstrapGetsTheCountsOfTheLessonsWithoutTexts(t *testing.T) {
 	section := lessonsOn(t, handler, "eve")
 	shows(t, section, "4 kept", "Too few to say. 2 of the 30", "1 of the 2 requests since the first lesson got one.",
 		"Only who may act here sees what a lesson says")
-	shows(t, entryOf(t, section, lessons[3]), ">"+lessons[3].ref().Item+"</a>", "Still given", ">adder</a>")
+	shows(t, section, "Lessons given to a request that was read: 1 of 4.")
+	shows(t, entryOf(t, section, lessons[3]), "<summary>"+lessons[3].ref().Item+": learned 1 time. Given to 1 request.</summary>",
+		">"+lessons[3].ref().Item+"</a>", "Still given", ">adder</a>")
 	shows(t, entryOf(t, section, lessons[0]), "not learned again for 90 days")
 	lacks(t, section, "internal/", "TestFirst", "0123456789ab", "Words of", "taught", partly)
 	// What is read for a reader is not what one who may act gets.
-	shows(t, entryOf(t, lessonsOn(t, handler, "ann"), lessons[1]), "<b>internal/r/r.go</b>", "its file is gone")
+	shows(t, entryOf(t, lessonsOn(t, handler, "ann"), lessons[1]), "Changing internal/r/r.go broke", "its file is gone")
 }
 
 func TestBootstrapSaysWhatItCannotReadOfTheLessons(t *testing.T) {
@@ -386,15 +434,17 @@ func TestBootstrapSaysWhatItCannotReadOfTheLessons(t *testing.T) {
 		book  func(*changeBook)
 		shelf lessonShelf
 		want  []string
+		// uncounted says that no request can be read.
+		uncounted bool
 	}{
 		"no lesson":                  {shelf: lessonShelf{}, want: []string{"none kept yet", "No lesson is kept yet"}},
 		"Knowledge is away":          {shelf: lessonShelf{lessons: twice, listFails: true}, want: []string{"cannot be read now", "Denden cannot read its lessons now."}},
 		"the versions are not read":  {shelf: lessonShelf{lessons: twice, versionsFail: true}, want: []string{unread, partly}},
 		"a lesson is not read":       {shelf: lessonShelf{lessons: twice, getsFail: true}, want: []string{partly, ">" + twice[0].ref().Item + "</a>"}},
 		"a lesson is of another":     {shelf: lessonShelf{lessons: twice, mismatched: true}, want: []string{partly}},
-		"ended ones are not listed":  {book: func(b *changeBook) { b.failsEnded = true }, shelf: lessonShelf{lessons: twice}, want: []string{noRequests}},
+		"ended ones are not listed":  {book: func(b *changeBook) { b.failsEnded = true }, shelf: lessonShelf{lessons: twice}, want: []string{noRequests}, uncounted: true},
 		"open ones are not listed":   {book: func(b *changeBook) { b.failsOpen = true }, shelf: lessonShelf{lessons: twice}, want: []string{partly}},
-		"a tree is not read":         {book: func(b *changeBook) { b.failTree = true }, shelf: lessonShelf{lessons: twice}, want: []string{partly}},
+		"a tree is not read":         {book: func(b *changeBook) { b.failTree = true }, shelf: lessonShelf{lessons: twice}, want: []string{partly}, uncounted: true},
 		"a history is not read":      {book: func(b *changeBook) { b.failsHistory = true }, shelf: lessonShelf{lessons: twice}, want: []string{partly}},
 		"an end is not recorded":     {book: func(b *changeBook) { b.history = nil }, shelf: lessonShelf{lessons: twice}, want: []string{partly}},
 		"a result cannot be read":    {book: func(b *changeBook) { b.tasks[0].Outcome = nil }, shelf: lessonShelf{lessons: twice}, want: []string{partly}},
@@ -408,7 +458,12 @@ func TestBootstrapSaysWhatItCannotReadOfTheLessons(t *testing.T) {
 			if test.book != nil {
 				test.book(&book)
 			}
-			shows(t, lessonsOn(t, lessonPages(lessonAPI(book, test.shelf)), ""), test.want...)
+			section := lessonsOn(t, lessonPages(lessonAPI(book, test.shelf)), "")
+			shows(t, section, test.want...)
+			// Without any request that was read, who got a lesson is not counted.
+			if test.uncounted {
+				lacks(t, section, "Lessons given to")
+			}
 		})
 	}
 }
