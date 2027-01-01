@@ -318,11 +318,12 @@ Code: `internal/pages/live.go`, `internal/pages/static/world.js`.
   link, also when a question moves the link down, and the map comes less close where its lowest
   step would else leave the window.
   **A request that is looked at has its place to itself.** Its name stands above all its steps,
-  and at the top of the window where not all of it fits at full size. Another request whose cell
-  meets what it now covers steps back: it is very pale, its names are not seen, and a tap does
-  not choose its steps. That it is held, waits or is in trouble stays at full strength, though a
-  step of the request that is looked at may cover that word: the line above the map says it
-  too. Nothing of it moves. A name too long for the window is cut, also within its first word.
+  and where not all of it fits at full size, at the top of the window as far as the edge of the
+  map allows. Another request whose cell meets what it now covers steps back: it is very pale,
+  its names are not seen, and a tap does not choose its steps or lines. That it is held, waits
+  or is in trouble stays at full strength in its word, which lies above what covers it: *Waits
+  for you* and *In trouble* still lead on when tapped. Nothing of it moves. A name too long for
+  the window is cut, also within its first word.
   By keyboard, Enter on the name of a request goes to it. The name of one that stepped back is
   seen while the keyboard is on it, and so is a step or line that has the keyboard or was
   selected. The browser's own magnification works everywhere outside the map, and by its menu
