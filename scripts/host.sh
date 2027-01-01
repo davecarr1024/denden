@@ -278,8 +278,8 @@ tidy() {
   done || failed=1
   docker image prune --force >/dev/null || failed=1
   # What builds keep grows with every release, so it is held to a size, not an age.
-  docker builder prune --force --max-used-space 3gb >/dev/null 2>&1 ||
-    docker builder prune --force --keep-storage 3gb >/dev/null || failed=1
+  docker builder prune --force --max-used-space 1gb >/dev/null 2>&1 ||
+    docker builder prune --force --keep-storage 1gb >/dev/null || failed=1
   prune_backups || failed=1
   return "$failed"
 }
