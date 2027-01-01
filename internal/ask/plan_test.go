@@ -677,7 +677,7 @@ func (a aged) List(ctx context.Context, q *connect.Request[taskv1.ListRequest]) 
 	listed, err := a.TaskServiceClient.List(ctx, q)
 	if err == nil {
 		for _, t := range listed.Msg.Tasks {
-			if strings.HasPrefix(t.Id, "undecided-2020") {
+			if strings.HasPrefix(t.Id, "undecided-2020") || strings.HasPrefix(t.Id, "unrepaired-2020") {
 				t.SubmittedAt = timestamppb.New(t.SubmittedAt.AsTime().Add(-48 * time.Hour))
 			}
 		}
@@ -827,6 +827,8 @@ func TestAProposalNamesWhatWasProposedBefore(t *testing.T) {
 				return work.Return(answer("Ringing", true, "My dog is Tim."))
 			case "no":
 				return work.Return(answer("Singing", false, "My cat is Tom."))
+			case "finding":
+				return work.Return(answer("Repairing", false, ""))
 			case "never":
 				return work.Return(answer("Resting", false, "It was asked 12 times without a yes or no."))
 			case "fail":
@@ -843,6 +845,8 @@ func TestAProposalNamesWhatWasProposedBefore(t *testing.T) {
 	for n, wish := range []string{"yes", "no", "never", "fail", "broken"} {
 		p.asks(fmt.Sprintf("undecided-202001010%d", n), wish)
 	}
+	// One on a finding was of another kind, and is not named.
+	p.asks("unrepaired-2020", "finding")
 	eventually.Within(t, 30*time.Second, "the proposals to end", func() error {
 		listed, err := p.real.Tasks.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{Progress: taskv1.Progress_PROGRESS_UNFINISHED}))
 		if err == nil && len(listed.Msg.Tasks) != 0 {
@@ -870,6 +874,9 @@ func TestAProposalNamesWhatWasProposedBefore(t *testing.T) {
 	)
 	if strings.Contains(in.Wish, "Tim") || strings.Contains(in.Wish, "Tom") {
 		t.Errorf("passes on what the owner wrote: %q", in.Wish)
+	}
+	if strings.Contains(in.Wish, "Repairing") {
+		t.Errorf("names a proposal on a finding: %q", in.Wish)
 	}
 }
 
