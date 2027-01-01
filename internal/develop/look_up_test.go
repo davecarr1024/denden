@@ -180,6 +180,75 @@ func TestAWriterIsNotShownWhatTheSecondQuestionCannotHold(t *testing.T) {
 	}
 }
 
+// guideChanger asks for files, and once it is shown the page gives the guide
+// these contents.
+type guideChanger struct {
+	asker
+	contents string
+}
+
+func (g *guideChanger) Ask(_ context.Context, question, _ string) (model.Answer, error) {
+	g.questions = append(g.questions, question)
+	answer := `{"title":"No edit","explanation":"I need the page.","edits":null,"need":` + g.need + `}`
+	if strings.Contains(question, `"docs/page.js":"old script\n"`) {
+		answer = `{"title":"Say more","explanation":"Because.","edits":[{"path":"README.md","contents":` + strconv.Quote(g.contents) + `}],"need":null}`
+	}
+	return model.Answer{Output: json.RawMessage(answer), Usage: &taskv1.Usage{Microdollars: 25}}, nil
+}
+
+func TestAfterALookUpAGuideIsChangedOnlyIfTheRequestPermitsIt(t *testing.T) {
+	t.Parallel()
+	hub := githubtest.New(t, map[string]string{"README.md": "guide\n", "docs/old.md": "old\n", "docs/page.js": "old script\n"})
+	named, unnamed := "Say more, as README.md says.", "Say more in docs/old.md."
+	plain, asked := `["docs/page.js"]`, `["README.md","docs/page.js"]`
+	for name, c := range map[string]struct {
+		text, need, contents string
+		permitted            bool
+	}{
+		"the task names it":                {named, plain, "more\n", false},
+		"the task names it, to be deleted": {named, plain, "", false},
+		"the writer asks for it":           {unnamed, asked, "more\n", false},
+		"permitted, and the task names it": {named, plain, "more\n", true},
+		"permitted, and the writer asks":   {unnamed, asked, "more\n", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			req := namedRequest(hub.Base)
+			req.Repository.Name, req.Text = githubtest.Name, c.text
+			if c.permitted {
+				req.MayChange = []string{"README.md"}
+			}
+			g := &guideChanger{asker: asker{need: c.need}, contents: c.contents}
+			w := develop.Writer{Answerer: g, LocalRepositories: hub.Repositories}
+
+			if c.permitted {
+				_, patch, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: req})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !strings.Contains(patch.Diff, "-guide\n+more\n") || len(g.questions) != 2 {
+					t.Errorf("after %d questions, patch = %s", len(g.questions), patch.Diff)
+				}
+				return
+			}
+			o := worktest.Simulated(t, 5*time.Second)
+			o.Worker("writer", w.Implementations()...).Start()
+			h, err := work.Submit(t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 1_000_000}, "change", develop.WriteChange,
+				&changev1.WriteChangeRequest{Request: req})
+			if err != nil {
+				t.Fatal(err)
+			}
+			second := o.Until(h.ID+"/again", "put off", func(task *taskv1.Task) bool { return task.WaitingFor != "" })
+			if !strings.Contains(second.WaitingFor, "it would have changed README.md, which it was not given to change") {
+				t.Errorf("it waits for %q", second.WaitingFor)
+			}
+			if len(g.questions) != 2 || !strings.Contains(g.questions[1], `"guides":{"README.md":"guide\n"}`) {
+				t.Errorf("questions = %q", g.questions)
+			}
+		})
+	}
+}
+
 // breaker takes the repository of the workspace away while it is first asked.
 type breaker struct {
 	asker
