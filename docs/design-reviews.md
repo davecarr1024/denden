@@ -167,8 +167,7 @@ GPT-6.3 Astra or 6.2? OpenAI lists the same price in credits for both: 200 for a
 were cached, and 1,000 written ([prices](https://learn.chatgpt.com/docs/pricing?surface=app), seen in a copy of
 22 December). So the same work would use the same share of the plan, unless 6.3 writes more to get there.
 The program on Den knows 6.3 already, and `DENDEN_CODEX_MODEL` selects it. *Not now:* the new effort is measured first,
-because it changes more, and both at once would hide what helped. Another model also starts the
-[trial of a model's judgment](standing.md#the-trial-of-a-models-judgment) again.
+because it changes more, and both at once would hide what helped.
 
 ## Looking At Pages
 
