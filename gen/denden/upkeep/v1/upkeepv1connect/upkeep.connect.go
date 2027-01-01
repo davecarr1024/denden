@@ -42,6 +42,15 @@ const (
 	// UpkeepServiceJudgeAlignmentProcedure is the fully-qualified name of the UpkeepService's
 	// JudgeAlignment RPC.
 	UpkeepServiceJudgeAlignmentProcedure = "/denden.upkeep.v1.UpkeepService/JudgeAlignment"
+	// UpkeepServiceCheckPiecesProcedure is the fully-qualified name of the UpkeepService's CheckPieces
+	// RPC.
+	UpkeepServiceCheckPiecesProcedure = "/denden.upkeep.v1.UpkeepService/CheckPieces"
+	// UpkeepServiceGatherPiecesProcedure is the fully-qualified name of the UpkeepService's
+	// GatherPieces RPC.
+	UpkeepServiceGatherPiecesProcedure = "/denden.upkeep.v1.UpkeepService/GatherPieces"
+	// UpkeepServiceJudgePieceProcedure is the fully-qualified name of the UpkeepService's JudgePiece
+	// RPC.
+	UpkeepServiceJudgePieceProcedure = "/denden.upkeep.v1.UpkeepService/JudgePiece"
 )
 
 // UpkeepServiceClient is a client for the denden.upkeep.v1.UpkeepService service.
@@ -58,6 +67,16 @@ type UpkeepServiceClient interface {
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	JudgeAlignment(context.Context, *connect.Request[v1.JudgeAlignmentRequest]) (*connect.Response[v1.Alignment], error)
+	// CheckPieces judges each piece of the plan from what shows it at one commit.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	CheckPieces(context.Context, *connect.Request[v1.CheckPiecesRequest]) (*connect.Response[v1.PieceVerdicts], error)
+	// GatherPieces reads the pieces of the plan, and what shows each.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	GatherPieces(context.Context, *connect.Request[v1.GatherPiecesRequest]) (*connect.Response[v1.Pieces], error)
+	// JudgePiece says from the evidence whether one piece is there. While neither its words
+	// nor its evidence change, the verdict is reused.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	JudgePiece(context.Context, *connect.Request[v1.JudgePieceRequest]) (*connect.Response[v1.PieceVerdict], error)
 }
 
 // NewUpkeepServiceClient constructs a client for the denden.upkeep.v1.UpkeepService service. By
@@ -89,6 +108,24 @@ func NewUpkeepServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(upkeepServiceMethods.ByName("JudgeAlignment")),
 			connect.WithClientOptions(opts...),
 		),
+		checkPieces: connect.NewClient[v1.CheckPiecesRequest, v1.PieceVerdicts](
+			httpClient,
+			baseURL+UpkeepServiceCheckPiecesProcedure,
+			connect.WithSchema(upkeepServiceMethods.ByName("CheckPieces")),
+			connect.WithClientOptions(opts...),
+		),
+		gatherPieces: connect.NewClient[v1.GatherPiecesRequest, v1.Pieces](
+			httpClient,
+			baseURL+UpkeepServiceGatherPiecesProcedure,
+			connect.WithSchema(upkeepServiceMethods.ByName("GatherPieces")),
+			connect.WithClientOptions(opts...),
+		),
+		judgePiece: connect.NewClient[v1.JudgePieceRequest, v1.PieceVerdict](
+			httpClient,
+			baseURL+UpkeepServiceJudgePieceProcedure,
+			connect.WithSchema(upkeepServiceMethods.ByName("JudgePiece")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -97,6 +134,9 @@ type upkeepServiceClient struct {
 	reviewAlignment *connect.Client[v1.ReviewAlignmentRequest, v1.Alignment]
 	gatherLandings  *connect.Client[v1.GatherLandingsRequest, v1.Landings]
 	judgeAlignment  *connect.Client[v1.JudgeAlignmentRequest, v1.Alignment]
+	checkPieces     *connect.Client[v1.CheckPiecesRequest, v1.PieceVerdicts]
+	gatherPieces    *connect.Client[v1.GatherPiecesRequest, v1.Pieces]
+	judgePiece      *connect.Client[v1.JudgePieceRequest, v1.PieceVerdict]
 }
 
 // ReviewAlignment calls denden.upkeep.v1.UpkeepService.ReviewAlignment.
@@ -114,6 +154,21 @@ func (c *upkeepServiceClient) JudgeAlignment(ctx context.Context, req *connect.R
 	return c.judgeAlignment.CallUnary(ctx, req)
 }
 
+// CheckPieces calls denden.upkeep.v1.UpkeepService.CheckPieces.
+func (c *upkeepServiceClient) CheckPieces(ctx context.Context, req *connect.Request[v1.CheckPiecesRequest]) (*connect.Response[v1.PieceVerdicts], error) {
+	return c.checkPieces.CallUnary(ctx, req)
+}
+
+// GatherPieces calls denden.upkeep.v1.UpkeepService.GatherPieces.
+func (c *upkeepServiceClient) GatherPieces(ctx context.Context, req *connect.Request[v1.GatherPiecesRequest]) (*connect.Response[v1.Pieces], error) {
+	return c.gatherPieces.CallUnary(ctx, req)
+}
+
+// JudgePiece calls denden.upkeep.v1.UpkeepService.JudgePiece.
+func (c *upkeepServiceClient) JudgePiece(ctx context.Context, req *connect.Request[v1.JudgePieceRequest]) (*connect.Response[v1.PieceVerdict], error) {
+	return c.judgePiece.CallUnary(ctx, req)
+}
+
 // UpkeepServiceHandler is an implementation of the denden.upkeep.v1.UpkeepService service.
 type UpkeepServiceHandler interface {
 	// ReviewAlignment answers the questions of alignment about what landed from the base to
@@ -128,6 +183,16 @@ type UpkeepServiceHandler interface {
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	JudgeAlignment(context.Context, *connect.Request[v1.JudgeAlignmentRequest]) (*connect.Response[v1.Alignment], error)
+	// CheckPieces judges each piece of the plan from what shows it at one commit.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	CheckPieces(context.Context, *connect.Request[v1.CheckPiecesRequest]) (*connect.Response[v1.PieceVerdicts], error)
+	// GatherPieces reads the pieces of the plan, and what shows each.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	GatherPieces(context.Context, *connect.Request[v1.GatherPiecesRequest]) (*connect.Response[v1.Pieces], error)
+	// JudgePiece says from the evidence whether one piece is there. While neither its words
+	// nor its evidence change, the verdict is reused.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	JudgePiece(context.Context, *connect.Request[v1.JudgePieceRequest]) (*connect.Response[v1.PieceVerdict], error)
 }
 
 // NewUpkeepServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -155,6 +220,24 @@ func NewUpkeepServiceHandler(svc UpkeepServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(upkeepServiceMethods.ByName("JudgeAlignment")),
 		connect.WithHandlerOptions(opts...),
 	)
+	upkeepServiceCheckPiecesHandler := connect.NewUnaryHandler(
+		UpkeepServiceCheckPiecesProcedure,
+		svc.CheckPieces,
+		connect.WithSchema(upkeepServiceMethods.ByName("CheckPieces")),
+		connect.WithHandlerOptions(opts...),
+	)
+	upkeepServiceGatherPiecesHandler := connect.NewUnaryHandler(
+		UpkeepServiceGatherPiecesProcedure,
+		svc.GatherPieces,
+		connect.WithSchema(upkeepServiceMethods.ByName("GatherPieces")),
+		connect.WithHandlerOptions(opts...),
+	)
+	upkeepServiceJudgePieceHandler := connect.NewUnaryHandler(
+		UpkeepServiceJudgePieceProcedure,
+		svc.JudgePiece,
+		connect.WithSchema(upkeepServiceMethods.ByName("JudgePiece")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/denden.upkeep.v1.UpkeepService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case UpkeepServiceReviewAlignmentProcedure:
@@ -163,6 +246,12 @@ func NewUpkeepServiceHandler(svc UpkeepServiceHandler, opts ...connect.HandlerOp
 			upkeepServiceGatherLandingsHandler.ServeHTTP(w, r)
 		case UpkeepServiceJudgeAlignmentProcedure:
 			upkeepServiceJudgeAlignmentHandler.ServeHTTP(w, r)
+		case UpkeepServiceCheckPiecesProcedure:
+			upkeepServiceCheckPiecesHandler.ServeHTTP(w, r)
+		case UpkeepServiceGatherPiecesProcedure:
+			upkeepServiceGatherPiecesHandler.ServeHTTP(w, r)
+		case UpkeepServiceJudgePieceProcedure:
+			upkeepServiceJudgePieceHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -182,4 +271,16 @@ func (UnimplementedUpkeepServiceHandler) GatherLandings(context.Context, *connec
 
 func (UnimplementedUpkeepServiceHandler) JudgeAlignment(context.Context, *connect.Request[v1.JudgeAlignmentRequest]) (*connect.Response[v1.Alignment], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.upkeep.v1.UpkeepService.JudgeAlignment is not implemented"))
+}
+
+func (UnimplementedUpkeepServiceHandler) CheckPieces(context.Context, *connect.Request[v1.CheckPiecesRequest]) (*connect.Response[v1.PieceVerdicts], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.upkeep.v1.UpkeepService.CheckPieces is not implemented"))
+}
+
+func (UnimplementedUpkeepServiceHandler) GatherPieces(context.Context, *connect.Request[v1.GatherPiecesRequest]) (*connect.Response[v1.Pieces], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.upkeep.v1.UpkeepService.GatherPieces is not implemented"))
+}
+
+func (UnimplementedUpkeepServiceHandler) JudgePiece(context.Context, *connect.Request[v1.JudgePieceRequest]) (*connect.Response[v1.PieceVerdict], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.upkeep.v1.UpkeepService.JudgePiece is not implemented"))
 }
