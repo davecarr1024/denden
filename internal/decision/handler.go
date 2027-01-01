@@ -79,7 +79,7 @@ func Handler(tasks taskv1connect.TaskServiceClient, log *slog.Logger) http.Handl
 		}
 		if err != nil {
 			log.WarnContext(r.Context(), "a response was not taken", "error", err)
-			http.Error(w, "Denden did not take this. It may have been answered already, or nothing was said. Go back and look.", http.StatusConflict)
+			http.Error(w, "Denden did not take this. It may have been answered or have expired already, or nothing was said. Go back and look.", http.StatusConflict)
 			return
 		}
 		http.Redirect(w, r, next, http.StatusSeeOther)

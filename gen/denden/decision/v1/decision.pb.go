@@ -76,10 +76,16 @@ func (Level) EnumDescriptor() ([]byte, []int) {
 }
 
 type DecideRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Brief         *Brief                 `protobuf:"bytes,1,opt,name=brief,proto3" json:"brief,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Brief *Brief                 `protobuf:"bytes,1,opt,name=brief,proto3" json:"brief,omitempty"`
+	// The question lapses if nobody answers it within seven days of being asked. This
+	// holds only for one that asks for words, whose brief offers at most one option: a
+	// decision between several waits without a limit. A lapsed question is not
+	// answered, and its whole request is cancelled. Without this field there is no
+	// limit.
+	QuestionExpires bool `protobuf:"varint,2,opt,name=question_expires,json=questionExpires,proto3" json:"question_expires,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *DecideRequest) Reset() {
@@ -117,6 +123,13 @@ func (x *DecideRequest) GetBrief() *Brief {
 		return x.Brief
 	}
 	return nil
+}
+
+func (x *DecideRequest) GetQuestionExpires() bool {
+	if x != nil {
+		return x.QuestionExpires
+	}
+	return false
 }
 
 // Brief is the context of a decision, made for a person to take in at a glance.
@@ -690,9 +703,10 @@ var File_denden_decision_v1_decision_proto protoreflect.FileDescriptor
 
 const file_denden_decision_v1_decision_proto_rawDesc = "" +
 	"\n" +
-	"!denden/decision/v1/decision.proto\x12\x12denden.decision.v1\x1a!denden/contract/v1/contract.proto\x1a#denden/knowledge/v1/knowledge.proto\"@\n" +
+	"!denden/decision/v1/decision.proto\x12\x12denden.decision.v1\x1a!denden/contract/v1/contract.proto\x1a#denden/knowledge/v1/knowledge.proto\"k\n" +
 	"\rDecideRequest\x12/\n" +
-	"\x05brief\x18\x01 \x01(\v2\x19.denden.decision.v1.BriefR\x05brief\"\xcf\x02\n" +
+	"\x05brief\x18\x01 \x01(\v2\x19.denden.decision.v1.BriefR\x05brief\x12)\n" +
+	"\x10question_expires\x18\x02 \x01(\bR\x0fquestionExpires\"\xcf\x02\n" +
 	"\x05Brief\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x18\n" +
 	"\asummary\x18\x02 \x01(\tR\asummary\x12\x14\n" +
@@ -737,7 +751,7 @@ const file_denden_decision_v1_decision_proto_rawDesc = "" +
 	"\n" +
 	"LEVEL_HIGH\x10\x032d\n" +
 	"\x0fDecisionService\x12Q\n" +
-	"\x06Decide\x12!.denden.decision.v1.DecideRequest\x1a\x1c.denden.decision.v1.Response\"\x06\xa2\xbb\x18\x02\b\x01BBZ@github.com/davecarr1024/denden/gen/denden/decision/v1;decisionv1b\x06proto3"
+	"\x06Decide\x12!.denden.decision.v1.DecideRequest\x1a\x1c.denden.decision.v1.Response\"\x06\xa2\xbb\x18\x02\b\x02BBZ@github.com/davecarr1024/denden/gen/denden/decision/v1;decisionv1b\x06proto3"
 
 var (
 	file_denden_decision_v1_decision_proto_rawDescOnce sync.Once
