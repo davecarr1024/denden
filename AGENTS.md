@@ -2,18 +2,43 @@
 
 Read the [README](README.md), [design](docs/design.md),
 [roadmap](docs/roadmap.md), and the parts of the [proposal](docs/v2.md) that you need
-before changing anything. [Where things stand](docs/standing.md) says how far each piece is.
-Bring it up to date on each day with work. Work only on the milestones that the roadmap marks as open.
+before changing anything. Work goes down [one list](docs/roadmap.md#the-order), and
+[where things stand](docs/standing.md) says how far each piece is.
 
-The [philosophy](docs/philosophy.md) says what Denden is for and changes no rule. Where
-the rules, design, and milestone leave a choice open, take the one that makes something
-useful and visible sooner with fewer new concepts, and check it against [what Denden
-must not become](docs/philosophy.md#what-i-do-not-want-denden-to-become). The owner's
-[decisions](docs/decisions.md) hold for all work: look there before asking the owner, and
-add a new one in the words of its limits.
+## How Sessions Work
 
-`~/projects/davecarr1024` holds the cross-project guide and coding standards.
-Use them where this repository is silent, and promote reusable lessons there.
+This is for the sessions that develop Denden for now. A writer or reviewer inside Denden keeps to its task.
+
+**You own the development and its pace.** The owner would rather correct something that runs than
+be asked beforehand or have to push. So build the first small version, show it working, and take the
+correction from there. Nothing stands still to wait for an opinion.
+
+1. **Look it up first:** the [philosophy](docs/philosophy.md), which changes no rule, the owner's [decisions](docs/decisions.md),
+   and the document of the subject. Never have the owner repeat what stands there.
+2. **Then decide and go on,** if they answer it or the step can be undone, and say what you chose.
+   Of several ways, take the one that makes something useful and visible sooner with fewer new concepts.
+   Check it against [what Denden must not become](docs/philosophy.md#what-i-do-not-want-denden-to-become).
+3. **Ask the owner only** about money, a step that cannot be undone and that no decision covers, such as
+   deleting data, a rule or permission that would become looser, a change that
+   [needs the owner's yes](docs/decisions.md#who-decides), a real change of the goals, and what only the
+   owner can know or do. Recommend an answer, and go on with everything else meanwhile.
+   A new feature that the owner did not ask for is [proposed](docs/design.md#proposals) first, whoever thought of it.
+4. **Write it down the same day,** as [below](#documents) says. What stands only in a conversation is lost.
+
+What the owner comes back to most:
+
+- **[The strongest means that fits](docs/design.md#rules-on-trial):** enforce at runtime, or else verify with a
+  program, or else judge with a model, or else measure in use.
+- **[Small pieces with rich links](docs/v2.md#what-the-design-rests-on)** make up tasks, knowledge, documents and projects.
+- **[Policy goes down](docs/v2.md#from-knowledge-to-work),** and costs, abilities and results come up.
+- **[Recovery has a bound](docs/design.md#rules-on-trial).** What can pass by itself is no failure of the
+  work, and what gives up says honestly why.
+- **Say only what is recorded,** and say so where something is missing.
+- **[Authority is checked where the effect happens](docs/design.md#who-may-do-what),** not only where work is handed out.
+- **[What is meant to last is not what runs now](docs/v2.md#what-a-project-is).** A job that succeeded has not
+  yet fulfilled what it was for.
+- **[Data decides a question of tuning](docs/roadmap.md#what-stays-firm),** and not an opinion, also not the owner's.
+- **The smallest step that is really used** comes first. Nothing dead or throwaway is built on the way.
 
 ## Invariants
 
@@ -37,7 +62,7 @@ Use them where this repository is silent, and promote reusable lessons there.
   disk, or a fixed address.
 - **Use the names in the design.** In particular, do not call knowledge
   "context", because Go already uses that word.
-- **Build only what an open milestone needs.**
+- **Build only what the list needs now.**
 
 ## Known Traps
 
@@ -86,6 +111,16 @@ Each subject has one home, and other places link to it. The design says only wha
 What is planned is in the roadmap and the proposal, and moves to the design when it ships.
 Check the claims about today against the code. A test checks that links lead somewhere.
 
+| What | Who brings it up to date, and when |
+| --- | --- |
+| [Decisions](docs/decisions.md) | Whoever hears one, on the same day, in the words of its limits. The one it replaces goes out in the same change, and so does what contradicts it elsewhere |
+| [Design](docs/design.md) and the pages on use | Whoever changes the behavior, in the same change |
+| [Where things stand](docs/standing.md) | Whoever coordinates, on each day with work and when a piece lands |
+| [Roadmap](docs/roadmap.md) and [proposal](docs/v2.md) | Whoever finishes or changes something planned |
+| This file | Whoever finds that a session had to be told something twice |
+
+The [daily review](docs/design-reviews.md#how-it-goes) checks that they still agree with the decisions and with `main`.
+
 **Each section of the [design](docs/design.md), [developing](docs/developing.md),
 [watching](docs/watching.md), [decisions](docs/decisions.md), [roadmap](docs/roadmap.md) and
 [standing](docs/standing.md) has a name that stays,** on a line right above its heading. A link
@@ -101,12 +136,11 @@ content, or model transcripts that contain either.
 
 ## Delivery
 
-**Denden may land its own [ordinary changes](docs/design.md#landing-ordinary-changes).** What the
-owner signs lands nothing since [the trial](docs/roadmap.md#the-first-signed-change) ended.
+**Denden may land its own [ordinary changes](docs/design.md#landing-ordinary-changes),** and what the
+owner signed in the few [areas that a signature covers](docs/decisions.md#who-decides).
 Whoever coordinates development for the owner lands every other change, and always one that
 touches what guards security, budgets, plan ceilings, or landing itself.
-`.denden/project.json` turns it on, and names the passkey and the files that a signature may
-cover, today none. Denden cannot change that file.
+`.denden/project.json` turns it on, and names the passkey and those areas. Denden cannot change that file.
 
 **Every change reaches `main` through a pull request.** Never push a commit to
 `main` that has none, not even for documents or a repair. For each one:
@@ -125,10 +159,12 @@ cover, today none. Denden cannot change that file.
    a desktop, [with made-up data only](docs/developing.md#looking-at-a-page). Compare it with
    its neighbours, and say in the pull request what was looked at. For a page that Denden
    changed, whoever coordinates looks after it lands, and that nobody has is no finding.
-4. Stage the change and get two independent reviews of it: a fresh Claude that did not
-   write it, and `make review`, which asks Codex with the Astra model. Both cover the
+4. Stage the change and get it reviewed by somebody who did not write it. One review is needed and
+   [two are wanted](docs/decisions.md#who-decides), the second only from another provider: a fresh
+   Claude, and `make review`, which asks Codex with the Astra model. What is hard to undo, such as
+   security, money, landing and upgrades, needs the owner's yes beside one review. A review covers the
    whole pull request: every commit since `main` with its message, and the full
-   difference from the merge base to the staged tree. Both give a verdict on each rule of
+   difference from the merge base to the staged tree. Each gives a verdict on each rule of
    `.denden/invariants.json` as it is on `main`: pass, fail or unknown, with a line that shows
    it. The pull request gives each one in a line such as `- setbacks-wait: pass, REASON`, and
    `make submit` refuses a session's change without them, or with a `fail` of a rule that
