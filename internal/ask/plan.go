@@ -112,8 +112,9 @@ func (d Desk) onHold(ctx context.Context, requests []*taskv1.Task) (map[string]b
 // answers, and when, is the scheduler's.
 //
 // A choice is named after its hour, so however often this is called, and by however many
-// desks, there is one in an hour, and those of a day can be looked up.
-func (d Desk) planNext(ctx context.Context) error {
+// desks, there is one in an hour, and those of a day can be looked up. A choice that found
+// nothing to start may lead to a proposal.
+func (d Desk) planNext(ctx context.Context) (failed error) {
 	// A program that was built from no commit cannot know when it is current.
 	if d.Daily == 0 || !commit.MatchString(d.Commit) {
 		return nil
@@ -128,7 +129,7 @@ func (d Desk) planNext(ctx context.Context) error {
 	made, now, madeErr := d.made(ctx)
 	held, heldErr := d.onHold(ctx, unfinished)
 	going := slices.DeleteFunc(slices.Clone(unfinished), func(t *taskv1.Task) bool { return held[t.Id] })
-	if err := errors.Join(err, madeErr, heldErr); err != nil || len(going) > beside || slices.ContainsFunc(going, func(t *taskv1.Task) bool { return isChoice(t) || chosen(t) }) {
+	if err := errors.Join(err, madeErr, heldErr); err != nil {
 		return err
 	}
 	var last *taskv1.Task
@@ -148,6 +149,11 @@ func (d Desk) planNext(ctx context.Context) error {
 		if t.Id > last.GetId() { // The names are in the order of their hours.
 			last = t
 		}
+	}
+	// A proposal holds up nothing, so it follows all else, also while no writer is free.
+	defer func() { failed = errors.Join(failed, d.askUndecided(ctx, base, now, last, proposals > 0)) }()
+	if len(going) > beside || slices.ContainsFunc(going, func(t *taskv1.Task) bool { return isChoice(t) || chosen(t) }) {
+		return nil
 	}
 	if today >= d.Daily {
 		return nil

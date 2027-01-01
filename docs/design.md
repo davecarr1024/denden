@@ -1781,9 +1781,15 @@ capped at 3 dollars, the daily proposal at 5 and the
 [review of the design](#asking-whether-the-design-still-holds) at 3, so three changes a day count
 at most 50 dollars, approvals not included. Either provider can pick and word.
 
-What the plan does not decide is not picked. Only the model is asked whether a piece belongs to
+What the plan does not decide is not picked, and at most proposed to the owner. Only the model is asked whether a piece belongs to
 an open milestone, is free, costs no money and needs nothing from the owner, or whether a
 finding is a fault at all: several changes may have broken a test on purpose.
+
+If the last choice, less than a day old, succeeded and picked nothing, the publisher asks for one
+[proposal](#proposals), capped at 5 dollars, on what the owner has to decide to bring the open
+milestone furthest, and names the earlier ones of this kind so that it asks for something else. It
+is named after the choice, such as `undecided-2026123020`; there is at most one in 24 hours,
+counting those on findings, and none while any proposal is unfinished.
 
 A choice is named after its hour, such as `next-2026123020`, and its change after the choice,
 so nothing starts twice. One made for an older `main` is started only if less than 24 hours

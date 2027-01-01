@@ -141,14 +141,14 @@ func TestTheOwnerIsAskedOnceAboutWhatTwoRepairsDidNotEnd(t *testing.T) {
 	}
 	// Somebody else's proposal waits.
 	asked(3, 0)
-	cancel("wait")
 	// It weighs the plan again on the same day only when main has moved.
 	stop()
+	cancel("wait")
 	p.hub.Commit("docs/a.md", "steadier\n")
-	p.plans(p.hub.Base)
 	// It asked about something else on this day.
 	proposal("unrepaired-f-other")
 	cancel("unrepaired-f-other")
+	p.plans(p.hub.Base)
 	p.later(time.Hour)
 	asked(4, 1)
 
@@ -189,6 +189,11 @@ func TestAFindingIsLeftAloneWhileItsRepairWaits(t *testing.T) {
 	record := p.choices()[1].Record
 	if len(record.Findings) != 0 || record.Recent[0].State != planningv1.Work_STATE_OPEN {
 		t.Errorf("knows of %v", record)
+	}
+	// That choice found nothing to start, and the owner drops what was then proposed.
+	dropped := p.offered(1)[0]
+	if _, err := p.real.Tasks.Cancel(t.Context(), connect.NewRequest(&taskv1.CancelRequest{Id: dropped.Id, Reason: "enough"})); err != nil {
+		t.Fatal(err)
 	}
 
 	// Its pull request is closed, and so it failed.
