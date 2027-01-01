@@ -45,7 +45,29 @@ body:has(.world) { max-width: none; }
 .viewport.closer { overflow: hidden; touch-action: none; cursor: grab; }
 .viewport.closer:active { cursor: grabbing; }
 .viewport a { -webkit-user-drag: none; }
-.outlines, .wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.outlines, .wires, .core { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+/* The body of the project lies still, in the quiet green of the outlines. */
+.core { pointer-events: none; }
+.core .branch { stroke: #a9b596; stroke-width: 2; }
+.core .goal { fill: #a9b596; }
+.core .end { fill: #fff; stroke: #a9b596; stroke-width: 1.5; }
+.core .end.under { fill: #dce4cc; }
+.core text { fill: var(--ink); font-family: system-ui; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.core .stem { fill: none; stroke: #a9b596; stroke-width: 1.5; }
+.core .end.unknown { stroke-dasharray: 3 2; }
+.core .aside { opacity: .3; }
+/* Without the script the branches are a plain list of links. With it, each is a
+   field over its end, whose words are only read aloud. */
+.mapped .branches { margin: 0; padding: 0; list-style: none; }
+.mapped .branches a { position: absolute; z-index: 1; transform: translate(-50%, -50%); }
+.mapped .branches span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* That nothing runs, and why, stands in the upper part of the map, above the body.
+   It has all the room down to the body, whose reach follows from the width or the
+   height of the map inside its padding, also on a short screen. */
+.mapped .idle { position: absolute; z-index: 2; top: 3.5rem; left: .6rem; right: .6rem; max-height: calc(50% - min(18vw, 18% - 1.1rem) - 3.75rem); overflow: auto; text-align: center; touch-action: pan-y; }
+.mapped .idle p { margin: 0 0 .3rem; }
+/* Looked at closer, they are out of the way of the branches, and still read aloud. */
+.mapped .map:has(.viewport.closer) .idle:not(:focus-within) { opacity: 0; pointer-events: none; }
 .outlines path { fill: #ffffffb8; stroke: #a9b596; stroke-width: 1.5; fill-rule: evenodd; }
 .outlines .ended { fill: #ffffff55; stroke: #cfd3c4; }
 /* A request that waits for the owner, or is in trouble, has a stronger outline,
@@ -91,7 +113,7 @@ body:not(.old) .outlines path:nth-child(3n of .runs:not(.waits, .wrong)) { anima
 .region h2.nameless > a:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* What has ended fades as a whole. */
 .region[data-age] h2, .region[data-age] .hex { opacity: var(--fade, 1); }
-.outlines .fading, .wires .fading { filter: opacity(var(--fade, 1)); }
+.outlines .fading, .wires .fading, .core .fading { filter: opacity(var(--fade, 1)); }
 .region.alone h2 { width: 1px; height: 1px; opacity: 0; }
 .region[data-ended] .point { filter: saturate(.45); opacity: .75; }
 .region[data-ended] .point:is(.chosen, :hover, :focus-within) { filter: none; }
@@ -334,6 +356,8 @@ body:not(.old) .canvas.farther .outlines path.runs:not(.waits, .wrong) { stroke-
 .canvas.farther .region h2 > a:first-child:focus-visible, .canvas.farther .point:focus-within .select :is(strong, .sign) { opacity: 1; }
 .canvas.farther .point.asks .halo { scale: calc(1 / (min(var(--scale), 1) * var(--away))); }
 .canvas.farther .region h2 :is(.stands, .held) { scale: calc(1 / var(--away)); }
+/* Clear of the sign of a question, as far as the script measured. */
+.canvas.farther .region h2 .stands { translate: 0 calc(-1 * max(0px, var(--clear, 0px) / var(--away) - var(--gap, 0px))); }
 /* Those words are drawn past the box of the heading, which must not cut them. */
 .canvas.farther .region h2:has(.held, .stands) { overflow: visible; }
 /* Both words of one heading would lie on each other, so what waits or is in
