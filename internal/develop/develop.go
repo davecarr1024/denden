@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -740,6 +741,20 @@ func failed(err error) bool {
 	return errors.As(err, &failure)
 }
 
+// Ordinary reports whether a review is of a change that a rule may land, so that it does
+// not have to be the first provider that searches it for defects. The review is one that
+// NextStep asked for, after the change was assessed beside it. Task looks up a task of the
+// same request.
+func Ordinary(task func(string) *taskv1.Task, t *taskv1.Task) bool {
+	if t.Contract != review.AvailableProjectDefects.Name {
+		return false
+	}
+	assess := task(path.Join(path.Dir(path.Dir(t.Id)), "assess"))
+	assessed := &changev1.Assessment{}
+	return assess.GetContract() == publish.AssessChange.Name && assess.GetState() == taskv1.State_STATE_SUCCEEDED &&
+		assess.GetOutcome().GetValue().UnmarshalTo(assessed) == nil && assessed.Ordinary
+}
+
 // secondProvider is whose model gives a second opinion.
 const secondProvider = "claude-code"
 
@@ -778,7 +793,7 @@ func reviewHead(ctx context.Context, t *work.Task, in *changev1.NextStepRequest)
 	}
 	switch by, stoodIn := reviewer(ctx, t, first.ID+"/defects"); {
 	case by == secondProvider && stoodIn && wanted > 1:
-		skipped = append(skipped, "one of two reviews, Codex was out")
+		skipped = append(skipped, "one of two reviews, Codex was out or being spared")
 	case by == secondProvider && wanted > 1:
 		skipped = append(skipped, "one of two reviews, both would have been Claude's")
 	case wanted > 1:

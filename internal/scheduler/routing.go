@@ -51,6 +51,28 @@ func (s *Service) standsIn(t *taskv1.Task, o *taskv1.Offer, now time.Time) (stri
 	return first, nil
 }
 
+// spared reports whether a task of a stand-in contract is routed like other work, so that
+// another plan may take it: the first plan is heading to run out, another one is not, and
+// the task may be spared. A first plan that is used up is stood in for as before.
+func (s *Service) spared(ctx context.Context, tx pgx.Tx, tree *task.Tree, c task.Claim, now time.Time) (bool, error) {
+	t, routes := tree.Task(c.Task), s.routes[c.Offer.Contract]
+	if s.spares == nil || task.UsedUp(t, routes[0], now) || !s.spares(tree.Task, t) {
+		return false, nil
+	}
+	readings, err := plans.Recent(ctx, tx, now)
+	if err != nil {
+		return false, err
+	}
+	short := map[string]bool{}
+	for _, r := range readings {
+		short[r.Plan] = plans.RunsShort(r, now)
+	}
+	return short[routes[0]] && slices.ContainsFunc(routes[1:], func(plan string) bool {
+		runs, read := short[plan]
+		return read && !runs
+	}), nil
+}
+
 // choose runs under the tree lock. Only a real poll from the selected
 // implementation can start work. A stale registration can delay a claim
 // briefly but can neither spend a reservation nor start a lease. It returns why

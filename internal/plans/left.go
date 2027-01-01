@@ -59,19 +59,23 @@ func hasReset(window *planv1.Window, now time.Time) bool {
 // reset.
 func Short(listed *planv1.ListReadingsResponse) bool {
 	now := listed.ReadAt.AsTime()
-	hasRoom := func(r *planv1.Reading) bool {
-		recent := now.Sub(r.ReadAt.AsTime()) < readingage.Limit
-		return !slices.ContainsFunc(r.Windows, func(w *planv1.Window) bool {
-			usedUp := w.UsedPercent >= r.StopPercent
-			if !recent {
-				return usedUp && w.ResetsAt.AsTime().After(now)
-			}
-			left, _ := AtReset(w, r.StopPercent, r.ReadAt.AsTime(), now)
-			// A window that is used up can have exactly nothing left.
-			return left < 0 || left == 0 && usedUp
-		})
-	}
+	hasRoom := func(r *planv1.Reading) bool { return !RunsShort(r, now) }
 	return len(listed.Readings) > 0 && !slices.ContainsFunc(listed.Readings, hasRoom)
+}
+
+// RunsShort reports whether the plan of one reading is used up or heading to run out before
+// a window of it resets. An old reading counts as Short says.
+func RunsShort(r *planv1.Reading, now time.Time) bool {
+	recent := now.Sub(r.ReadAt.AsTime()) < readingage.Limit
+	return slices.ContainsFunc(r.Windows, func(w *planv1.Window) bool {
+		usedUp := w.UsedPercent >= r.StopPercent
+		if !recent {
+			return usedUp && w.ResetsAt.AsTime().After(now)
+		}
+		left, _ := AtReset(w, r.StopPercent, r.ReadAt.AsTime(), now)
+		// A window that is used up can have exactly nothing left.
+		return left < 0 || left == 0 && usedUp
+	})
 }
 
 // Recent returns, by plan, the readings that are not too old to go by.

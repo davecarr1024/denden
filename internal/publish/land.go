@@ -312,7 +312,7 @@ type opinion struct {
 	passed   bool // The project invariant, if required.
 	provider string
 	findings []*reviewv1.Finding
-	// standsFor is the plan that was used up when this one took its place.
+	// standsFor is the plan whose place this one took, because it was used up or to spare it.
 	standsFor string
 	// out is why a review that was asked for was not given.
 	out string

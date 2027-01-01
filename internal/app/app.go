@@ -282,6 +282,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		},
 		Routes:        routes,
 		StandIns:      standIns,
+		Spares:        develop.Ordinary,
 		MonthlyBudget: cfg.MonthlyBudget,
 		Lease:         cfg.Lease,
 		Human:         func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },

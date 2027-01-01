@@ -56,7 +56,7 @@ func (s *Service) busy(ctx context.Context, tx pgx.Tx, tree *task.Tree, t *taskv
 // is only busy, until the task has been ready for too long.
 func (s *Service) wait(ctx context.Context, tx pgx.Tx, t *taskv1.Task, o *taskv1.Offer, left map[string]int32, busy map[string]bool, now time.Time) error {
 	rank, read := left[o.Quota]
-	if !read || rank >= runningOut || slices.Contains(s.standIns, o.Contract) {
+	if !read || rank >= runningOut {
 		return nil
 	}
 	better := slices.ContainsFunc(s.routes[o.Contract], func(plan string) bool {

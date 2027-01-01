@@ -66,14 +66,23 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 			}
 		}
 		if claim, ok := command.(task.Claim); ok && claim.Routed {
-			var err error
+			var spared bool
 			if slices.Contains(s.standIns, claim.Offer.Contract) {
+				if spared, err = s.spared(ctx, tx, tree, claim, now); err != nil {
+					return err
+				}
+			}
+			if slices.Contains(s.standIns, claim.Offer.Contract) && !spared {
 				claim.StandsInFor, err = s.standsIn(tree.Task(claim.Task), claim.Offer, now)
 				if claim.StandsInFor != "" {
 					claim.Why = claim.Offer.Quota + " stood in, because " + claim.StandsInFor + " was used up"
 				}
 			} else {
 				claim.Why, err = s.choose(ctx, tx, tree, claim, now)
+				if first := s.routes[claim.Offer.Contract][0]; spared && claim.Offer.Quota != first {
+					claim.StandsInFor = first
+					claim.Why = claim.Offer.Quota + " stood in, because " + first + " was heading to run out"
+				}
 			}
 			if err != nil {
 				return err

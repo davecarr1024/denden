@@ -65,9 +65,9 @@ func TestAPullRequestSaysWhoStoodIn(t *testing.T) {
 	})
 	_, bodies := o.hub.Pulls()
 	for _, want := range []string{
-		"**One of two reviews.** Codex was out\n",
-		"**" + publish.ReadAgain + ":** only claude-code has seen this change, because codex-plan was used up.",
-		"The next one stood in for codex-plan, which was used up.\n\nclaude-code, in task round/next/review, found",
+		"**One of two reviews.** Codex was out or being spared\n",
+		"**" + publish.ReadAgain + ":** only claude-code has seen this change, because codex-plan was used up or heading to run out.",
+		"The next one stood in for codex-plan, which was used up or heading to run out.\n\nclaude-code, in task round/next/review, found",
 		"claude-code, in task round/next/second, found",
 	} {
 		if !strings.Contains(bodies[2], want) {

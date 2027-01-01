@@ -892,10 +892,10 @@ func TestASecondOpinionIsAskedForAsTheProjectSays(t *testing.T) {
 		by          []*taskv1.Attempt
 		want, skips string
 	}{
-		"both needed":     {"davecarr1024/elsewhere", byCodex, review.SecondOpinion.Name, ""},
-		"one needed":      {"davecarr1024/denden", byCodex, review.AvailableOpinion.Name, ""},
-		"Codex was out":   {"davecarr1024/denden", append(byCodex, &taskv1.Attempt{Implementation: "claude-code/b", StandsInFor: "codex-plan"}), "", "one of two reviews, Codex was out"},
-		"Claude reviewed": {"davecarr1024/denden", []*taskv1.Attempt{{Implementation: "claude-code/b"}}, "", "one of two reviews, both would have been Claude's"},
+		"both needed":                   {"davecarr1024/elsewhere", byCodex, review.SecondOpinion.Name, ""},
+		"one needed":                    {"davecarr1024/denden", byCodex, review.AvailableOpinion.Name, ""},
+		"Codex was out or being spared": {"davecarr1024/denden", append(byCodex, &taskv1.Attempt{Implementation: "claude-code/b", StandsInFor: "codex-plan"}), "", "one of two reviews, Codex was out or being spared"},
+		"Claude reviewed":               {"davecarr1024/denden", []*taskv1.Attempt{{Implementation: "claude-code/b"}}, "", "one of two reviews, both would have been Claude's"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
