@@ -88,11 +88,11 @@ func (p *planner) ended() {
 	})
 }
 
-// fails has three requests of the last main fail with a log.
-func (p *planner) fails(round int, log string) {
+// fails has three requests of the last main fail, with the log "a".
+func (p *planner) fails(round int) {
 	p.t.Helper()
 	for i := range 3 {
-		p.submitAt(p.hub.Base, "github", fmt.Sprintf("ask-%d%d", round, i), log)
+		p.submitAt(p.hub.Base, "github", fmt.Sprintf("ask-%d%d", round, i), "a")
 	}
 	p.ended()
 }
@@ -107,7 +107,7 @@ func TestTheOwnerIsAskedOnceAboutWhatTwoRepairsDidNotEnd(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	p.fails(1, "a")
+	p.fails(1)
 	stop := p.plans(p.hub.Base)
 	for n := range 2 {
 		p.changes(n + 1)
@@ -116,7 +116,7 @@ func TestTheOwnerIsAskedOnceAboutWhatTwoRepairsDidNotEnd(t *testing.T) {
 			// Before the failures, since Denden may ask as soon as they have ended.
 			proposal("wait")
 		}
-		p.fails(n+2, "a")
+		p.fails(n+2)
 		p.later(time.Hour)
 	}
 	cancel := func(id string) {
@@ -176,7 +176,7 @@ func TestAFindingIsGivenUpAlsoWhileThePlansRunOut(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 9)
 	p.repairs(map[string]string{"a": failing("TestRing")}, true)
-	p.fails(1, "a")
+	p.fails(1)
 	p.plans(p.hub.Base)
 	for n := range 2 {
 		p.changes(n + 1)
@@ -184,7 +184,7 @@ func TestAFindingIsGivenUpAlsoWhileThePlansRunOut(t *testing.T) {
 		if n == 1 {
 			p.used("claude-plan", "weekly", 60, 0)
 		}
-		p.fails(n+2, "a")
+		p.fails(n+2)
 		p.later(time.Hour)
 	}
 	eventually.Within(t, 30*time.Second, "the owner to be asked", func() error {
@@ -206,7 +206,7 @@ func TestAFindingIsLeftAloneWhileItsRepairWaits(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.repairs(map[string]string{"a": failing("TestRing")}, false)
-	p.fails(1, "a")
+	p.fails(1)
 	p.plans(p.hub.Base)
 	p.changes(1)
 	p.ended()
