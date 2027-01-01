@@ -167,6 +167,36 @@ func TestAFixGoesOnFromTheHeadAndReturnsTheWholeChange(t *testing.T) {
 	}
 }
 
+func TestAFixerSeesTheSizeOfAChangeAndCanTakeItBack(t *testing.T) {
+	t.Parallel()
+	root, base, head := repository(t)
+	// Three lines count: the names of the files and what is under gen/ do not. One
+	// of the lines removed looks like the name of a file.
+	diff := "diff --git a/docs/new.md b/docs/new.md\nnew file mode 100644\n--- /dev/null\n+++ b/docs/new.md\n@@ -0,0 +1 @@\n+broken\n" +
+		"diff --git a/docs/old.md b/docs/old.md\n--- a/docs/old.md\n+++ b/docs/old.md\n@@ -1 +1 @@\n--- a rule\n+old\n" +
+		"diff --git a/gen/a.pb.go b/gen/a.pb.go\n--- a/gen/a.pb.go\n+++ b/gen/a.pb.go\n@@ -1 +1 @@\n-one\n+two\n" +
+		"diff --git \"a/gen/b c\" \"b/gen/b c\"\n--- \"a/gen/b c\"\n+++ \"b/gen/b c\"\n@@ -0,0 +1 @@\n+three\n"
+	in := &changev1.FixChangeRequest{
+		Patch: &changev1.Patch{Request: asking(base), Diff: diff},
+		Checked: &changev1.Checked{
+			Head: &changev1.Head{Repository: &changev1.Repository{Name: "o/r", Commit: head}, Base: base}, Result: failed, Log: "too long",
+		},
+	}
+	e := &editor{script: "rm docs/new.md", title: "Take it back", explanation: "Ask for one line."}
+
+	_, got, err := run(t, develop.Writer{Editor: e, LocalRepositories: root}, develop.FixChange, in)
+	var failure *work.Failure
+	if !errors.As(err, &failure) || failure.Reason != taskv1.Reason_REASON_NOT_POSSIBLE ||
+		!strings.Contains(failure.Explanation, "the writer says: Ask for one line.") {
+		t.Errorf("it returned %v, %v; want a failure with the fixer's words", got, err)
+	}
+	for _, want := range []string{`"changed_lines":3`, `"diff":"diff --git a/docs/new.md`, "take the whole change back"} {
+		if !strings.Contains(e.question, want) {
+			t.Errorf("the question does not have %s:\n%s", want, e.question)
+		}
+	}
+}
+
 func TestAnEditThatWillNotDoIsNotPaidForTwice(t *testing.T) {
 	t.Parallel()
 	root, base, head := repository(t)

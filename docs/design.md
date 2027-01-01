@@ -1281,6 +1281,10 @@ How a request becomes a pull request, in rounds of writing, checking, and review
 [a document of its own](developing.md). What follows here is what it relies on: the reviews,
 publishing, and landing.
 
+The fixer is told how many lines the change now adds and removes, without `gen/`, and is
+shown the patch where it fits, so that it seeks a simpler way before it adds more, or takes
+back a change that cannot fit its problem, which fails that repair with its words.
+
 Code: `internal/develop`.
 
 <a name="reviews"></a>
