@@ -3,6 +3,8 @@
 package browser_test
 
 import (
+	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -111,5 +113,26 @@ func TestATapLeadsToAPage(t *testing.T) {
 	other.EndsIn(100 * time.Millisecond)
 	if got := f.failure(func() { other.Arrives("/never") }); !strings.Contains(got, "/never never came") {
 		t.Errorf("the failure is %q", got)
+	}
+}
+
+func TestAnInputWhosePageIsGoneNeedsNoAnswer(t *testing.T) {
+	t.Parallel()
+	tab := browser.Open(t, handledPage(t))
+	// The browser answers so at times when the page that got the input has been left.
+	never := func(ctx context.Context) error {
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	if err := tab.ByHand(never); err != nil {
+		t.Errorf("a page that works was not enough: %v", err)
+	}
+	refused := errors.New("refused")
+	if err := tab.ByHand(func(context.Context) error { return refused }); !errors.Is(err, refused) {
+		t.Errorf("the browser's answer was %v", err)
+	}
+	tab.EndsIn(100 * time.Millisecond)
+	if err := tab.ByHand(never); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("after the time was up, the answer was %v", err)
 	}
 }

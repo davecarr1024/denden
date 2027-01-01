@@ -1,6 +1,7 @@
 package browser
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -32,6 +33,30 @@ func between(from, to Point) []Point {
 	return way
 }
 
+// answerLimit is how long the browser may take to say that the page got an input, before
+// it is asked whether the page is there at all.
+const answerLimit = 2 * time.Second
+
+// byHand sends one input, and waits until the page has handled it. A movement can lead
+// to another page before its last input, such as the lifting of a finger. Then the page
+// that got it is gone, and the browser may never answer. A page that works has handled
+// all that came before, so once it does, no answer is waited for.
+func (b *Tab) byHand(send func(context.Context) error) error {
+	answer := make(chan error, 1)
+	go func() { answer <- send(b.ctx) }()
+	for {
+		select {
+		case err := <-answer:
+			return err
+		case <-time.After(answerLimit):
+		}
+		// An error says that the page is changing now. If the time is up, send ends too.
+		if _, err := chromedp.Run(b.ctx, chromedp.Evaluate[bool]("true")); err == nil {
+			return nil
+		}
+	}
+}
+
 // Middle returns the middle of the first element that matches a CSS selector, as it
 // stands in the window now. It fails the test if there is none.
 func (b *Tab) Middle(selector string) Point {
@@ -55,7 +80,12 @@ func (b *Tab) Phone(width, height int64) {
 
 func (b *Tab) mouse(kind input.DispatchMouseEventType, at Point, set func(*input.DispatchMouseEventParams)) {
 	b.t.Helper()
-	run(b, chromedp.MouseEvent(kind, at.X, at.Y, set))
+	if err := b.byHand(func(ctx context.Context) error {
+		_, err := chromedp.Run(ctx, chromedp.MouseEvent(kind, at.X, at.Y, set))
+		return err
+	}); err != nil {
+		b.t.Fatalf("use the mouse: %v", err)
+	}
 }
 
 func held(p *input.DispatchMouseEventParams) {
@@ -97,7 +127,10 @@ func (b *Tab) fingers(kind input.DispatchTouchEventType, at ...Point) {
 		id := float64(i)
 		points[i] = &input.TouchPoint{X: p.X, Y: p.Y, ID: &id}
 	}
-	if _, err := chromedp.Call(b.ctx, input.DispatchTouchEvent, input.DispatchTouchEventParams{Type: kind, TouchPoints: points}); err != nil {
+	if err := b.byHand(func(ctx context.Context) error {
+		_, err := chromedp.Call(ctx, input.DispatchTouchEvent, input.DispatchTouchEventParams{Type: kind, TouchPoints: points})
+		return err
+	}); err != nil {
 		b.t.Fatalf("touch the page: %v", err)
 	}
 }
