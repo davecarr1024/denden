@@ -124,7 +124,14 @@ first fold in #input and in #timeline. */}}{{define "execution"}}
 <p><a href="/bootstrap#lessons">The list of lessons, on Bootstrap</a></p>
 <section id="recurring">
 <h2>What keeps going wrong</h2>
-{{with .Recurring}}{{with .Problem}}<p class="none">{{.}}</p>
+{{with .Breaking}}<h3>What breaks most often</h3>
+{{if .Unread}}<p class="none">Denden cannot read its lessons now.</p>
+{{else if .Lines}}<ul>{{range .Lines}}<li>{{$ref := .Ref}}{{with .Lesson}}Changing <a href="{{itemlink $ref}}">{{text .File}}</a> broke {{range $i, $test := .Tests}}{{if $i}}, {{end}}{{text $test}}{{end}}{{else}}<a href="{{itemlink $ref}}">A lesson that cannot be read now</a>{{end}}: learned {{.Ref.Version}} times, last {{template "time" .Learned}}.</li>
+{{end}}</ul>
+{{else}}<p class="none">No lesson learned in the last 90 days was learned twice; {{.Once}} {{if eq .Once 1}}was{{else}}were{{end}} learned once.</p>
+{{end}}<p><a href="/bootstrap#lessons">Bootstrap says whether repairs became rarer, and which lessons are no longer given.</a></p>
+<h3>What the latest choice was told</h3>
+{{end}}{{with .Recurring}}{{with .Problem}}<p class="none">{{.}}</p>
 {{else}}<p class="why">This is what the choice of next work made {{template "time" .At}} was told.</p>
 <p><a href="{{link .Choice}}">The choice</a>{{with .Change}} · <a href="{{link .}}">The change that it led to</a>{{end}}</p>
 {{if .Findings}}<ul>{{range .Findings}}<li>{{text .What}} <span class="why">In {{.Requests}} request{{if ne .Requests 1}}s{{end}}. {{.Took}}</span></li>

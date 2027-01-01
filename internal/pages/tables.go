@@ -225,6 +225,8 @@ type knowledgePage struct {
 	Lessons       int
 	LessonsUnread bool
 	Recurring     recurringBoard
+	// Breaking is nil for a reader.
+	Breaking *breakingBoard
 }
 
 func (p pages) knowledge(ctx context.Context, _ *http.Request) (page, error) {
@@ -243,8 +245,15 @@ func (p pages) knowledge(ctx context.Context, _ *http.Request) (page, error) {
 	quick, done := context.WithTimeout(wait, learnWait/2)
 	defer done()
 	content.Recurring = p.recurring(quick)
-	count, counted := p.lessonCount(quick)
-	content.Lessons, content.LessonsUnread = count, !counted
+	kept, keptAt, counted := p.keptLessons(quick)
+	content.Lessons, content.LessonsUnread = len(kept), !counted
+	switch {
+	case authority.Reader(ctx):
+	case !counted:
+		content.Breaking = &breakingBoard{Unread: true}
+	default:
+		content.Breaking = p.breaking(quick, kept, keptAt)
+	}
 	content.Learned = p.learned(wait)
 	return page{Title: "Knowledge", ReadAt: items.GetReadAt(), Name: "knowledge", Content: content}, nil
 }

@@ -1,14 +1,15 @@
 package pages
 
-// Below what was learned, the page Knowledge says what keeps going wrong: the
-// findings that the latest choice of next work with a record of them was given.
-// It also says how many lessons are kept. Both are read from what is recorded, and no model
-// is asked.
+// Below what was learned, the page Knowledge says what keeps going wrong: what
+// breaks most often, by the lessons, and the findings that the latest choice of
+// next work with a record of them was given. It also says how many lessons are
+// kept. All are read from what is recorded, and no model is asked.
 
 import (
+	"cmp"
 	"context"
 	"slices"
-	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -105,19 +106,52 @@ func (p pages) recurring(ctx context.Context) recurringBoard {
 	return board
 }
 
-// lessonCount counts the lessons that are kept, as Bootstrap lists them. It
-// reports false if they cannot be read.
-func (p pages) lessonCount(ctx context.Context) (int, bool) {
+// keptLessons lists the lessons that are kept, as Bootstrap does, and says when
+// they were read. It reports false if they cannot be read.
+func (p pages) keptLessons(ctx context.Context) ([]*knowledgev1.VersionSummary, time.Time, bool) {
 	listed, err := p.Knowledge.ListItems(ctx, connect.NewRequest(&knowledgev1.ListItemsRequest{Prefix: lessonPrefix, Type: lessonType}))
 	if err != nil {
 		p.log.ErrorContext(ctx, "the lessons could not be counted", "code", connect.CodeOf(err))
-		return 0, false
+		return nil, time.Time{}, false
 	}
-	count := 0
-	for _, summary := range listed.Msg.Items {
-		if strings.HasPrefix(summary.GetRef().GetItem(), lessonPrefix) && summary.Type == lessonType {
-			count++
+	kept := slices.DeleteFunc(slices.Clone(listed.Msg.Items), func(summary *knowledgev1.VersionSummary) bool { return !isLesson(summary) })
+	return kept, listed.Msg.ReadAt.AsTime(), true
+}
+
+// breakingShown is how many of the lessons learned most often are named.
+const breakingShown = 5
+
+// breakingBoard is what the page says of what breaks most often.
+type breakingBoard struct {
+	// Unread says that the lessons cannot be read.
+	Unread bool
+	// Lines are the lessons learned more than once, and Once is how many were
+	// learned once.
+	Lines []lessonLine
+	Once  int
+}
+
+// breaking picks from the kept lessons those learned most often, and reads the
+// texts of these alone. A lesson that is too old to be given is left out. Whether
+// its file is gone only the requests say, which are not read here.
+func (p pages) breaking(ctx context.Context, kept []*knowledgev1.VersionSummary, readAt time.Time) *breakingBoard {
+	board := &breakingBoard{}
+	for _, summary := range kept {
+		switch {
+		case oldLesson(readAt, summary.RecordedAt.AsTime()):
+		case summary.Ref.Version == 1:
+			board.Once++
+		default:
+			board.Lines = append(board.Lines, lessonLine{Ref: summary.Ref, Learned: summary.RecordedAt})
 		}
 	}
-	return count, true
+	slices.SortStableFunc(board.Lines, func(a, b lessonLine) int {
+		return cmp.Or(cmp.Compare(b.Ref.Version, a.Ref.Version), b.Learned.AsTime().Compare(a.Learned.AsTime()))
+	})
+	board.Lines = board.Lines[:min(len(board.Lines), breakingShown)]
+	reads := p.once()
+	for i := range board.Lines {
+		board.Lines[i].Lesson = reads.lesson(ctx, board.Lines[i].Ref)
+	}
+	return board
 }

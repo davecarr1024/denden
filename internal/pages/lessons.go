@@ -146,7 +146,7 @@ func (o *onceReader) lessons(ctx context.Context) *lessonPart {
 	var first time.Time
 	firstKnown := true
 	for _, summary := range listed.Msg.Items {
-		if !strings.HasPrefix(summary.GetRef().GetItem(), lessonPrefix) || summary.Type != lessonType {
+		if !isLesson(summary) {
 			continue
 		}
 		at, ok := o.firstLearned(ctx, summary)
@@ -156,7 +156,7 @@ func (o *onceReader) lessons(ctx context.Context) *lessonPart {
 		}
 		line := lessonLine{
 			Ref: summary.Ref, Learned: summary.RecordedAt,
-			Old: listed.Msg.ReadAt.AsTime().Sub(summary.RecordedAt.AsTime()) > lessonGivenFor,
+			Old: oldLesson(listed.Msg.ReadAt.AsTime(), summary.RecordedAt.AsTime()),
 		}
 		if !part.Reader {
 			line.Lesson = o.lesson(ctx, summary.Ref)
@@ -177,6 +177,14 @@ func (o *onceReader) lessons(ctx context.Context) *lessonPart {
 	o.countLessons(ctx, part, first)
 	return part
 }
+
+// isLesson says whether a listed item is a lesson.
+func isLesson(summary *knowledgev1.VersionSummary) bool {
+	return strings.HasPrefix(summary.GetRef().GetItem(), lessonPrefix) && summary.Type == lessonType
+}
+
+// oldLesson says whether a lesson was last learned too long ago to be given.
+func oldLesson(readAt, learned time.Time) bool { return readAt.Sub(learned) > lessonGivenFor }
 
 // firstLearned is when the first version of a lesson was recorded.
 func (o *onceReader) firstLearned(ctx context.Context, summary *knowledgev1.VersionSummary) (time.Time, bool) {
