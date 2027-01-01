@@ -503,8 +503,8 @@ separate contracts. Both offer `AvailableProjectDefects` too, but by
 - **The choice.** The server checks contract, version, per-plan retry times and
   remaining cap. It counts earlier attempts at this task against each plan,
   except those with a plan retry time. Among eligible plans it prefers the lower
-  count, then the one heading to have more left, then the smaller reservation,
-  and last the configured order. Either plan can go first when alone.
+  count, then the one with more to use before its reset, by
+  what is left below, then the smaller reservation, and last the configured order. Either plan can go first when alone.
 - **Waiting for a busy plan.** A busy worker makes no offer. So when the plan
   that asks is heading to run out before its reset, and one with more left has a
   running task and last offered something that could take this one, the task
@@ -514,11 +514,17 @@ separate contracts. Both offer `AvailableProjectDefects` too, but by
   advertises.
 - **What is left.** What a plan is heading to have left comes from its
   [reading](#plan-readings): for each window, the percent of the allowance below
-  where Denden stops that will remain when it resets, at its pace so far. The
-  window with the least counts. A negative value means that it runs out before
-  the reset. The share of the window that had passed at the reading is `share`,
-  and the pace is `(used + 0.2 * stop / 2) / (share + 0.2)`, so that little use
-  early in a window says little. What is left is
+  where Denden stops that will remain when it resets, at its pace so far. A
+  negative value means that it runs out before the reset. A plan with no window
+  running out ranks by the window named `weekly` alone: what that has left, times
+  seven days over the time until it resets, counted as at least an hour and at
+  most seven days, in whole numbers. So a week is used up as it ends. A plan that
+  is running out in any window, or whose `weekly` window has reset or has no
+  reset time, or that has none, ranks by the window with the least. One that is
+  running out ranks below every plan with room. The share of the window that had
+  passed at the reading is `share`, and the pace is
+  `(used + 0.2 * stop / 2) / (share + 0.2)`, so that little use early in a window
+  says little. What is left is
   `stop - used - pace * (1 - share)`, rounded down. A window's length is the last
   word of its name, `5-hour` or `weekly`. Without that or a reset time, what was
   left at the reading counts. A window that has reset since its reading counts as

@@ -53,16 +53,31 @@ func TestLeftRanksPlansWithRoomAboveUsedUpOnes(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.New(t)
 	service := plans.NewService(pool, slog.New(slog.DiscardHandler))
-	now := time.Now()
-	at := now.Truncate(time.Second).Add(-time.Minute)
+	at := time.Now().Truncate(time.Second).Add(-time.Minute)
+	now := at.Add(time.Minute)
 	window := func(used int32, resets time.Duration) *planv1.Window {
 		return &planv1.Window{Name: "weekly", UsedPercent: used, ResetsAt: timestamppb.New(at.Add(resets))}
 	}
+	short := func(used int32, resets time.Duration) *planv1.Window {
+		w := window(used, resets)
+		w.Name = "5-hour"
+		return w
+	}
+	// "soon" and "later" are both heading to have 57 left.
+	soon := window(21, 12*time.Hour+time.Minute)
 	for plan, windows := range map[string][]*planv1.Window{
 		"roomy":   {window(10, time.Hour)},
 		"overrun": {window(10, time.Hour), window(30, 6*24*time.Hour)},
 		"used-up": {window(10, time.Hour), window(80, time.Hour)},
 		"reset":   {window(100, 0)},
+		"soon":    {soon},
+		"later":   {window(10, 84*time.Hour+time.Minute)},
+		// A five-hour window with room does not hold a plan back.
+		"busy-hours":  {short(50, time.Hour+time.Minute), soon},
+		"short-out":   {short(70, 4*time.Hour+time.Minute), soon},
+		"far":         {window(0, 30*24*time.Hour)},
+		"no-time":     {{Name: "weekly", UsedPercent: 10}},
+		"only-5-hour": {short(0, 0)},
 	} {
 		_, err := service.ReportReading(t.Context(), connect.NewRequest(&planv1.ReportReadingRequest{Reading: &planv1.Reading{
 			Plan: plan, ReadAt: timestamppb.New(at), StopPercent: 80, Windows: windows,
@@ -81,7 +96,11 @@ func TestLeftRanksPlansWithRoomAboveUsedUpOnes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]int32{"roomy": 1069, "overrun": 955, "used-up": 0, "reset": 1080}
+	want := map[string]int32{
+		"roomy": 12592, "overrun": 955, "used-up": 0, "reset": 1080,
+		"soon": 1798, "later": 1114, "busy-hours": 1798, "short-out": 852,
+		"far": 1040, "no-time": 1070, "only-5-hour": 1080,
+	}
 	if !maps.Equal(got, want) {
 		t.Errorf("left = %v, want %v", got, want)
 	}

@@ -54,20 +54,20 @@ func TestRoutingFollowsWhatIsLeftOfEachPlan(t *testing.T) {
 	checkChoice(t, left, "claude-plan needed a larger reservation")
 	right.finish(first, retry)
 
-	// A plan with more left wins, though it reserves more.
+	// A plan with more to use wins, though it reserves more.
 	read("claude-plan", 100, 10, time.Hour)
 	read("codex-plan", 80, 70, time.Hour)
 	right.registered("", b)
 	second := left.registered("job", a)
 	left.finish(second, retry)
-	if history := left.history("job"); !strings.Contains(fmt.Sprint(history), "(claude-plan was heading to have more left)") {
+	if history := left.history("job"); !strings.Contains(fmt.Sprint(history), "(claude-plan had more to use before its reset)") {
 		t.Errorf("history = %v", history)
 	}
 
 	// A window that has reset since the reading is empty again. Being turned
 	// away for being full is not a failure, so the plan is chosen again.
 	read("codex-plan", 80, 79, -time.Minute)
-	read("claude-plan", 100, 50, time.Hour)
+	read("claude-plan", 100, 0, 7*24*time.Hour)
 	left.registered("", a)
 	third := right.registered("job", b)
 
@@ -93,7 +93,7 @@ func TestRoutingPrefersThePlanHeadingToHaveMoreLeft(t *testing.T) {
 	s.submit("job", tt.Study("rail").Cap(1000))
 	keepRecentOffers(t, pool, a.Quota, 1)
 	s.registered("job", b)
-	checkChoice(t, s, "codex-plan was heading to have more left")
+	checkChoice(t, s, "codex-plan had more to use before its reset")
 }
 
 // oneBusy leaves "second" ready while the writer of claude-plan is at work on
