@@ -167,17 +167,18 @@ func TestAStopHoldsALandingUntilDendenIsStarted(t *testing.T) {
 			if o.hub.Branches()["main"] != o.hub.Base {
 				t.Error("main moved before the answer that let it")
 			}
-			switch asked.Add(1) {
-			case 1:
+			// More failures than a task has tries, none of which is one.
+			switch n := asked.Add(1); {
+			case n <= 5:
 				return false, errors.New("no answer")
-			case 2:
+			case n == 6:
 				return true, nil
 			}
 			return false, nil
 		}
 		o.stopped.Store(&answer)
 	})
-	if err != nil || got.Commit != commit || o.hub.Branches()["main"] != commit || asked.Load() != 3 {
+	if err != nil || got.Commit != commit || o.hub.Branches()["main"] != commit || asked.Load() != 7 {
 		t.Errorf("got %v, %v after %d questions, and main at %s", got, err, asked.Load(), o.hub.Branches()["main"])
 	}
 }
@@ -210,29 +211,6 @@ func TestAHeldRequestsLandingDoesNotMoveMain(t *testing.T) {
 
 	if err != nil || got.Commit != commit || o.hub.Branches()["main"] != commit || asked.Load() != 7 {
 		t.Errorf("got %v, %v after %d questions, and main at %s", got, err, asked.Load(), o.hub.Branches()["main"])
-	}
-}
-
-func TestALandingWaitsUntilItKnowsWhetherDendenIsStopped(t *testing.T) {
-	t.Parallel()
-	o, in := opened(t, ordinary, "echo b >> docs/a.md")
-	var asked atomic.Int64
-	o.first.Stop()
-	o.first.Wait()
-	o.Worker("asking", publish.Publisher{
-		Hub: o.hub.Client(), Tasks: o.Tasks, Wait: 100 * time.Millisecond, Now: time.Now, LocalRepositories: o.hub.Repositories,
-		Stopped: func(context.Context) (bool, error) {
-			if asked.Add(1) <= 5 {
-				return false, errors.New("no answer")
-			}
-			return false, nil
-		},
-	}.Implementations()...).Start()
-
-	got, err := o.land(in, func() {})
-
-	if err != nil || got.Commit != in.PullRequest.Head.Repository.Commit || asked.Load() != 6 {
-		t.Errorf("got %v, %v after %d questions", got, err, asked.Load())
 	}
 }
 

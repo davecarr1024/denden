@@ -773,7 +773,8 @@ start Den. While a request is held:
   cancelling work as before.
 - A landing that was claimed before the hold asks about it where it asks about
   [Stop](#stopping-den), and waits in the same way. One that is already past that question
-  finishes.
+  finishes. If either question cannot be answered, it waits too, and that uses up none of
+  its tries.
 - A task does not fail because the cap cannot pay its price. The 15 minutes that it waits for a
   cheaper worker begin anew when the request goes on.
 - The times that a step waits for, such as a plan's reset, are not moved.
