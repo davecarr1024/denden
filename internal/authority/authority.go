@@ -10,16 +10,21 @@ import (
 	"strconv"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
+	"github.com/davecarr1024/denden/internal/work"
 )
 
-// header carries the secret.
-const header = "Authorization"
+// header carries the secret, and attemptHeader the attempt that a call is made in.
+const (
+	header        = "Authorization"
+	attemptHeader = "Denden-Attempt-Bin"
+)
 
 // reads are the calls that change nothing, which anyone may make. One that is missing here
 // and in ofPeople needs the secret, so that a new call is guarded until somebody decides
@@ -71,7 +76,7 @@ func Require(workers Workers, record Recorder) connect.HandlerOption {
 			case forPeople && !forWorkers:
 				return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only a person whom Den knows may do this, by the entrance for people"))
 			}
-			if err := guard.refuse(ctx, request.Header().Get(header), call, request.Any()); err != nil {
+			if err := guard.refuse(ctx, request.Header(), call, request.Any()); err != nil {
 				return nil, err
 			}
 			return next(ctx, request)
@@ -92,11 +97,16 @@ func subject(request any) (about string) {
 	return about
 }
 
-// Show has a client show the secret with every call.
+// Show has a client show the secret with every call, and say in which attempt it makes it.
 func Show(secret string) connect.ClientOption {
 	return connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, request connect.AnyRequest) (connect.AnyResponse, error) {
 			request.Header().Set(header, value(secret))
+			if attempt := work.Attempt(ctx); attempt != nil {
+				// It fails only for a name that is not text, which no task has.
+				lease, _ := proto.Marshal(attempt)
+				request.Header().Set(attemptHeader, connect.EncodeBinaryHeader(lease))
+			}
 			return next(ctx, request)
 		}
 	}))

@@ -178,7 +178,7 @@ func written(record *planningv1.Record) string {
 	for _, text := range record.GetUnderWay() {
 		fmt.Fprintf(&b, "\n## One of them\n\n%s\n", text)
 	}
-	b.WriteString("\n# Findings, the most frequent first\n")
+	b.WriteString("\n# Findings, the most urgent first\n")
 	for _, f := range record.GetFindings() {
 		fmt.Fprintf(&b, "\n## %s\n\n%s, in %s.\n\nThe last time it said:\n\n%s\n", f.Id, f.What, strings.Join(f.Requests, ", "), f.Latest)
 	}

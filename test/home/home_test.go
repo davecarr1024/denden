@@ -500,6 +500,11 @@ PATH="${PATH#*:}" exec docker "$@"
 		if err != nil || !regexp.MustCompile(`^build \d+s\nwait \d+s\nbackup \d+s\nrestore \d+s\ncompare \d+s\ndrill \d+s\nswitch \d+s\n$`).Match(times) {
 			t.Errorf("the parts of the upgrade are not noted: %q, %v", times, err)
 		}
+		sizes, err := os.ReadFile(filepath.Join(h.dir, "home", "sizes"))
+		said := `^backup [0-9.]+[KMG], database [0-9]+ [kMG]B; largest: (\w+ [0-9]+ [kMG]B(, )?){3}\n$`
+		if err != nil || !regexp.MustCompile(said).Match(sizes) {
+			t.Errorf("the sizes of the data are not noted: %q, %v", sizes, err)
+		}
 		calls, err := os.ReadFile(filepath.Join(h.dir, "home", "calls"))
 		if err != nil {
 			t.Fatal(err)

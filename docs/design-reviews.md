@@ -107,16 +107,13 @@ six places where the core still uses an application.
 <a name="what-a-program-could-check"></a>
 ### What A Program Could Check
 
-*A look by a session on 1 January 2027, at e3c61da:* the three rules that a model judges, by the
+*A look by a session on 1 January 2027, at e3c61da:* two of the rules that a model judges, by the
 [hierarchy of assurance](design.md#rules-on-trial). **Nothing of the last column is built or decided.**
 
 | Rule | What stays with a model | What a program could take over |
 | --- | --- | --- |
-| `setbacks-wait` | Whether a limit fits what it waits for | *At runtime:* after an ordinary error a task tries again after 1 and then 2 seconds, and fails at the third. So any outage of some seconds ends it, unless its worker knows that kind of outage. Only the publisher has a policy for GitHub, of 24 hours. One policy in `internal/work`, for every call that finds its service away, would keep the rule for all workers |
 | `known-is-said` | Whether a sentence says more than its record | *Before landing:* a time that is missing reads as 1970, and a list that was cut short reads as whole. Several findings of the trial were one of these two. Reading both through helpers that return whether they are known, and a check that refuses the bare calls, would end them |
 | `atomic-workers` | Whether an operation is one job | *Before landing:* that a worker does not sleep or try again by itself, and uses no other worker's package |
-
-The first row would do most: it takes away a fault that reviews found again and again, in place of finding it.
 
 **Authority at the effect.** A contract lists the effects that it is permitted, and a child may not
 declare more than its parent. That each service that makes a change also checks this for the calling
@@ -151,10 +148,12 @@ waits for a reading by Codex.*
 ### Put Off
 
 - **The roadmap holds much history** that Den or the retrospectives keep.
-- **Almost nothing that Codex reads is taken from OpenAI's cache:** 0.2% of 20 million tokens, and what
-  is cached costs a twentieth. The documents are the same each time, but the question before them differs, and
-  so do the form of the answer and the key that the program sends. Whether another order would help has to be
-  measured. Do that before cutting more out of reviews.
+- **Almost nothing that Codex reads is taken from OpenAI's cache,** and another order of the question
+  would not change that. Each run of `codex exec` sends its new thread's ID as the cache key, which
+  [cannot be set](https://github.com/openai/codex/issues/29377), and on the models in use a run reads only
+  what its own key wrote. The whole question is also one message, and OpenAI reads only up to marked points,
+  by default the ends of messages. In 37 answers on 1 January no new run read more than the 2,560 tokens
+  that every run may share. Nothing was measured live on purpose. Look again when Codex lets the key be set.
 - **Only tests use it:** `Edit` in `internal/workspace`.
 - **Before a model's yes lands changes (#228):** `judged` in `internal/publish` compares the input as it was
   submitted, while the rest of landing compares the complete one. And two functions named `provider` read

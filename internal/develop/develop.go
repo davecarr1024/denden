@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -740,6 +741,31 @@ func failed(err error) bool {
 	return errors.As(err, &failure)
 }
 
+// Sparable reports whether a review is of a change that the first provider does not have to
+// search for defects: no person has to approve it, and it touches no contract. The review is
+// one that NextStep asked for, after the change was assessed beside it. Task looks up a task
+// of the same request.
+func Sparable(task func(string) *taskv1.Task, t *taskv1.Task) bool {
+	if t.Contract != review.AvailableProjectDefects.Name {
+		return false
+	}
+	assess := task(path.Join(path.Dir(path.Dir(t.Id)), "assess"))
+	assessed := &changev1.Assessment{}
+	return assess.GetContract() == publish.AssessChange.Name && assess.GetState() == taskv1.State_STATE_SUCCEEDED &&
+		assess.GetOutcome().GetValue().UnmarshalTo(assessed) == nil && !slices.ContainsFunc(assessed.Reasons, keepsFirst)
+}
+
+// keepsFirst reports whether a reason why a change is not ordinary keeps it with the first
+// provider. Only an approval that a model gives does not, unless it is of a contract. Who
+// approves what is internal/approval's to say, and a person approves the list of published
+// contracts and every migration. Any
+// other reason does, also one that is worded in a way not known here.
+func keepsFirst(reason string) bool {
+	why, byModel := publish.ForModel(reason)
+	file, _, _ := strings.Cut(why, ": ")
+	return !byModel || workspace.Generates([]string{file}) // A contract, which code is made from.
+}
+
 // secondProvider is whose model gives a second opinion.
 const secondProvider = "claude-code"
 
@@ -777,8 +803,8 @@ func reviewHead(ctx context.Context, t *work.Task, in *changev1.NextStepRequest)
 		return nil, nil, err
 	}
 	switch by, stoodIn := reviewer(ctx, t, first.ID+"/defects"); {
-	case by == secondProvider && stoodIn && wanted > 1:
-		skipped = append(skipped, "one of two reviews, Codex was out")
+	case by == secondProvider && stoodIn != "" && wanted > 1:
+		skipped = append(skipped, "one of two reviews, Codex was "+stoodIn)
 	case by == secondProvider && wanted > 1:
 		skipped = append(skipped, "one of two reviews, both would have been Claude's")
 	case wanted > 1:
@@ -800,13 +826,18 @@ func reviewHead(ctx context.Context, t *work.Task, in *changev1.NextStepRequest)
 }
 
 // reviewer returns whose model did a task of a review, and whether it took the place of
-// another. If that cannot be told, the provider is "", and a second opinion is asked for,
+// another, which was "out" or "being spared". If that cannot be told, the provider is "", and a second opinion is asked for,
 // which counts only if LandChange finds it to be another's.
-func reviewer(ctx context.Context, t *work.Task, id string) (provider string, stoodIn bool) {
+func reviewer(ctx context.Context, t *work.Task, id string) (provider, stoodIn string) {
 	task, _ := t.Get(ctx, id) // Without the task there are no attempts to read.
 	for _, attempt := range task.GetAttempts() {
 		provider, _, _ = strings.Cut(attempt.Implementation, "/")
-		stoodIn = attempt.StandsInFor != ""
+	}
+	switch {
+	case publish.Spared(task):
+		stoodIn = "being spared"
+	case slices.ContainsFunc(task.GetAttempts(), func(a *taskv1.Attempt) bool { return a.StandsInFor != "" }):
+		stoodIn = "out"
 	}
 	return provider, stoodIn
 }

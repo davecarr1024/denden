@@ -33,7 +33,7 @@ on each day with work. A decision of mine counts as kept only once it is in this
   can land without a session. If Codex is at its stop, Claude [stands in](design.md#reviews).
 - **Codex's week** ends on 8 January, 01:16 UTC. On 1 January 20 percent of it was used at 17:00 UTC and 26 at 18:23.
   From there about 8.6 percent a day lasts until then, and reviews alone use two to three times that. At that pace it reaches its
-  stop around 3 January, and Claude stands in for all of its reviews, also of what is hard to undo. #614 is to prevent that.
+  stop around 3 January, and Claude stands in for all of its reviews, also of what is hard to undo. #614 is there to prevent that.
 - **A fault in an open pull request of Denden** is repaired with `/denden repair` [there](design.md#asking-on-github).
 - **Codex writes only what fits:** at most 32 files and 512 KiB. So a request names with `-may-change` the tests that it
   really touches and not all of a folder.
@@ -144,11 +144,11 @@ first, and nobody waits for my opinion on what is not [mine to decide](../AGENTS
 | Order and documents | The main points and the day's decisions in the documents, and why Denden stands still if it does | One request at a time for what Denden does not pick |
 | The world and the pages | [One smooth zoom](world.md#zoomed-out-to-projects) out to the project | The body of a project with one branch, its panel and its tab, then the word *job* |
 | Planning | Watching what Denden picks. A trial that judges the seven pieces of [updates without a gap](roadmap.md#den-stays-reachable), and on which nobody acts yet ([why](v2.md#what-a-project-is)) | The Git work of a choice out of the loop that starts everything, then #535 |
-| Invariants | [Recovery with a bound](design.md#rules-on-trial), and verdicts for what sessions write (#605) | One policy of recovery for all workers (#613), which is about to land. Today a third error within seconds ends a task |
-| Who may act | The server checks at each write to Knowledge that the calling task may do it (#612). About to land | The same for GitHub |
-| Self-repair | A failure that came with the running release is repaired sooner (#617). About to land | Denden's own picks say what will show that they work |
+| Invariants | One policy of [recovery](design.md#outages) for all workers (#613), on `main` since the evening of 1 January: a service that is away no longer ends a task within seconds | Whether tasks outlast the next outage |
+| Who may act | The server checks at each write to Knowledge that the calling task may do it (#612). On `main` since the evening of 1 January | The same for GitHub |
+| Self-repair | A failure that came with the running release is repaired sooner (#617). On `main` since the evening of 1 January | Denden's own picks say what will show that they work |
 | Speed and observability | Both savings are measured. A check takes 314 seconds at the median, and took 391 (#592). Codex reads 87,000 tokens in its search for defects, and read 110,000, though the changes grew (#568). Since #619 a reviewer is shown the patch of a single commit once, and not twice, which is not measured yet | The daily look at the design |
-| Claude and Codex | While Codex would run out early, Claude alone searches ordinary changes for defects (#614). About to land. OpenAI's cache can't help, because each run gets a key of its own | Whether Codex hands back fewer writes since #539. It has answered none since |
+| Claude and Codex | While Codex would run out early, Claude alone searches ordinary changes for defects (#614), on `main` since the evening of 1 January. OpenAI's cache can't help, because each run gets a key of its own | Whether Codex hands back fewer writes since #539. It has answered none since |
 | Reading, and landing | One session reads and another lands | |
 
 <a name="not-for-denden-to-pick"></a>

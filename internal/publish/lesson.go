@@ -401,6 +401,10 @@ func (k keeper) keep(ctx context.Context, _ *work.Task, in *changev1.KeepLessons
 	if err != nil {
 		// What the services say may hold more than belongs in a task.
 		k.log.WarnContext(ctx, "could not keep lessons")
+		if connect.CodeOf(err) == connect.CodePermissionDenied {
+			// It stays so until the contract or the worker changes.
+			return work.Result[*changev1.KeepLessonsResponse]{}, &work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: "the server refuses what this task writes to project knowledge"}
+		}
 		return work.Result[*changev1.KeepLessonsResponse]{}, &work.Postponement{Delay: 15 * time.Minute, WaitingFor: "access to tasks and project knowledge"}
 	}
 	return work.Return(&changev1.KeepLessonsResponse{Refs: refs})

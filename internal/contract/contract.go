@@ -47,6 +47,14 @@ func Find(name string) (Definition, error) {
 	}, nil
 }
 
+// Permits reports whether a version of a contract permits an effect. The effects can differ
+// between versions, so it is false for one that this program does not know, whatever that
+// version permits.
+func Permits(name string, version int32, effect contractv1.Effect) bool {
+	d, err := Find(name)
+	return err == nil && d.Takes(version) && slices.Contains(d.Effects, effect)
+}
+
 // CheckInput returns the canonical form of an input to this contract.
 func (d Definition) CheckInput(input *anypb.Any) (*anypb.Any, error) {
 	return check("input", d.Input, input)

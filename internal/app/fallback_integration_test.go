@@ -107,10 +107,10 @@ func TestReviewerRegistersWritesIndependentlyOfServerPolicy(t *testing.T) {
 					t.Fatalf("ordinary write offer %v", offer)
 				}
 			}
-			if len(claim.Registrations) != 8 {
+			if len(claim.Registrations) != 9 {
 				t.Fatalf("wrong number of registrations: %v", claim)
 			}
-			for i, contract := range []string{propose.ChooseParts.Name, propose.DraftProposal.Name, develop.WriteChange.Name, develop.FixChange.Name, judge.ExplainChange.Name, planning.PickNext.Name, planning.WordChange.Name, upkeep.JudgeAlignment.Name} {
+			for i, contract := range []string{propose.ChooseParts.Name, propose.DraftProposal.Name, develop.WriteChange.Name, develop.FixChange.Name, judge.ExplainChange.Name, planning.PickNext.Name, planning.WordChange.Name, upkeep.JudgeAlignment.Name, upkeep.JudgePiece.Name} {
 				offer := claim.Registrations[i]
 				if offer.Contract != contract || offer.Quota != codex.PlanName || offer.MaxMicrodollars != 500000 {
 					t.Fatalf("wrong registration: %v", offer)

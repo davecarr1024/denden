@@ -469,11 +469,38 @@ Code: `internal/task`, `internal/scheduler`, `internal/work`.
   of the task: the task waits and records when to try again. Such an attempt does
   not count towards the limit on attempts, so a task can wait like this for as
   long as it takes.
-- **Outages of Knowledge.** If a drift check cannot reach Knowledge to store its
-  evidence, or the answer comes too late, the task waits 30 seconds and asks
-  again. This too counts towards no limit. Any other error breaks the attempt.
 
 Code: `internal/task`, `internal/scheduler`, `internal/plans`.
+
+<a name="outages"></a>
+### Outages
+
+Whatever a worker needs can be away for a while: GitHub, Claude, or Denden's own server. That is
+no failure of the task, so the worker gives the task back until later. This is the same for all
+workers, in `internal/work/outage.go`:
+
+- **What counts.** A service of Denden answers `unavailable` or not in time, or an error says
+  itself who is away. So the core need not know whom its workers talk to. Any other error breaks
+  the attempt as before: the task tries again after 1 and then 2 seconds, and fails at the third.
+- **How long.** The task waits 30 seconds, and twice as long each time, up to 5 minutes. The
+  outages so far took from seconds to 19 minutes. After 24 hours in which no attempt got
+  further, whoever was away, the errors count again. So the work ends within seconds and says who
+  did not answer, and from when to when it was tried. A broken attempt does not start the 24 hours
+  again, and any other end of an attempt does, such as a look at a check that still runs.
+- **What it may cost.** Only an attempt that cost nothing waits like this. One that has paid, or
+  may have and did not say, breaks. So an outage repeats paid work at most twice, and each
+  repetition needs room under the cap for its full price first. A writer whose fetch fails
+  reports a cost of zero, because it asked no model, which frees what was set aside for it.
+- **What is recorded.** Who is away. The text of the error goes into no task and no log, because it can name
+  an address.
+
+Claude is away if its program reports a 5xx. Codex's program reports no such number, so an outage
+of Codex still breaks attempts. So does one of Claude that gives no cost, and its tries lie only
+seconds apart. A task that Codex could do as well still waits for Claude while Claude is away. Three tasks that only keep records, `ReconcileDocuments`,
+`RecordHelp` and `KeepLessons`, have a wait of their own: 15 minutes after any error, without an
+end, because they cost nothing.
+
+Code: `internal/work`.
 
 <a name="authority-and-files"></a>
 ### Authority And Files
@@ -690,6 +717,15 @@ takes over one worker can do the work of its kind, and no more:
   a question or retires a view.
 - A call that is added later needs the server's own secret until `internal/authority` says
   otherwise. A new contract is added to the kind that fulfils it, in `internal/app/kinds.go`.
+- **An effect is checked where it happens.** A worker writes to Knowledge only from a running
+  attempt of its kind whose contract declares `EFFECT_WRITE_KNOWLEDGE`. `internal/work` gives each
+  attempt's context its lease, the client sends that along, and the server looks the attempt up.
+  So an implementation needs to do nothing for it, and one that does what its contract does not
+  declare is refused, also in development. A service that comes later names the effect of its
+  calls in `effects`, in `internal/authority`, and has the same check. A refusal does not
+  pass by itself, so a task that gets one fails and says so. The check is made
+  just before the write, so an attempt may still end in between. It does not say which item an
+  attempt may write.
 - Whoever shows the server's secret can do the work of all. That is how development works,
   where every worker has it, and also Claude as a reviewer or for comparing, which Den does not
   run. A worker of an earlier version still has it, and may finish.
@@ -727,7 +763,7 @@ default.
 | Owner | A person, with the passkey | All of the below, and alone: start again, approve what is left to the owner |
 | Person | The name that Tailscale's proxy gives, on an entrance that no worker reaches, if it is on the list of who may act | Ask, answer, cancel, stop, hold a request and let it go on |
 | Dev agent | An account of its own on GitHub | Ask and review under a cap, cancel what it asked for. Never answer or start |
-| Worker | A secret for its kind | Claim and finish only the tasks of its kind |
+| Worker | A secret for its kind | Claim and finish only the tasks of its kind, and change only what their contracts declare |
 | Reader | Reaches the pages, with another name or none | Read, but not what somebody wrote |
 
 Every act that changes something is recorded with the role and the name. This is the target,
@@ -1426,7 +1462,7 @@ gave the first. A change that a person has to approve needs no more AI reviews t
 **The first review is the one that has to be there.** It judges the project's invariant.
 `ReviewChange` asks for the search for defects as `AvailableProjectDefects`. Codex's plan is
 first on its list, and Claude does it only after Codex's plan refused that very task for its
-quota, and only until that attempt may be repeated. For Codex, a reading of its plan at
+quota, and only until that attempt may be repeated, or to spare Codex, as below. For Codex, a reading of its plan at
 Denden's ceiling counts as such a refusal, and so does one that says the limit is reached. A
 message alone does not, and neither does a worker that is not there or only busy. The
 scheduler writes on the attempt for whom Claude stood in. It gets the same question and
@@ -1436,9 +1472,22 @@ of 370 KB went past that half. So where what would be shown is over 260 KB, the 
 files are left out until it fits. `AGENTS.md`, `CLAUDE.md` and the decisions always stay, and the
 question names what was left out.
 
+**Claude also takes it to spare Codex.** While Codex's plan is heading to run out before its
+reset, by the [rule](#plan-readings) that the plan warning uses, and Claude's is not, the search
+for defects is routed like other work for a change that no person has to approve and that
+touches no contract: Claude first, and Codex if Claude cannot take it, such as after a quarter
+of an hour of being busy. Who has to approve it is what `AssessChange` said, beside the review.
+A review that somebody asks for by itself was not assessed, and stays with Codex. So do
+migrations, which a person approves. What may land by itself is not changed.
+A reading of Codex's plan at the ceiling lets Claude take such a review without Codex having
+refused it. The attempt says that Claude stood in, so there is no second opinion from Claude, and the pull
+request says so and asks for Codex to read it again.
+
+Code: `internal/develop/develop.go`, `internal/scheduler`.
+
 **The second opinion is Claude's.** `NextStep` asks for it once the first review is there,
 and not if Claude gave that one. Where one review is enough, it asks for an
-`AvailableOpinion`: if Claude's plan refuses, or the worker cannot ask it, the task fails
+`AvailableOpinion`: if Claude's plan refuses, Claude is away, or the worker cannot ask it, the task fails
 instead of waiting, and the change goes on with one review. A worker that is busy is waited
 for. Where both are needed, it asks for a `SecondOpinion`, which waits.
 
@@ -1501,17 +1550,14 @@ Code: `internal/publish`, `internal/github`.
 <a name="when-github-is-away"></a>
 ### When GitHub Is Away
 
-An outage of GitHub makes each of these tasks wait, and uses up no attempt. GitHub is away
+An outage of GitHub makes each of these tasks wait, [as any outage does](#outages). GitHub is away
 if a request gets no whole answer, or the answer is 408, 429, a 5xx, or a 403 that speaks
 of a rate limit. It is away for git if a fetch or a push cannot connect, loses the
 connection, or gets 408, 429 or a 5xx, and if a fetch runs into its time limit. Git says
 why only in words, so the end of its error output of these two commands is compared with
 fixed patterns, and goes into no error or log. After any other error that would break an
 attempt, the publisher asks where `main` is, and waits if that gets no answer.
-The waits for `GitHub to answer` double from the publisher's usual one up to 5 minutes.
-After 24 hours of them, or if the task cannot be read, the error breaks the attempt, so a
-lasting fault still ends the work. Any other postponement, such as a look at a check that
-still runs, starts that time again. If
+If
 GitHub refuses to move `main` with a 403 or a 422, `LandChange` returns that as its
 reason. A 403 that speaks of a rate limit is no refusal, and the landing waits.
 
@@ -1888,9 +1934,11 @@ proposals to the owner go on, and the log says once when the wait begins.
    kind reported no usage, nor for the time if a task of that kind ran and its time is not known,
    as with a cancelled one. Or three changes were left to somebody else for the same reason: one
    stopped without a pull request, Denden did not land it, or a last repair came to nothing. What
-   is so on purpose, such as a wait for an approval, is none. The choice sees the five findings
-   with the most requests, with what was said last. Once a repair is on `main`, only requests
-   that began with it count, and a finding needs three. For the second kind they alone are then
+   is so on purpose, such as a wait for an approval, is none. Two requests are enough for a task's
+   failure that, as far as the requests looked at show, no program but the running release had,
+   and it comes before those with more requests. The choice sees the first five findings, with
+   what was said last. Once a repair is on `main`, only requests that began with it count, and
+   they have to be as many again. For the second kind they alone are then
    the latest, so 5 of them need a known number.
 
    A test that failed the check on a commit that then passed it, within one request, fails by
@@ -1899,7 +1947,7 @@ proposals to the owner go on, and the log says once when the wait begins.
    clock. One counts only while the request's last version is on `main`, the package the log
    names still has the test in a `_test.go` file, that file is unchanged since it failed, and no
    repair of it is on `main` since. Repairs older than the 25 changes then count too. What was
-   found in a finished request's tasks is remembered until a restart.
+   found in a finished request's tasks is remembered while choices look at that request, or until a restart.
 3. **Pick.** A model picks one piece from [where things stand](standing.md), the roadmap and the
    decisions, or says that nothing fits. It has to quote the words that decide on the piece; a
    quote that the roadmap or that page does not hold, or on which work failed twice among those
@@ -1971,6 +2019,32 @@ answers may find something wrong, each with one or two sentences of evidence, a 
 shown, and the smallest repair. Nothing wrong is a good result.
 
 Code: `internal/upkeep`, `internal/ask`.
+
+<a name="asking-whether-the-pieces-are-there"></a>
+### Asking Whether The Pieces Of The Plan Are There
+
+A job that succeeded does not say that the [piece of the plan](roadmap.md#updates-without-a-gap) it
+was meant for is there, so a task can judge that from evidence. **Nothing starts it yet, and nothing
+acts on its answer.**
+
+`CheckPieces` takes a repository and a full commit ID on `main`; whoever asks sees to that. A program
+reads `docs/roadmap.md` at that commit. A section with a line that begins with `Kind:` is a piece,
+a development goal or an operational goal. Its evidence is each of its `Seen:` lines, and each
+section of a document that its `Done when:` or `Holds while:` line links to. A link that leads to
+no section is left out. The words and the evidence of one piece have at most 60 KB; what does not fit
+is left out whole and its source named. No piece, more than 12, a piece without a name, of another
+kind or without the one line that fits its kind, or a document of more than 1 MB fails the task for good.
+
+A model of either provider then judges each piece on its own. A development goal is not started,
+partly there or done, an operational goal holds or does not, and either may be unknown. The verdict
+says why. Unless it is not started or unknown, it has a source that was shown and a quote of at most
+300 bytes that stands there, apart from white space. Unless it is done or holds, it names what is
+missing. The model is told to judge only what was shown: a description shows that something was built
+or decided, not that it was seen to work. What was gathered names no commit and no time, so a
+verdict is [reused](#views) while neither the words nor the evidence of its piece change. So it
+says what they showed, and nothing about the time since.
+
+Code: `internal/upkeep`.
 
 <a name="decisions"></a>
 ### Decisions

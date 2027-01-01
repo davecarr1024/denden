@@ -276,9 +276,12 @@ func (o output) failure(rejected bool) error {
 			Unavailable:  true,
 			QuotaLimited: rejected && o.APIErrorStatus == 429,
 		}
-	default:
-		return fmt.Errorf("the program failed: %s", clean(o.Subtype+" "+o.Result))
 	}
+	err := fmt.Errorf("the program failed: %s", clean(o.Subtype+" "+o.Result))
+	if o.APIErrorStatus >= 500 {
+		return &work.Outage{Of: "Claude", Err: err}
+	}
+	return err
 }
 
 // environment returns the variables that the program needs, and no others, so

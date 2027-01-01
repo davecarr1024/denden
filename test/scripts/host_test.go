@@ -31,6 +31,7 @@ case "$1" in backup | knowledge-backup) echo "${DENDEN_HOME_WAIT:-0}" >>"$DENDEN
     [ "$DENDEN_HOME_GO_BACK" = 1 ] || exit 3
     cat "$DENDEN_HOME_DIR/broken"; exit "$(cat "$DENDEN_HOME_DIR/status" 2>/dev/null || echo 1)"; }
 printf 'drill 600s\nswitch 77s\n' >"$DENDEN_HOME_DIR/times"
+echo 'backup 3M, database 9 MB' >"$DENDEN_HOME_DIR/sizes"
 echo "$2 volume" >"$DENDEN_HOME_DIR/current"
 `
 
@@ -199,6 +200,10 @@ func TestHostDeploysWhatPassed(t *testing.T) {
 	s.expect("up "+next, true)
 	s.expectReported(`"state": "success"`)
 	s.expectReported("; drill 600s,switch 77s")
+	// The sizes are said before, so that the latest state still says what runs.
+	if said := s.reported[len(s.reported)-2]; !strings.Contains(said, "data: backup 3M, database 9 MB") {
+		t.Errorf("before the success, GitHub was told %q", said)
+	}
 	s.expect("", true)
 
 	// The next one waits its turn, and then removes what neither version uses.

@@ -96,8 +96,8 @@ func TestSettingsChooseHowAWorkerCompares(t *testing.T) {
 					others++
 				}
 			}
-			if slices.Sort(compares); !slices.Equal(compares, want) || others != 10 {
-				t.Errorf("the worker offers %q and %d others, want %q and 10", compares, others, want)
+			if slices.Sort(compares); !slices.Equal(compares, want) || others != 11 {
+				t.Errorf("the worker offers %q and %d others, want %q and 11", compares, others, want)
 			}
 		})
 	}
@@ -136,6 +136,7 @@ func TestAWorkerThatWritesDoesNothingElse(t *testing.T) {
 		"FindSimplifications by claude-code/haiku for 1000000",
 		"FixChange by claude-code/haiku for 4000000",
 		"JudgeAlignment by claude-code/judge for 2000000", "JudgeChange by claude-code/judge for 1000000",
+		"JudgePiece by claude-code/judge for 2000000",
 		"PickNext by claude-code/judge for 2000000",
 		"SecondOpinion by claude-code/haiku for 4000000", "WordChange by claude-code/haiku for 2000000", "WriteChange by claude-code/haiku for 4000000",
 	}; !slices.Equal(got, want) {

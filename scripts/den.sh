@@ -69,6 +69,7 @@ go_back=""
 #   writers      how many writers Den has, if that is not as its version says
 #   unfinished   a volume that was never Den's, and can be removed
 #   times        how long each part of the last upgrade took
+#   sizes        how big Den's data was when last backed up
 #   versions/    the Compose file of each commit
 #   knowledge/   where copies of Knowledge go, with the key to that and the last copy
 #   backups/     each with the database, its contents in short, and settings
@@ -356,12 +357,27 @@ store() {
     sync "$partial"/* "$partial" &&
     mv --no-target-directory "$partial" "$name" && sync "$dir/backups"; then
     home exec --no-TTY postgres rm /tmp/database || true
+    sizes "$name" >"$dir/sizes" || true
     echo "$name"
   else
     say "Den cannot be backed up"
     rm -rf "$partial"
     return 1
   fi
+}
+
+# sizes BACKUP says how big it is, and Den's database and its largest tables, so that
+# whoever sees a slow upgrade can tell whether the data grew. It holds nothing that
+# they hold.
+sizes() {
+  local database dumped
+  database="$(sql home 2>/dev/null <<END
+SELECT format('database %s; largest: %s', pg_size_pretty(pg_database_size(current_database())),
+  string_agg(relname || ' ' || pg_size_pretty(bytes), ', ' ORDER BY bytes DESC))
+FROM (SELECT relname, pg_total_relation_size(relid) AS bytes FROM pg_stat_user_tables
+  ORDER BY bytes DESC, relname LIMIT 3) AS largest
+END
+)" && dumped="$(du -h "$1/database" | cut -f1)" && echo "backup $dumped, $database"
 }
 
 # uses_volume tells whether the copy's database really keeps its data in the new volume.
@@ -811,7 +827,7 @@ up() {
   local commit wanted="${1:-origin/main}"
   name_the_owner || exit 1
   go_back="${DENDEN_HOME_GO_BACK:-}"
-  rm -f "$dir/times"
+  rm -f "$dir/times" "$dir/sizes"
   if [ -z "${1:-}" ] && ! git fetch --quiet origin main; then
     [ -n "$home_commit" ] || fail "cannot fetch the newest version"
     say "cannot fetch the newest version, so Den stays at ${home_commit:0:12}"

@@ -312,8 +312,10 @@ type opinion struct {
 	passed   bool // The project invariant, if required.
 	provider string
 	findings []*reviewv1.Finding
-	// standsFor is the plan that was used up when this one took its place.
+	// standsFor is the plan whose place this one took, and spared says that this plan did
+	// not refuse the task, but was being spared.
 	standsFor string
+	spared    bool
 	// out is why a review that was asked for was not given.
 	out string
 }
@@ -346,12 +348,12 @@ func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in i
 	material := look.succeeded(boundTo(review2), review.Prepare.Name, &reviewv1.PrepareReviewRequest{Change: change})
 	if review1 != nil {
 		first = opinionOf(defects, review1)
-		first.standsFor = replaced(defects)
+		first.standsFor, first.spared = replaced(defects), Spared(defects)
 		first.passed = passed && review.ReviewChange.Takes(review1.ContractVersion)
 	}
 	if material != nil {
 		second = opinionOf(review2, review2)
-		second.standsFor = replaced(review2)
+		second.standsFor, second.spared = replaced(review2), Spared(review2)
 	}
 	return first, second, look.err
 }
@@ -363,6 +365,23 @@ func replaced(task *taskv1.Task) (plan string) {
 		plan = attempt.StandsInFor
 	}
 	return plan
+}
+
+// Spared reports whether another plan took a task to spare the one that it stood in for,
+// which had not refused it for its quota.
+func Spared(task *taskv1.Task) bool {
+	plan := replaced(task)
+	return plan != "" && !slices.ContainsFunc(task.GetAttempts(), func(attempt *taskv1.Attempt) bool {
+		return attempt.Quota == plan && attempt.QuotaLimited
+	})
+}
+
+// because says why another stood in for the plan.
+func (o opinion) because() string {
+	if o.spared {
+		return "heading to run out"
+	}
+	return "used up"
 }
 
 // assess says whether a change is ordinary, before anything is paid for its review.
@@ -414,7 +433,7 @@ func (p Publisher) assessed(ctx context.Context, made commit, patch *changev1.Pa
 	for _, need := range needs {
 		highest = max(highest, need.Step)
 		if need.Step > approval.Rule {
-			reasons = append(reasons, who(need.Step)+" has to approve it: "+need.Why)
+			reasons = append(reasons, who(need.Step)+hasTo+need.Why)
 		}
 	}
 	byModel = settled && (highest == approval.Model || highest == approval.StrongerModel)
@@ -567,7 +586,7 @@ func (p Publisher) unapproved(ctx context.Context, t *work.Task, made commit, in
 	}
 	for _, need := range needs {
 		if need.Step > approved {
-			reasons = append(reasons, who(need.Step)+" has to approve it: "+need.Why)
+			reasons = append(reasons, who(need.Step)+hasTo+need.Why)
 		}
 	}
 	return reasons, nil

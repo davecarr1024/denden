@@ -34,7 +34,8 @@ that is an `e2-medium` in a region near you:
 1. Install Tailscale on the devices that you watch Den from, and sign in.
 2. Optionally, make a [fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new)
    for this repository alone, with only **Deployments: Read and write**. With it the
-   server says on GitHub what it runs, and why a deployment failed.
+   server says on GitHub what it runs, how long each part of an upgrade took, how big
+   the data and its largest tables are, and why a deployment failed.
 3. Open a terminal on the server (**SSH** in the console) and run:
 
    ```sh

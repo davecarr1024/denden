@@ -559,7 +559,7 @@ type forgetful struct {
 }
 
 func (forgetful) Get(context.Context, *connect.Request[taskv1.GetRequest]) (*connect.Response[taskv1.GetResponse], error) {
-	return nil, connect.NewError(connect.CodeUnavailable, errors.New("no answer"))
+	return nil, connect.NewError(connect.CodeInternal, errors.New("no answer"))
 }
 
 // unlisted cannot list tasks.
@@ -568,7 +568,7 @@ type unlisted struct {
 }
 
 func (unlisted) List(context.Context, *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
-	return nil, connect.NewError(connect.CodeUnavailable, errors.New("no answer"))
+	return nil, connect.NewError(connect.CodeInternal, errors.New("no answer"))
 }
 
 func TestLandingFailsIfItCannotLook(t *testing.T) {
