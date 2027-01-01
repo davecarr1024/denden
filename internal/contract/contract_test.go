@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 
 	// Importing the package also registers its contracts.
+	contractv1 "github.com/davecarr1024/denden/gen/denden/contract/v1"
 	_ "github.com/davecarr1024/denden/gen/denden/drift/v1" // Contracts with effects.
 	testingv1 "github.com/davecarr1024/denden/gen/denden/testing/v1"
 	"github.com/davecarr1024/denden/internal/contract"
@@ -66,6 +67,22 @@ func TestFindRejects(t *testing.T) {
 			_, err := contract.Find(test.contract)
 			expectError(t, err, test.want)
 		})
+	}
+}
+
+func TestOnlyWhatAKnownVersionDeclaresIsPermitted(t *testing.T) {
+	t.Parallel()
+	const name = "denden.drift.v1.DriftService.ExtractFacts"
+	reads, spends := contractv1.Effect_EFFECT_READ_NETWORK, contractv1.Effect_EFFECT_SPEND_MONEY
+	for _, test := range []struct {
+		contract string
+		version  int32
+		effect   contractv1.Effect
+		want     bool
+	}{{name, 1, reads, true}, {name, 1, spends, false}, {name, 2, reads, false}, {"unknown", 1, reads, false}} {
+		if got := contract.Permits(test.contract, test.version, test.effect); got != test.want {
+			t.Errorf("%s version %d permits %s = %t, want %t", test.contract, test.version, test.effect, got, test.want)
+		}
 	}
 }
 

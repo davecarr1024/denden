@@ -690,6 +690,13 @@ takes over one worker can do the work of its kind, and no more:
   a question or retires a view.
 - A call that is added later needs the server's own secret until `internal/authority` says
   otherwise. A new contract is added to the kind that fulfils it, in `internal/app/kinds.go`.
+- **An effect is checked where it happens.** A worker writes to Knowledge only from a running
+  attempt of its kind whose contract declares `EFFECT_WRITE_KNOWLEDGE`. `internal/work` gives each
+  attempt's context its lease, the client sends that along, and the server looks the attempt up.
+  So an implementation needs to do nothing for it, and one that does what its contract does not
+  declare is refused, also in development. A service that comes later names the effect of its
+  calls in `effects`, in `internal/authority`, and has the same check. The check does not say
+  which item an attempt may write.
 - Whoever shows the server's secret can do the work of all. That is how development works,
   where every worker has it, and also Claude as a reviewer or for comparing, which Den does not
   run. A worker of an earlier version still has it, and may finish.
@@ -727,7 +734,7 @@ default.
 | Owner | A person, with the passkey | All of the below, and alone: start again, approve what is left to the owner |
 | Person | The name that Tailscale's proxy gives, on an entrance that no worker reaches, if it is on the list of who may act | Ask, answer, cancel, stop, hold a request and let it go on |
 | Dev agent | An account of its own on GitHub | Ask and review under a cap, cancel what it asked for. Never answer or start |
-| Worker | A secret for its kind | Claim and finish only the tasks of its kind |
+| Worker | A secret for its kind | Claim and finish only the tasks of its kind, and change only what their contracts declare |
 | Reader | Reaches the pages, with another name or none | Read, but not what somebody wrote |
 
 Every act that changes something is recorded with the role and the name. This is the target,
