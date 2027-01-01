@@ -131,7 +131,7 @@ func says(t *testing.T, name, body string, want, not []string) {
 }
 
 const (
-	nothingOpen = "Nothing is open: nobody has asked for anything."
+	nothingOpen = "No request is open."
 	beginWork   = "To begin work, send a request from the box at the top of the page."
 )
 
@@ -205,7 +205,13 @@ func TestAnIdleWorldSaysThatAPlanOfTheWritersIsUsedUp(t *testing.T) {
 		world.set(noon)
 		api := around(idleWorld{recorded: recorded{clocked: world}})
 		api.Plans = planReadings{readings: test.readings}
-		says(t, name, idleSays(t, api, ""), []string{test.want}, nil)
+		// No other choice is promised while a plan is used up.
+		const again = "It may choose again within the hour"
+		want, not := []string{test.want, again}, []string(nil)
+		if test.want != nothingOpen {
+			want, not = []string{test.want, "of its own"}, []string{again}
+		}
+		says(t, name, idleSays(t, api, ""), want, not)
 	}
 	world := &clocked{}
 	world.set(noon)
@@ -221,7 +227,8 @@ func TestAnIdleWorldSaysWhatDendenChose(t *testing.T) {
 	}
 	const (
 		again  = "It may choose again within the hour when something new is on main."
-		waits  = "3 of its changes wait for a person, so it starts nothing more."
+		waits  = "At its last choice, 3 of its changes waited for a person."
+		left   = "3 of its changes were left for a person."
 		nextAt = `It may start the next one after <time datetime="`
 	)
 	failed := madeChoice(t, "next-1", time.Hour, false)
@@ -266,7 +273,16 @@ func TestAnIdleWorldSaysWhatDendenChose(t *testing.T) {
 				madeChange(t, "next-old-change", 72*time.Hour, 7), madeChange(t, "next-closed-change", 72*time.Hour, 70),
 				madeChange(t, "next-a-change", 30*time.Hour, 8), madeChange(t, "next-b-change", 30*time.Hour, 9),
 			},
-			[]string{waits},
+			// The last choice was told of only one of them.
+			[]string{left + "</p>"},
+		},
+		"told that three wait": {
+			[]*taskv1.Task{
+				madeChoice(t, "next-1", 48*time.Hour, true, "#7, Chosen", "#8, Chosen", "#9, Chosen"),
+				madeChange(t, "next-a-change", 72*time.Hour, 7),
+				madeChange(t, "next-b-change", 72*time.Hour, 8), madeChange(t, "next-c-change", 72*time.Hour, 9),
+			},
+			[]string{waits + "</p>"},
 		},
 		"two wait": {
 			[]*taskv1.Task{
@@ -301,7 +317,7 @@ func TestAnIdleWorldSaysWhatDendenChose(t *testing.T) {
 		api := around(idleWorld{recorded: recorded{clocked: world}, chosen: chosen})
 		api.Tasks = authority.ReadTasks{TaskServiceClient: api.Tasks}
 		body := idleSays(t, api, "eve")
-		says(t, "a reader", body, []string{"of its own"}, []string{waits, nextAt})
+		says(t, "a reader", body, []string{"of its own"}, []string{waits, left, nextAt})
 		if strings.Contains(body, again) != want {
 			t.Errorf("a reader with %d changes left, promised another choice = %t:\n%s", left, !want, body)
 		}

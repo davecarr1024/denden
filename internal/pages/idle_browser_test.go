@@ -26,7 +26,7 @@ func TestAPhoneShowsWhyNothingRunsUntilARequestBegins(t *testing.T) {
 	// begins are all in the window, without scrolling.
 	w.Wait(`(() => {
 		const lines = [...document.querySelectorAll(".nothing .fresh p")];
-		return lines.length === 4 && scrollY === 0 && lines.every((line) => {
+		return lines.length === 4 && scrollY === 0 && lines.some((line) => line.innerText === "No request is open.") && lines.every((line) => {
 			const at = line.getBoundingClientRect();
 			return at.height > 0 && at.left >= 0 && at.right <= innerWidth && at.bottom <= innerHeight;
 		});

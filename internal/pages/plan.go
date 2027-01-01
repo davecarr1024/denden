@@ -16,6 +16,9 @@ import (
 // orderPath is the document that has the order.
 const orderPath = "docs/roadmap.md"
 
+// planRunes is how much of a cell stands beside the title of a row.
+const planRunes = 36
+
 var planNumber = regexp.MustCompile(`^([0-9]+)\.\s+(.+)$`)
 
 // planBoard is what the page says of the plan.
@@ -93,22 +96,37 @@ func planFrom(roadmap, standing projectDocument) planBoard {
 	board.Added = len(board.Rows) - board.Total
 	for i := range board.Rows {
 		row := &board.Rows[i]
+		under := slices.IndexFunc(row.Lines, func(l planLine) bool { return l.Under.First != "" })
+		next := slices.IndexFunc(row.Lines, func(l planLine) bool { return l.Next.First != "" })
 		switch {
 		case len(row.Lines) == 0:
 			row.Where = "Not listed in where each piece stands"
 			board.Unlisted++
-		case slices.ContainsFunc(row.Lines, func(l planLine) bool { return l.Under.First != "" }):
-			row.Where = "Something under way"
+		case under >= 0:
+			row.Where = planBeside("Under way", row.Lines[under].Under)
 			if i < board.Total {
 				board.Under++
 			}
-		case slices.ContainsFunc(row.Lines, func(l planLine) bool { return l.Next.First != "" }):
-			row.Where = "Nothing under way, but a next step"
+		case next >= 0:
+			row.Where = planBeside("Next", row.Lines[next].Next)
 		default:
-			row.Where = "Nothing under way or next is named"
+			row.Where = "No work named under way or next"
 		}
 	}
 	return board
+}
+
+// planBeside says in the first words of a cell what a row has. An article goes on
+// in a small letter. Any other first word may be a name, and stays as it is.
+func planBeside(what string, cell planText) string {
+	said := cutWords(cell.First, planRunes)
+	for _, article := range []string{"A ", "An ", "The "} {
+		if rest, found := strings.CutPrefix(said, article); found {
+			said = strings.ToLower(article) + rest
+			break
+		}
+	}
+	return what + ": " + said
 }
 
 // planTable reads the table of one section, whose first column has the number and
