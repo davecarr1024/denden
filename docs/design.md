@@ -1888,9 +1888,11 @@ proposals to the owner go on, and the log says once when the wait begins.
    kind reported no usage, nor for the time if a task of that kind ran and its time is not known,
    as with a cancelled one. Or three changes were left to somebody else for the same reason: one
    stopped without a pull request, Denden did not land it, or a last repair came to nothing. What
-   is so on purpose, such as a wait for an approval, is none. The choice sees the five findings
-   with the most requests, with what was said last. Once a repair is on `main`, only requests
-   that began with it count, and a finding needs three. For the second kind they alone are then
+   is so on purpose, such as a wait for an approval, is none. Two requests are enough for a task's
+   failure that, as far as the requests looked at show, no program but the running release had,
+   and it comes before those with more requests. The choice sees the first five findings, with
+   what was said last. Once a repair is on `main`, only requests that began with it count, and
+   they have to be as many again. For the second kind they alone are then
    the latest, so 5 of them need a known number.
 
    A test that failed the check on a commit that then passed it, within one request, fails by
@@ -1899,7 +1901,7 @@ proposals to the owner go on, and the log says once when the wait begins.
    clock. One counts only while the request's last version is on `main`, the package the log
    names still has the test in a `_test.go` file, that file is unchanged since it failed, and no
    repair of it is on `main` since. Repairs older than the 25 changes then count too. What was
-   found in a finished request's tasks is remembered until a restart.
+   found in a finished request's tasks is remembered while choices look at that request, or until a restart.
 3. **Pick.** A model picks one piece from [where things stand](standing.md), the roadmap and the
    decisions, or says that nothing fits. It has to quote the words that decide on the piece; a
    quote that the roadmap or that page does not hold, or on which work failed twice among those
