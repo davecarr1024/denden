@@ -11,21 +11,22 @@ import (
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/approval"
 	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
-// judgment is what a model that wrote none of a change said about it.
+// judgment is what a model that wrote none of a change said about landing it.
 type judgment struct {
-	task   *taskv1.Task
-	asked  *changev1.JudgeChangeRequest
-	answer changev1.Judgment_Answer
-	reason string
+	task *taskv1.Task
+	said *changev1.Judgment
 }
 
-// judgments returns every judgment that was asked for of a patch in one work, and whether
-// each counts: one attempt made it, by another provider than wrote the patch.
-func (p Publisher) judgments(ctx context.Context, t *work.Task, patch *changev1.Patch) (found []judgment, count []bool, err error) {
+// judgment looks up what a model said about a patch in one work, or nothing if that does not
+// count. It has to be the only one that was asked for, so that nobody asks until one says yes,
+// and given in one attempt by another provider than wrote the patch. And it was told what the
+// standards want and what the reviewers found, as both are now.
+func (p Publisher) judgment(ctx context.Context, t *work.Task, patch *changev1.Patch, needs []approval.Need, first, second opinion) (*judgment, error) {
 	tasks, err := p.tree(ctx, t)
 	writers := writers(tasks, patch)
 	wrote := map[string]bool{"": true} // Nobody known is nobody else.
@@ -34,61 +35,55 @@ func (p Publisher) judgments(ctx context.Context, t *work.Task, patch *changev1.
 			wrote[provider(one)] = true
 		}
 	}
+	now := &changev1.JudgeChangeRequest{Patch: patch, Reasons: beyond(needs, approval.Rule), Findings: slices.Concat(first.findings, second.findings)}
+	var found *judgment
+	asked := 0
 	for _, one := range tasks {
-		asked, said := &changev1.JudgeChangeRequest{}, &changev1.Judgment{}
-		if one.Contract != judge.JudgeChange.Name || one.CompleteInput.UnmarshalTo(asked) != nil || !proto.Equal(asked.Patch, patch) {
+		in, said := &changev1.JudgeChangeRequest{}, &changev1.Judgment{}
+		if one.Contract != judge.JudgeChange.Name || one.CompleteInput.UnmarshalTo(in) != nil || !proto.Equal(in.Patch, patch) {
 			continue
 		}
+		asked++
 		// An earlier version was asked another question.
-		counts := judge.JudgeChange.Takes(one.ContractVersion) && succeeded(one, said) && one.HandedOffTo == "" && len(writers) > 0 && slices.Equal(one.Unlike, writers) && !wrote[provider(one)]
-		found, count = append(found, judgment{one, asked, said.Answer, said.Reason}), append(count, counts)
+		if judge.JudgeChange.Takes(one.ContractVersion) && succeeded(one, said) && one.HandedOffTo == "" && proto.Equal(in, now) &&
+			len(writers) > 0 && slices.Equal(one.Unlike, writers) && !wrote[provider(one)] {
+			found = &judgment{one, said}
+		}
 	}
-	return found, count, err
+	if asked != 1 {
+		return nil, err
+	}
+	return found, err
 }
 
-// unjudged says why no model's yes lands a change, or nothing if one does. It has to be the
-// only judgment of this patch, so that nobody asks until one says yes, and given for what
-// the standards want and the reviewers found, as both are looked up now.
-func (p Publisher) unjudged(ctx context.Context, t *work.Task, made commit, needs []string, in *changev1.LandChangeRequest) (string, error) {
-	one, err := p.judgment(ctx, t, in.GetPatch())
-	first, second, lookErr := p.opinions(ctx, t, made, in)
-	if err := errors.Join(err, lookErr); err != nil {
-		return "", err
-	}
-	if one == nil {
-		return "no single judgment of this patch by a model of another provider than its writer's is recorded", nil
-	}
-	now := &changev1.JudgeChangeRequest{Patch: in.GetPatch(), Reasons: needs, Findings: slices.Concat(first.findings, second.findings)}
-	if !proto.Equal(one.asked, now) {
-		return "the model that judged it was told something else than what holds now", nil
-	}
-	if one.answer != changev1.Judgment_ANSWER_YES {
-		return fmt.Sprintf("a model says %s to it, in task %s", inWords(one.answer), one.task.Id), nil
+// unjudged says why no model's yes lands a change, or nothing if one does.
+func (p Publisher) unjudged(ctx context.Context, t *work.Task, made commit, needs []approval.Need, in *changev1.LandChangeRequest) (string, error) {
+	first, second, err := p.opinions(ctx, t, made, in)
+	one, judgedErr := p.judgment(ctx, t, in.GetPatch(), needs, first, second)
+	switch {
+	case err != nil || judgedErr != nil:
+		return "", errors.Join(err, judgedErr)
+	case one == nil:
+		return "no single judgment by a model of another provider than the writer's, which was told what holds now, is recorded", nil
+	case one.said.Answer != changev1.Judgment_ANSWER_YES:
+		return fmt.Sprintf("a model says %s to it, in task %s", inWords(one.said.Answer), one.task.Id), nil
 	}
 	return "", nil
 }
 
-// judged tells a reader what a model that wrote none of the change says about landing it.
-func (p Publisher) judged(ctx context.Context, t *work.Task, in *changev1.OpenChangeRequest) (string, error) {
+// judged tells a reader what a model that wrote none of the change says about landing it, if
+// that counts.
+func (p Publisher) judged(ctx context.Context, t *work.Task, made commit, in *changev1.OpenChangeRequest, first, second opinion) (string, error) {
 	if in.Judgment == "" {
 		return "", nil
 	}
-	one, err := p.judgment(ctx, t, in.Patch)
-	if err != nil || one == nil || one.task.Id != in.Judgment {
+	_, needs, _, err := p.standards(ctx, made, in.Patch)
+	one, judgedErr := p.judgment(ctx, t, in.Patch, needs, first, second)
+	if err := errors.Join(err, judgedErr); err != nil || one == nil || one.task.Id != in.Judgment {
 		return "", err
 	}
 	return fmt.Sprintf("\n## May it land without the owner?\n\n%s, in task %s, says **%s**: %s\n\nIt is a yes only if the change loosens nothing, costs nothing and can be undone.\n",
-		Public(provider(one.task)), Public(one.task.Id), inWords(one.answer), Public(strings.Join(strings.Fields(one.reason), " "))), nil
-}
-
-// judgment returns the only judgment of a patch in one work, or nothing if there is none that
-// counts.
-func (p Publisher) judgment(ctx context.Context, t *work.Task, patch *changev1.Patch) (*judgment, error) {
-	found, count, err := p.judgments(ctx, t, patch)
-	if err != nil || len(found) != 1 || !count[0] {
-		return nil, err
-	}
-	return &found[0], nil
+		Public(provider(one.task)), Public(one.task.Id), inWords(one.said.Answer), Public(strings.Join(strings.Fields(one.said.Reason), " "))), nil
 }
 
 func inWords(answer changev1.Judgment_Answer) string {

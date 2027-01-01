@@ -188,7 +188,7 @@ type made struct {
 // an update of a patch counts only if that one does, because either may return what it
 // was given.
 func (m made) written(patch *changev1.Patch) bool {
-	return slices.ContainsFunc(m.tasks, func(one *taskv1.Task) bool {
+	follow := func(one *taskv1.Task) bool {
 		returned := &changev1.Patch{}
 		if m.seen[one] || !succeeded(one, returned) || !proto.Equal(returned, patch) {
 			return false
@@ -206,7 +206,12 @@ func (m made) written(patch *changev1.Patch) bool {
 			return one.CompleteInput.UnmarshalTo(from) == nil && m.written(from.Patch)
 		}
 		return false
-	})
+	}
+	found := false
+	for _, one := range m.tasks { // All of them, so that seen holds everyone who wrote this patch.
+		found = follow(one) || found
+	}
+	return found
 }
 
 // published reports whether PublishChange made a head from a patch.
@@ -539,10 +544,13 @@ func boundTo(task *taskv1.Task) string {
 	return path.Join(path.Dir(task.Id), task.Bindings[0].From)
 }
 
-// provider returns whose model answered a task, such as "codex" for "codex/NAME".
+// provider returns whose model gave the answer of a task, such as "codex" for "codex/NAME".
+// It is nobody's if no attempt did, such as for a value that was reused or that a person gave.
 func provider(task *taskv1.Task) (name string) {
 	for _, attempt := range task.GetAttempts() {
-		name, _, _ = strings.Cut(attempt.Implementation, "/")
+		if attempt.State == taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED {
+			name, _, _ = strings.Cut(attempt.Implementation, "/")
+		}
 	}
 	return name
 }
@@ -600,7 +608,7 @@ func (p Publisher) unapproved(ctx context.Context, t *work.Task, made commit, in
 		}
 	}
 	if in.Approved == "" && len(reasons) == 0 && judgeable(standards, needs) {
-		refusal, err := p.unjudged(ctx, t, made, beyond(needs, approval.Rule), in)
+		refusal, err := p.unjudged(ctx, t, made, needs, in)
 		switch {
 		case err != nil:
 			return nil, err

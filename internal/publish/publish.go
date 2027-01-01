@@ -352,7 +352,7 @@ func (p Publisher) open(ctx context.Context, t *work.Task, in *changev1.OpenChan
 		}
 		var judged string
 		if err == nil {
-			judged, err = p.judged(ctx, t, in)
+			judged, err = p.judged(ctx, t, made, in, first, second)
 		}
 		if err == nil {
 			text := description(in.Patch, verdict) + reviews(in, first, second) + judged

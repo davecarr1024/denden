@@ -169,24 +169,28 @@ var floor = []struct {
 	{Need{Owner, "it says who has to approve what"}, []string{".denden/", "internal/approval/"}},
 	{Need{Owner, "it holds what the owner has decided"}, []string{"docs/decisions.md"}},
 	{Need{Owner, "it holds the rules of approval, or what enforces them"}, []string{
-		".github/", "AGENTS.md", "CLAUDE.md", "scripts/check.sh", "scripts/coverage-exceptions.txt", "scripts/coverage.sh",
-		"scripts/lib.sh", "scripts/lint.sh", "scripts/production-packages.sh", "scripts/review.sh", "scripts/submit.sh", "scripts/test.sh",
-		"internal/decision/", "internal/github/", "internal/judge/", "internal/passkey/", "internal/project/",
-		"internal/publish/", "internal/review/", "internal/workspace/",
+		"AGENTS.md", "CLAUDE.md", "internal/authority/", "internal/decision/", "internal/github/", "internal/judge/", "internal/passkey/",
+		"internal/project/", "internal/publish/", "internal/review/", "internal/task/", "internal/workspace/", "scripts/review.sh", "scripts/submit.sh",
+	}},
+	{Need{Owner, "GitHub's check is made of it"}, []string{
+		".github/", ".golangci.yml", "Makefile", "buf.gen.yaml", "buf.yaml", "compose.test.yaml", "internal/contract/published_test.go",
+		"internal/contract/shape.go", "internal/contract/shapes_test.go", "internal/testkit/", "scripts/check.sh", "scripts/cluster-test.sh",
+		"scripts/coverage-exceptions.txt", "scripts/coverage.sh", "scripts/install-tools.sh", "scripts/lib.sh", "scripts/lint.sh",
+		"scripts/production-packages.sh", "scripts/test.sh", "tools/",
 	}},
 	{Need{Owner, "going back does not repair it"}, []string{"internal/postgres/migrations/"}},
 	{Need{Person, "it holds what starts, asks for or connects the work"}, []string{
-		"compose.yaml", "scripts/", "cmd/", "internal/app/", "internal/ask/", "internal/cli/", "internal/contract/",
+		".dockerignore", ".gitignore", "Dockerfile", "compose.yaml", "go.mod", "go.sum", "scripts/", "cmd/", "internal/app/", "internal/ask/", "internal/cli/", "internal/contract/",
 		"internal/planning/", "internal/propose/",
 	}},
 	{Need{Person, "it holds logins, secrets, or what confines a program"}, []string{
-		"internal/authority/", "internal/config/", "internal/develop/write.go", "internal/httpserver/", "internal/pages/static/passkey.js", "internal/program/", "internal/push/", "internal/runas/", "internal/stop/", "project.go",
+		"internal/config/", "internal/develop/write.go", "internal/httpserver/", "internal/pages/static/passkey.js", "internal/program/", "internal/push/", "internal/runas/", "internal/stop/", "project.go",
 	}},
 	{Need{Person, "it holds a limit on spending"}, []string{
-		"internal/claude/", "internal/codex/", "internal/model/", "internal/plans/", "internal/postgres/", "internal/scheduler/", "internal/task/", "internal/work/",
+		"internal/claude/", "internal/codex/", "internal/model/", "internal/plans/", "internal/postgres/", "internal/scheduler/", "internal/work/",
 	}},
 	{Need{StrongerModel, "a mistake in it could pass unseen, or last"}, []string{
-		"Dockerfile", "go.mod", "go.sum", "gen/", "proto/", "docs/design.md", "docs/roadmap.md", "docs/v2.md",
-		"internal/knowledge/", "internal/pages/decisions.go", "internal/pages/decisions.html", "internal/pages/pages.html", "internal/pages/static/", "internal/testkit/", "internal/value/",
+		"gen/", "proto/", "docs/design.md", "docs/roadmap.md", "docs/v2.md",
+		"internal/knowledge/", "internal/pages/decisions.go", "internal/pages/decisions.html", "internal/pages/pages.html", "internal/pages/static/", "internal/value/",
 	}},
 }

@@ -11,6 +11,7 @@ import (
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -106,6 +107,35 @@ func TestAStepThatCannotReadItsAttemptsIsAttemptedAgain(t *testing.T) {
 		}
 		if got.Rounds != 3 || s.fixes.Load() != 1 || len(o.Task("change").Attempts) < 2 {
 			t.Errorf("it ended with %v after %d fixes, want 3 rounds and a second attempt", got, s.fixes.Load())
+		}
+	})
+}
+
+// What the version before had judged is named in the pull request that it may have begun.
+func TestAStepKeepsTheJudgmentOfTheVersionBefore(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		attempted := make(chan struct{}, 1)
+		o.Worker("other", opinionated("other/judge", nil)).Start()
+		before := o.Worker("before", work.Implement(develop.NextStep, "plan", "v16",
+			func(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (work.Result[*changev1.Developed], error) {
+				p := work.NewPlan(ctx, t)
+				if _, err := work.Outcome(p, work.Step(p, "judge", judge.JudgeChange, &changev1.JudgeChangeRequest{Patch: in.Patch})); err != nil {
+					return work.Result[*changev1.Developed]{}, err
+				}
+				attempted <- struct{}{}
+				return work.Result[*changev1.Developed]{}, &work.Postponement{Delay: time.Second, WaitingFor: "the upgrade"}
+			})).Start()
+		asked := submitStep(t, o, afterAReview("d1"))
+		<-attempted
+		before.Stop()
+		before.Wait()
+		o.Worker("after", (&team{good: "d1"}).implementations()...).Start()
+		if _, err := worktest.Await(o, asked); err != nil {
+			t.Fatal(err)
+		}
+		opened := &changev1.OpenChangeRequest{}
+		if err := o.Task("change/open").Input.UnmarshalTo(opened); err != nil || opened.Judgment != "change/judge" {
+			t.Errorf("the pull request names the judgment %q, %v", opened.Judgment, err)
 		}
 	})
 }

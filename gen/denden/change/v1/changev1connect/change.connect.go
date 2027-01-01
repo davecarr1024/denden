@@ -182,8 +182,6 @@ type ChangeServiceClient interface {
 	// Version 5 accepts a review that stood in, for an ordinary change.
 	// Version 6 needs as many reviews as the project's settings say, and accepts a first
 	// review that stood in for any change.
-	// Version 7 takes a model's yes for what a person may approve, if the project's standards
-	// let it.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }
@@ -492,8 +490,6 @@ type ChangeServiceHandler interface {
 	// Version 5 accepts a review that stood in, for an ordinary change.
 	// Version 6 needs as many reviews as the project's settings say, and accepts a first
 	// review that stood in for any change.
-	// Version 7 takes a model's yes for what a person may approve, if the project's standards
-	// let it.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }

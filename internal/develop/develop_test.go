@@ -952,7 +952,7 @@ func TestAModelThatDidNotWriteAChangeSaysWhetherItMayLand(t *testing.T) {
 		"only a person may":      {&team{good: "d1"}, nil, false, ""},
 		"a review failed": {&team{good: "d1", writers: []string{"change/write"}, review: func(string) ([]*reviewv1.Finding, error) {
 			return nil, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no"}
-		}}, nil, false, ""},
+		}}, nil, true, "change/next/judge"},
 		"something is blocking it": {&team{good: "d1", writers: []string{"change/write"}, review: func(string) ([]*reviewv1.Finding, error) {
 			return []*reviewv1.Finding{finding(reviewv1.Rank_RANK_BLOCKING, "wrong")}, nil
 		}}, nil, false, ""},

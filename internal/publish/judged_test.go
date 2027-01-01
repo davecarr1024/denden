@@ -72,6 +72,16 @@ func TestAnAssessmentWaitsForTheRecordOfWhoWrote(t *testing.T) {
 
 func TestNobodyJudgesWhatTwoProvidersWrote(t *testing.T) {
 	t.Parallel()
+	for name, first := range map[string]bool{"the repair comes first": true, "the repair comes last": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			twoWrote(t, first)
+		})
+	}
+}
+
+func twoWrote(t *testing.T, repairFirst bool) {
+	t.Helper()
 	o, in := opened(t, byModel, "echo b >> docs/a.md")
 	o.round("round", in.PullRequest.Head.Repository.Commit, func(p *work.Plan) {
 		o.Tasks.Alter(func(response any) {
@@ -84,7 +94,7 @@ func TestNobodyJudgesWhatTwoProvidersWrote(t *testing.T) {
 			published := slices.IndexFunc(listed.Tasks, func(one *taskv1.Task) bool { return one.Id == "round/next/publish" })
 			repair := proto.CloneOf(listed.Tasks[i])
 			repair.Id, repair.Contract = "round/fix", develop.FixChange.Name
-			repair.Attempts = []*taskv1.Attempt{{Implementation: "another/model"}}
+			repair.Attempts = []*taskv1.Attempt{{Implementation: "another/model", State: taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED}}
 			head := &changev1.Head{}
 			if err := listed.Tasks[published].Outcome.GetValue().UnmarshalTo(head); err != nil {
 				t.Error(err)
@@ -94,7 +104,11 @@ func TestNobodyJudgesWhatTwoProvidersWrote(t *testing.T) {
 				t.Error(err)
 			}
 			repair.CompleteInput = repaired
-			listed.Tasks = slices.Insert(listed.Tasks, 0, repair)
+			at := len(listed.Tasks)
+			if repairFirst {
+				at = 0
+			}
+			listed.Tasks = slices.Insert(listed.Tasks, at, repair)
 		})
 		if _, err := work.Outcome(p, work.Step(p, "publish", publish.PublishChange, &changev1.PublishChangeRequest{Patch: in.Patch})); err != nil {
 			t.Error(err)
@@ -116,6 +130,7 @@ func TestAPullRequestSaysWhatAModelThinksOfLandingIt(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]struct {
 		other  bool   // The judgment is about another patch.
+		untold bool   // The judge was not told why it was asked.
 		unlike string // Whose work the judge was kept from.
 		shown  bool
 		passes bool // The judge hands it off.
@@ -125,6 +140,7 @@ func TestAPullRequestSaysWhatAModelThinksOfLandingIt(t *testing.T) {
 		"kept from someone else":  {unlike: "round/next/prepare"},
 		"kept from nobody":        {},
 		"about another patch":     {unlike: "round/write", other: true},
+		"not told all":            {unlike: "round/write", untold: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -150,12 +166,16 @@ func TestAPullRequestSaysWhatAModelThinksOfLandingIt(t *testing.T) {
 			if test.other {
 				patch.Title = "Another"
 			}
+			reasons := []string{"a model has to approve it: docs/a.md: it lasts"}
+			if test.untold {
+				reasons = nil
+			}
 			var others []work.Binding
 			if test.unlike != "" {
 				others = append(others, work.Unlike(test.unlike))
 			}
 			o.round("round", head.Repository.Commit, func(p *work.Plan) {
-				asked := work.Step(p, "judge", judge.JudgeChange, &changev1.JudgeChangeRequest{Patch: patch}, others...)
+				asked := work.Step(p, "judge", judge.JudgeChange, &changev1.JudgeChangeRequest{Patch: patch, Reasons: reasons}, others...)
 				if _, err := work.Outcome(p, asked); err != nil {
 					t.Error(err)
 				}
@@ -187,12 +207,26 @@ func (s sure) Ask(context.Context, string, string) (model.Answer, error) {
 	return model.Answer{Output: []byte(`{"reason": "so", "loosens": "` + s.answer + `", "costs": "no", "lasts": "no"}`), Usage: &taskv1.Usage{}}, nil
 }
 
+// toJudge is what a judge of a change is asked once both reviews are in.
+func (o office) toJudge(in *changev1.LandChangeRequest, reasons ...string) *changev1.JudgeChangeRequest {
+	o.t.Helper()
+	asked := &changev1.JudgeChangeRequest{Patch: proto.CloneOf(in.Patch), Reasons: reasons}
+	for _, by := range []string{in.Review, in.SecondOpinion} {
+		found := &reviewv1.Findings{}
+		if err := o.Task(by).Outcome.GetValue().UnmarshalTo(found); err != nil {
+			o.t.Error(err)
+		}
+		asked.Findings = append(asked.Findings, found.Findings...)
+	}
+	return asked
+}
+
 func TestAModelsYesLandsWhatIsNotLeftToTheOwner(t *testing.T) {
 	t.Parallel()
 	const (
 		edit   = "echo b >> docs/a.md"
 		needed = "a model has to approve it: docs/a.md: it lasts"
-		none   = "no single judgment of this patch by a model of another provider than its writer's is recorded; " + needed
+		none   = "no single judgment by a model of another provider than the writer's, which was told what holds now, is recorded; " + needed
 	)
 	// The writer of these tests is of the provider "round".
 	for name, test := range map[string]struct {
@@ -214,15 +248,20 @@ func TestAModelsYesLandsWhatIsNotLeftToTheOwner(t *testing.T) {
 		"two were asked":                      {asked: 1, want: none},
 		"a project that did not choose this":  {setting: unjudgedDocs, want: needed},
 		"a file of the rules":                 {command: edit + "; echo x >> docs/decisions.md", want: needed + "; the owner has to approve it: docs/decisions.md: it holds what the owner has decided"},
-		"it was not told the reasons":         {ask: func(in *changev1.JudgeChangeRequest) { in.Reasons = nil }, want: "the model that judged it was told something else than what holds now; " + needed},
-		"it was not told a finding":           {ask: func(in *changev1.JudgeChangeRequest) { in.Findings = in.Findings[1:] }, want: "the model that judged it was told something else than what holds now; " + needed},
+		"it was not told the reasons":         {ask: func(in *changev1.JudgeChangeRequest) { in.Reasons = nil }, want: none},
+		"it was not told a finding":           {ask: func(in *changev1.JudgeChangeRequest) { in.Findings = in.Findings[1:] }, want: none},
 		"it judged another patch":             {ask: func(in *changev1.JudgeChangeRequest) { in.Patch.Title = "Another" }, want: none},
 		"the writer judged it": {alter: func(one *taskv1.Task) {
 			for _, attempt := range one.Attempts {
 				attempt.Implementation = "round/other"
 			}
 		}, want: none},
-		"it was handed off":       {alter: func(one *taskv1.Task) { one.HandedOffTo = "round/next/judge0/again" }, want: none},
+		"it was handed off": {alter: func(one *taskv1.Task) { one.HandedOffTo = "round/next/judge0/again" }, want: none},
+		"a reused answer after another's failure": {alter: func(one *taskv1.Task) {
+			for _, attempt := range one.Attempts {
+				attempt.State = taskv1.AttemptState_ATTEMPT_STATE_FAILED
+			}
+		}, want: none},
 		"a reused answer":         {alter: func(one *taskv1.Task) { one.Attempts = nil }, want: none},
 		"it was kept from nobody": {alter: func(one *taskv1.Task) { one.Unlike = nil }, want: none},
 	} {
@@ -237,14 +276,7 @@ func TestAModelsYesLandsWhatIsNotLeftToTheOwner(t *testing.T) {
 				if err != nil {
 					t.Error(err)
 				}
-				asked := &changev1.JudgeChangeRequest{Patch: proto.CloneOf(in.Patch), Reasons: assessed.Reasons}
-				for _, by := range []string{"round/next/review", "round/next/second"} {
-					found := &reviewv1.Findings{}
-					if err := o.Task(by).Outcome.GetValue().UnmarshalTo(found); err != nil {
-						t.Error(err)
-					}
-					asked.Findings = append(asked.Findings, found.Findings...)
-				}
+				asked := o.toJudge(in, assessed.Reasons...)
 				if test.ask != nil {
 					test.ask(asked)
 				}

@@ -490,7 +490,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 			// The answer that this step goes on from was about this very head.
 			answered := unchanged && in.Develop.GetApproved() != ""
 			cleared := false
-			if behind == nil && in.Develop.GetApproved() == "" && !in.WithoutQuestion && enough(reviewed) {
+			if behind == nil && in.Develop.GetApproved() == "" && !in.WithoutQuestion {
 				var err error
 				if judgment, cleared, err = judged(ctx, t, p, in, assessed, reviewed); err != nil {
 					return none, err
@@ -551,8 +551,19 @@ func checkAgain(p *work.Plan, in *changev1.NextStepRequest) (*changev1.NextStepR
 // if the project's standards let it. It returns the task that did, and whether that is a yes.
 // Without an answer the change goes on to a person.
 func judged(ctx context.Context, t *work.Task, p *work.Plan, in *changev1.NextStepRequest, assessed *changev1.Assessment, reviewed *changev1.Reviewed) (id string, yes bool, err error) {
-	if older, err := begunBefore(ctx, t, judgedSince); err != nil || older || in.Develop.GetWithoutReview() {
-		return "", false, err
+	if in.Develop.GetWithoutReview() {
+		return "", false, nil
+	}
+	if older, err := begunBefore(ctx, t, judgedSince); err != nil || older {
+		// That version asked the owner first, and named a judgment that it had in the pull request.
+		before, lookErr := t.Get(ctx, t.ID+"/judge")
+		if connect.CodeOf(lookErr) != connect.CodeNotFound {
+			err = errors.Join(err, lookErr)
+		}
+		if before.GetState() == taskv1.State_STATE_SUCCEEDED {
+			id = before.Id
+		}
+		return id, false, err
 	}
 	if assessed == nil {
 		// A repair that changed nothing leaves a head that is not reviewed again, so it is
@@ -576,20 +587,6 @@ func judged(ctx context.Context, t *work.Task, p *work.Plan, in *changev1.NextSt
 		err = nil
 	}
 	return "", false, err
-}
-
-// oneOfTwo begins what says that the review that a project needs is there, and a further one
-// that it wants is not.
-const oneOfTwo = "one of two reviews"
-
-// enough reports whether no review that the project needs is missing.
-func enough(reviewed *changev1.Reviewed) bool {
-	for line := range strings.Lines(reviewed.GetSkipped()) {
-		if !strings.HasPrefix(line, oneOfTwo) {
-			return false
-		}
-	}
-	return true
 }
 
 // askOwner asks the project's owner whether a head may land, if that is theirs to say. It
@@ -828,15 +825,15 @@ func reviewHead(ctx context.Context, t *work.Task, in *changev1.NextStepRequest)
 	}
 	switch by, stoodIn := reviewer(ctx, t, first.ID+"/defects"); {
 	case by == secondProvider && stoodIn != "" && wanted > 1:
-		skipped = append(skipped, oneOfTwo+", Codex was "+stoodIn)
+		skipped = append(skipped, "one of two reviews, Codex was "+stoodIn)
 	case by == secondProvider && wanted > 1:
-		skipped = append(skipped, oneOfTwo+", both would have been Claude's")
+		skipped = append(skipped, "one of two reviews, both would have been Claude's")
 	case wanted > 1:
 		var second work.Handle[*reviewv1.Findings]
 		means := ""
 		if needed < 2 {
 			second, means = work.Step(p, "second-opinion", review.AvailableOpinion, &reviewv1.AvailableOpinionRequest{},
-				work.Bind("material", material)), oneOfTwo+": "
+				work.Bind("material", material)), "one of two reviews: "
 		} else {
 			second = work.Step(p, "second-opinion", review.SecondOpinion, &reviewv1.SecondOpinionRequest{}, work.Bind("material", material))
 		}

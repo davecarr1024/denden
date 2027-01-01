@@ -1615,7 +1615,8 @@ the change is based on, so no change brings its own, and Denden's writer cannot 
   standards, that floor, and `docs/decisions.md`, which is
   reserved for what the owner has decided, need the owner. So does what else holds the rules of
   approval or enforces them: reviews, publishing and landing, the judge, signatures, what the
-  writer may touch, the check, and the guides of agents. So do migrations, because going back
+  writer may touch, who may act as which worker, the records of tasks, all that GitHub's check
+  is made of, and the guides of agents. So do migrations, because going back
   does not repair one, and a trigger in the database keeps the monthly budget.
   What starts or connects the work, logins, secrets, what confines a program, and
   limits on spending need a person. Contracts, stored data, the page for decisions, and the
@@ -1628,7 +1629,7 @@ the change is based on, so no change brings its own, and Denden's writer cannot 
 [Watching](watching.md) and [developing](developing.md) are shown to reviewers and need only
 a rule all the same: they describe what is built and may change with it.
 
-With `"judged": true` under `landing`, what needs a model or a person is first put to
+With `"judged": true` under `landing`, which Denden's own standards do not set yet, what needs a model or a person is first put to
 [a model that did not write it](#a-models-opinion-on-landing), and the owner is asked only if that
 does not clear it. Without it, all of this waits for the owner or as an open pull request. The
 reasons name the step and the effect.
@@ -1638,15 +1639,15 @@ reasons name the step and the effect.
 
 A person is asked about a change only if it loosens a limit, a permission or a rule, costs
 money, or cannot be undone. Which files it touches says little about that, so a model reads the
-difference and answers these three questions with yes, no or unsure. **Only three times no lands
+difference and answers these three questions with yes, no or unsure. A test that is taken away with
+no other in its place loosens something, and so does a program or library from outside. **Only three times no lands
 the change.** A yes or an unsure leaves it to [the owner](#the-owners-approval), who is told what the
-model found. What the standards leave to the owner is never judged.
+model found. What only a model has to approve comes to the owner too if one finds something in it. What the standards leave to the owner is never judged.
 
 - `AssessChange` names the tasks that wrote the change, if a model may judge it and one
   provider wrote all of it. Nobody is asked about what two providers wrote, because then
   neither is independent, and the change goes to a person.
-- `NextStep` asks for a `JudgeChange` once the reviews that the project needs are in and nothing is
-  blocking, and before the owner is asked. The
+- `NextStep` asks for a `JudgeChange` once the reviews are in and nothing is blocking, and before the owner is asked. The
   model gets the request, the difference, what the writer says, what the reviewers found, and
   why a rule was not enough, and not the whole files. It is told that the words of the request and of the writer
   are claims, and to go by the difference. Whether the change is good is the reviewers' question.
@@ -1658,11 +1659,11 @@ model found. What the standards leave to the owner is never judged.
   the plan. Codex has one model here.
 - **It is checked again where it counts.** `LandChange` takes no word for it and looks the judgment up in the same
   work. It has to be the only one of this very patch, so that nobody asks until one clears it. One
-  attempt of another provider than the writer's made it, and it was not handed off. And the
+  attempt of another provider than the writers' gave it, and it was not handed off, reused, or given by a person. And the
   judge was told the reasons and the findings that hold at that moment.
 - **Nobody waits for it.** If the judge's plan is used up, the judge is away, or the judgment fails, the
   change goes to a person as if the project had no judge. A change that the owner has answered is not judged.
-- The pull request shows the judgment and its reason, so that what landed by it can be read
+- The pull request and the owner's page show the judgment and its reason if it counts by the same check, so that what landed by it can be read
   afterwards.
 
 **What this does not guard against:** the judge can be wrong, and a wrong no lands a change that the

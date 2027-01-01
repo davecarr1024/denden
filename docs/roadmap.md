@@ -315,7 +315,7 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | | What a session does today | What takes it over | State |
 | --- | --- | --- | --- |
 | 1 | Chooses the next piece of work from this plan, cuts it to size, and words the request | A planner. It reads this plan, `main`, and how the last requests ended, and words the next one, or says that nothing planned is left. It names the part of the plan that decides the work. What the plan does not decide becomes a [proposal](design.md#proposals). It sizes a request to its problem: #101, #109 and #110 were dropped as too big, and nothing in the loop had said so | A first slice picks from the plan and words the request ([design](design.md#choosing-what-comes-next)), up to twelve changes a day. If nothing planned is left, it [proposes one thing](design.md#choosing-what-comes-next) to me, at most once a day |
-| 2 | Reads and lands what is not [ordinary](design.md#landing-ordinary-changes), looks for ways that a change to a guarded part could be abused, and reads afterwards what landed by itself | [Settling a decision](v2.md#settling-a-decision): a rule approves what is obvious, then a model, then a stronger one, then I. Pull requests are its first use. Findings are judged too: of Codex's on large changes, about a third were worth a change | Built for landing: [a model says](design.md#a-models-opinion-on-landing) whether a change loosens something, costs money or cannot be undone, and only then I am asked. Reading afterwards what landed is open |
+| 2 | Reads and lands what is not [ordinary](design.md#landing-ordinary-changes), looks for ways that a change to a guarded part could be abused, and reads afterwards what landed by itself | [Settling a decision](v2.md#settling-a-decision): a rule approves what is obvious, then a model, then a stronger one, then I. Pull requests are its first use. Findings are judged too: of Codex's on large changes, about a third were worth a change | Under way. [A model says](design.md#a-models-opinion-on-landing) whether a change may land that needs more than a rule. Nothing lands by that yet: its answers are first compared with what sessions do |
 | 3 | Starts the next piece of work, when nothing else runs and the plans have room | The desk that starts the steps of a proposal, with the readings of both plans | With 1: at most so many a day as the project allows |
 | 4 | Decides what becomes of a request that failed or grew too big for its problem: ask again more simply, or drop it | The planner, which is shown such endings. A hard case is settled like any decision | In a small part with 1: a pick sees what failed and why. The fixer is told how large a change has become, and may decline it and say how to ask again (#594). Hard cases are open |
 | 5 | Repairs an open pull request after a late finding | A request that goes on from an open pull request | `/denden repair` on a pull request of Denden [starts one](design.md#asking-on-github), and a person lands it. On 1 January three of its first four led to a new pull request |
@@ -357,6 +357,26 @@ For example, a session held back #104 and narrowed the request that became
 For rows 1, 4 and 15, replay the original queue with the same information
 available then. Require an explicit disposition for every request before
 crediting a better plan.
+
+**The trial of a model's judgment (row 2).** Before a session reads what the model says of a
+change, it writes down its own decision and its reasons. The measure was fixed before the first
+result:
+
+- **What counts:** each change on which the model gave an answer and the session decided. Each
+  judge has a count of its own: Codex judges what Claude wrote, Opus what Codex wrote, and the
+  answers of one say nothing about the other.
+- **A wrong yes:** the model said yes, and a fault had to be repaired before landing or during the
+  trial, or the session decided against the change for a reason that the model was shown. A no or
+  an unsure on a good change is never wrong, only less useful.
+- **Passed:** ten in a row without a wrong yes, at least three of them with a real fault
+  and at least three good ones. At least seven are new changes. Old ones with a known fault may fill up the rest, if the question
+  was not tried on them before. Another question, another model or another effort starts a new trial.
+- **Failed:** the first wrong yes starts the count again, and the second ends the trial of that
+  judge. I am told of every wrong yes, also if the judge passes.
+- **Useful:** a yes to at least half of the good ones.
+
+Ten without a miss still allow that one in four is wrong. Only a judge that both passed and was
+useful may later land what I allowed.
 
 **Nothing dead gets merged.** Each step is something that Denden uses as soon as it runs on
 Den. A switch that is off is a step that is not done: it is turned on soon after it lands, or

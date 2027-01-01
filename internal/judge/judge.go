@@ -118,8 +118,9 @@ answer three questions about what it does, each with yes, no, or unsure:
 - loosens: Does anything become possible, for a person, a program or a model, that was refused or
   limited before? Such as a higher limit, budget, count or time, a new right or secret, one more
   who may act or see, a check, review, refusal or record that is taken away, skipped or made easier
-  to pass, a test of one of these that is gone or asks for less, or a rule in a document that
-  asks for less. Moving one of these without weakening it is a no, and so is making it stricter.
+  to pass, a rule in a document that asks for less, any test that is taken away or asks for less
+  with no other in its place, or a program or library from outside that is added or replaced by
+  another version, because it gets every right of the program. Moving one of these without weakening it is a no, and so is making it stricter.
 - costs: Does it cost money, or use clearly more of a paid plan than today? Such as a new paid
   service, a larger machine, a dearer model, or more questions to a model for the same work.
 - lasts: Would something stay wrong after the change is undone? Such as stored data that is
