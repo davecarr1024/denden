@@ -282,9 +282,11 @@ name a task, as in `/world?id=…`.
   browser's own magnification works everywhere outside the map, and by its menu or keys also
   on it.
   The map goes back to the whole when the request that was gone to ends or leaves, when the
-  window's width changes, when the room grows past what the closer map covers, and after
+  window's width changes, and after
   2 minutes without a touch, a key, a move of the pointer over the page or a turn of the wheel,
-  unless something that the reader selected is in the inspector.
+  unless something that the reader selected is in the inspector. A window that only gets
+  taller or shorter, as when a phone's bars slide away or its keyboard closes, leaves the
+  map as close as it was. Room that the map does not cover stays empty.
 
 ### How The Map Is Arranged
 

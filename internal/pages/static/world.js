@@ -1656,18 +1656,16 @@ function resize() {
   if (!scene?.canvas.isConnected) return;
   const {width, height} = room(scene.viewport);
   if (!width || !height) return;
-  // Looking closer keeps the places, until the window is turned or resized, or
-  // there is more room than the map covers as closely as it is looked at.
+  // Looking closer keeps the places and the scale, until the window is turned or
+  // gets another width. Where there is more room than the map covers, as when a
+  // phone's bars slide away, that room stays empty.
   if (closer()) {
-    const seen = room(scene.viewport);
-    const short = (length, space) => length * view.scale < space - 1;
     if (innerWidth !== view.window) {
       back();
       revealChosen();
     }
     // Beside the inspector it stays where what is selected is seen.
     else if (inspected()) return;
-    else if (short(arranged.wide, seen.width) || short(arranged.tall, seen.height)) back();
     // A map that was moved, also without being made larger, stays on what is drawn.
     else if (magnified() || view.x || view.y) look(view.scale, view.x, view.y, view.root);
     return;
