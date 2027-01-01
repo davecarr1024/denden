@@ -22,6 +22,30 @@ func (w world) Short() string {
 	return strings.Join(said, ", ")
 }
 
+// Line says how things are with the project, under its name on the map seen from
+// far out. A part of which there is none is left out.
+func (w world) Line() string {
+	var said []string
+	say := func(n int, one, more string) {
+		switch {
+		case n == 1:
+			said = append(said, "1 "+one)
+		case n > 1:
+			said = append(said, fmt.Sprintf("%d %s", n, more))
+		}
+	}
+	say(w.Working, "request at work", "requests at work")
+	say(len(w.Asks), "waits for you", "wait for you")
+	troubled := 0
+	for _, region := range w.Regions {
+		if region.Live && region.Mark != nil && len(region.Mark.Cases) > 0 {
+			troubled++
+		}
+	}
+	say(troubled, "in trouble", "in trouble")
+	return strings.Join(said, " · ")
+}
+
 // Lead is where Short leads: to the first task that failed, or else to what
 // waits, or else to the overview.
 func (w world) Lead() string {
