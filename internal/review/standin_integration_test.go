@@ -108,21 +108,41 @@ func TestClaudeStandsInForTheDefectSearch(t *testing.T) {
 	}
 }
 
+// away is a reviewer whose provider cannot answer now, and says that it cost nothing.
+type away struct{ reviewer }
+
+func (away) Ask(context.Context, string, string) (model.Answer, error) {
+	return model.Answer{Usage: &taskv1.Usage{}}, &work.Outage{Of: "Claude", Err: errors.New("529 Overloaded")}
+}
+
 // A second opinion that is not waited for fails when its provider puts it off.
 func TestASecondOpinionThatIsNotWaitedForFailsWhenItsReviewerIsOut(t *testing.T) {
 	t.Parallel()
-	srv := servertest.Start(t, dbtest.URL(dbtest.New(t)), nil)
-	client := work.Client{Tasks: srv.Tasks, CapMicrodollars: 1_000_000}
-	startWorker(t, srv.Tasks, srv, review.Available(usedUp{}, "claude-plan"))
-	h, err := work.Submit(t.Context(), client, "second", review.AvailableOpinion, &reviewv1.AvailableOpinionRequest{
-		Material: &reviewv1.Material{Change: &reviewv1.Change{}, Files: []*reviewv1.File{{Path: "a"}}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = work.Await(t.Context(), client, h)
-	var failure *work.Failure
-	if !errors.As(err, &failure) || !strings.Contains(failure.Explanation, "was out, waiting for the usage limit to reset") {
-		t.Errorf("got %v", err)
+	for name, test := range map[string]struct {
+		reviewer model.Model
+		want     string
+	}{
+		"its plan is used up": {usedUp{}, "was out, waiting for the usage limit to reset"},
+		"it is away":          {away{}, "was out, waiting for Claude to answer"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			srv := servertest.Start(t, dbtest.URL(dbtest.New(t)), nil)
+			client := work.Client{Tasks: srv.Tasks, CapMicrodollars: 1_000_000}
+			startWorker(t, srv.Tasks, srv, review.Available(test.reviewer, "claude-plan"))
+			h, err := work.Submit(t.Context(), client, "second", review.AvailableOpinion, &reviewv1.AvailableOpinionRequest{
+				Material: &reviewv1.Material{Change: &reviewv1.Change{}, Files: []*reviewv1.File{{Path: "a"}}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), limit)
+			defer cancel()
+			_, err = work.Await(ctx, client, h)
+			var failure *work.Failure
+			if !errors.As(err, &failure) || !strings.Contains(failure.Explanation, test.want) {
+				t.Errorf("got %v", err)
+			}
+		})
 	}
 }

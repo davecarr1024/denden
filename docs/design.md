@@ -496,7 +496,7 @@ workers, in `internal/work/outage.go`:
 
 Claude is away if its program reports a 5xx. Codex's program reports no such number, so an outage
 of Codex still breaks attempts. So does one of Claude that gives no cost, and its tries lie only
-seconds apart. Three tasks that only keep records, `ReconcileDocuments`,
+seconds apart. A task that Codex could do as well still waits for Claude while Claude is away. Three tasks that only keep records, `ReconcileDocuments`,
 `RecordHelp` and `KeepLessons`, have a wait of their own: 15 minutes after any error, without an
 end, because they cost nothing.
 
@@ -1465,7 +1465,7 @@ question names what was left out.
 
 **The second opinion is Claude's.** `NextStep` asks for it once the first review is there,
 and not if Claude gave that one. Where one review is enough, it asks for an
-`AvailableOpinion`: if Claude's plan refuses, or the worker cannot ask it, the task fails
+`AvailableOpinion`: if Claude's plan refuses, Claude is away, or the worker cannot ask it, the task fails
 instead of waiting, and the change goes on with one review. A worker that is busy is waited
 for. Where both are needed, it asks for a `SecondOpinion`, which waits.
 
