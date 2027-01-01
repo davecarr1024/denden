@@ -1,13 +1,23 @@
 #!/usr/bin/env bash
 # Runs the tests that start, kill, and restart real containers. GitHub runs the longest
-# of them, "home", beside the "others", and on two machines: "home-restored" is what
-# restores a backup and fails to upgrade, and "home-upgraded" everything else of it.
-# Without an argument all run.
+# of them, "home", beside the "others", and on three machines: "home-restored" is what
+# restores a backup and fails to upgrade, "home-replaced" what is upgraded where it is,
+# and "home-upgraded" everything else of it. Without an argument all run. "compile" runs
+# none and only leaves Go what it compiled.
 source "$(dirname "$0")/lib.sh"
 part="${1:-all}"
-case "$part" in all | home-only-* | home-replaced | home | home-restored | home-upgraded | others) ;;
-*) echo "usage: scripts/cluster-test.sh [home | home-restored | home-upgraded | others]"; exit 1 ;; esac
+case "$part" in all | home | home-restored | home-replaced | home-upgraded | others | compile) ;;
+*) echo "usage: scripts/cluster-test.sh [home | home-restored | home-replaced | home-upgraded | others | compile]"; exit 1 ;; esac
 lock_checkout
+
+# The tests inside the images, which scripts/test.sh has no such image for.
+image_test() { CGO_ENABLED=0 go test -c -tags claudecode -o "coverage/$1.test" "./internal/$1"; }
+if [ "$part" = compile ]; then
+  image_test claude
+  image_test develop
+  go test -tags cluster -count=1 -exec true ./test/... ./internal/testkit/cluster/... >/dev/null
+  exit
+fi
 
 DENDEN_COVER_DIR="$(fresh_cover_dir cluster)"
 export DENDEN_COVER_DIR
@@ -33,14 +43,13 @@ remove_leftovers() {
 trap 'remove_leftovers; sleep 1; remove_leftovers' EXIT
 trap 'exit 130' INT TERM
 
-# One names its parts and the other leaves just those out, so that a new one runs too.
-restored='^TestDenKeepsEverything$/^(restored|broken)$'
+# Two name their parts and the third leaves just those out, so that a new one runs too.
+restored='restored|broken' replaced='in_place|at_home'
 case "$part" in
-home-upgraded) chosen=(-skip '^TestDenKeepsEverything$/^(restored|broken|in_place|at_home)$') ;;
-home-replaced) chosen=(-run '^TestDenKeepsEverything$/^(in_place|at_home)$') ;;
-home-only-*) n="${part#home-only-}"; chosen=(-v -run "^TestDenKeepsEverything\$/^${n//-/_}\$") ;;
 home) chosen=() ;;
-home-restored) chosen=(-run "$restored") ;;
+home-restored) chosen=(-run "^TestDenKeepsEverything\$/^($restored)\$") ;;
+home-replaced) chosen=(-run "^TestDenKeepsEverything\$/^($replaced)\$") ;;
+home-upgraded) chosen=(-skip "^TestDenKeepsEverything\$/^($restored|$replaced)\$") ;;
 esac
 if [[ "$part" = home* ]]; then
   go test -tags cluster -count=1 -timeout 15m "${chosen[@]}" ./test/home/...
@@ -53,11 +62,11 @@ image="$(docker build --quiet --target claude .)"
 docker run --rm --entrypoint sh "$image" -c 'claude --version && git --version && test -s /etc/ssl/certs/ca-certificates.crt'
 # The program itself has to keep to the directory it is given. A stand-in for the
 # API plays the model, so this costs nothing and needs no login.
-CGO_ENABLED=0 go test -c -tags claudecode -o coverage/claude.test ./internal/claude
+image_test claude
 docker run --rm --network none --volume "$PWD/coverage/claude.test:/claude.test:ro" --entrypoint /claude.test \
   "$image" -test.v -test.run '^TestTheRealProgram'
 # It also makes code from contract files, which needs programs of its own.
-CGO_ENABLED=0 go test -c -tags claudecode -o coverage/develop.test ./internal/develop
+image_test develop
 docker run --rm --network none --volume "$PWD/coverage/develop.test:/develop.test:ro" --entrypoint /develop.test \
   "$image" -test.v -test.run '^TestTheRealProgram'
 image="$(docker build --quiet --target codex .)"

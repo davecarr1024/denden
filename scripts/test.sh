@@ -1,11 +1,24 @@
 #!/usr/bin/env bash
 # Runs the unit, database, and browser tests against a throwaway PostgreSQL and
-# Chrome. "scripts/test.sh slow" runs only the packages that take longest, and
-# "scripts/test.sh others" the rest.
+# Chrome. "scripts/test.sh pages" and "scripts/test.sh publish" run only that package,
+# because they take longest, and "scripts/test.sh others" the rest.
+# "scripts/test.sh compile" runs none and only leaves Go what it compiled.
 part="${1:-all}"
-case "$part" in all | pages | publish | others) ;; *) echo "say pages, publish, others, or nothing" >&2 && exit 2 ;; esac
+case "$part" in all | pages | publish | others | compile) ;;
+*) echo "say pages, publish, others, compile, or nothing" >&2 && exit 2 ;; esac
 source "$(dirname "$0")/lib.sh"
 lock_checkout
+
+production="$(scripts/production-packages.sh | paste -sd,)"
+# Most tests wait for a database, for Chrome, or for Git, so more than one for each
+# processor run at once.
+parallel="$(nproc)"
+if [ "$parallel" -lt 8 ]; then parallel=8; fi
+tests=(go test -parallel "$parallel" -race -tags integration -count=1 -covermode=atomic -coverpkg="$production")
+if [ "$part" = compile ]; then
+  "${tests[@]}" -exec true ./... >/dev/null
+  exit
+fi
 
 cover="$(fresh_cover_dir test)"
 run="$(od -An -N4 -tx4 /dev/urandom | tr -d ' ')"
@@ -52,11 +65,9 @@ pages | publish) list="$(grep "/internal/$part\$" <<<"$list")" ;;
 others) list="$(grep -vE "$slow" <<<"$list")" ;;
 esac
 mapfile -t tested <<<"$list"
-production="$(scripts/production-packages.sh | paste -sd,)"
 
 # Coverage is judged once, over all tests, so the partial figures are removed.
 DENDEN_TEST_DATABASE_URL="postgres://postgres:denden@$(docker port "$database" 5432/tcp)/postgres?sslmode=disable" \
   DENDEN_TEST_BROWSER_URL="$browser_url" \
-  go test -parallel 8 -race -tags integration -count=1 -covermode=atomic \
-  -coverpkg="$production" "${tested[@]}" \
+  "${tests[@]}" "${tested[@]}" \
   -args -test.gocoverdir="$cover" | sed 's/\tcoverage: .*//'

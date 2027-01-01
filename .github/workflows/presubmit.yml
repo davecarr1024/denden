@@ -3,9 +3,8 @@ name: presubmit
 # Only scripts/submit.sh and Denden's publisher start this, for the exact commit that
 # would land. A run
 # for the pull request would test a merge, yet its result would count for the
-# commit. Whatever is on main has already passed. Without runs on main there is
-# no Go cache to share, because a branch can use only its own and main's, so each
-# run starts without one.
+# commit. Whatever is on main has already passed. So main runs no test, and only
+# compiles what the next check can use, in fill-cache.yml.
 on:
   push:
     branches: ["claude/trial-check-cache"]
@@ -14,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  # The packages that take longest run on a machine of their own.
+  # Each of the packages that take longest runs on a machine of its own.
   test:
     strategy:
       fail-fast: false
@@ -24,20 +23,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
-          cache: false
-      - id: go
-        run: echo "build=$(go env GOCACHE)" >>"$GITHUB_OUTPUT"; echo "modules=$(go env GOMODCACHE)" >>"$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v6
-        with:
-          path: |
-            ${{ steps.go.outputs.build }}
-            ${{ steps.go.outputs.modules }}
-            ~/.cache/golangci-lint
-          key: check-test-${{ github.sha }}
-          restore-keys: check-test-
+          kind: test
       # A test compares the published contract versions with those on main.
       - run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
       - run: scripts/test.sh ${{ matrix.part }}
@@ -52,20 +40,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
-          cache: false
-      - id: go
-        run: echo "build=$(go env GOCACHE)" >>"$GITHUB_OUTPUT"; echo "modules=$(go env GOMODCACHE)" >>"$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v6
-        with:
-          path: |
-            ${{ steps.go.outputs.build }}
-            ${{ steps.go.outputs.modules }}
-            ~/.cache/golangci-lint
-          key: check-cluster-${{ github.sha }}
-          restore-keys: check-cluster-
+          kind: cluster
       - run: scripts/install-tools.sh
       - run: scripts/lint.sh
       - run: scripts/cluster-test.sh others
@@ -74,30 +51,19 @@ jobs:
           name: coverage-cluster
           path: coverage/cluster
 
-  # The longest tests, on two machines of their own. They measure no coverage.
+  # The longest tests, on three machines of their own. They measure no coverage.
   home-test:
     strategy:
       fail-fast: false
       matrix:
-        part: [home-upgraded, home-replaced, home-restored]
+        part: [home-restored, home-replaced, home-upgraded]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: ./.github/actions/go
         with:
-          go-version-file: go.mod
-          cache: false
-      - id: go
-        run: echo "build=$(go env GOCACHE)" >>"$GITHUB_OUTPUT"; echo "modules=$(go env GOMODCACHE)" >>"$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v6
-        with:
-          path: |
-            ${{ steps.go.outputs.build }}
-            ${{ steps.go.outputs.modules }}
-            ~/.cache/golangci-lint
-          key: check-cluster-${{ github.sha }}
-          restore-keys: check-cluster-
+          kind: cluster
       - run: scripts/cluster-test.sh ${{ matrix.part }}
 
   coverage:
@@ -109,6 +75,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache: false
       - uses: actions/download-artifact@v8
         with:
           pattern: coverage-test-*
