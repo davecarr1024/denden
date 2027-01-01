@@ -80,7 +80,7 @@ func TestARuleOnTrialHoldsNothingUp(t *testing.T) {
 	}
 	in := sample()
 	asked := question(defects, in.Material, in.Invariant)
-	trusted, _, _ := strings.Cut(asked, "\n---\n")
+	trusted := asked[strings.LastIndex(asked, "\n--- end of material "):]
 	for _, one := range trials {
 		if !strings.Contains(trusted, one.Mark+" "+one.Statement+" "+one.Test) {
 			t.Errorf("the question does not ask about %s", one.Mark)
