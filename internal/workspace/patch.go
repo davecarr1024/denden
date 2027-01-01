@@ -38,6 +38,10 @@ type Rules struct {
 	// Secret, if not empty, may not appear in the patch, in the name of a changed
 	// file, or in its contents before or after. Only the plain string is found.
 	Secret string
+	// EmptyDeletes has Edit and Replace delete a file that has contents in the head
+	// and none at all now, and leave out a new one without any. Both writers set it,
+	// because they cannot delete otherwise. A file of gen/ is the generator's to delete.
+	EmptyDeletes bool
 }
 
 // Generator makes some files of a repository from others.
@@ -231,7 +235,8 @@ func (w *Workspace) unused(rules Rules) error {
 //
 // A .go file outside gen/ that the editor changed or added is formatted as gofmt
 // does, if it parses, and the patch and the rules see the result. The files in
-// the directory stay as the editor left them.
+// the directory stay as the editor left them, but for one that the rules have
+// deleted for being empty.
 //
 // The editor makes the command for the directory, which is also where it runs. It
 // gets only the environment that the command names. If it fails, or a process
@@ -512,10 +517,17 @@ func (w *Workspace) patch(ctx context.Context, rules Rules) ([]byte, error) {
 			fmt.Fprintf(&index, "0 %040d\t%s\x00", 0, name)
 		}
 	}
+	empty := blobID(nil)
 	for name, mode := range edited {
 		id, err := w.store(ctx, name, blobs[name].id)
 		if err != nil {
 			return nil, err
+		}
+		if rules.EmptyDeletes && id == empty && blobs[name].id != empty && !strings.HasPrefix(name, "gen/") {
+			// Gone from the files too, so that a generator does not read it. If that
+			// failed, the file would only be found empty again.
+			_ = os.Remove(filepath.Join(w.files(), name))
+			mode, id = "0", fmt.Sprintf("%040d", 0)
 		}
 		fmt.Fprintf(&index, "%s %s\t%s\x00", mode, id, name)
 	}
