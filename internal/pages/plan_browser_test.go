@@ -12,7 +12,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -20,7 +19,6 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/testkit/browser"
-	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 )
 
 func TestARowOfThePlanStaysOpenOnAPhone(t *testing.T) {
@@ -142,8 +140,8 @@ func (u underPlan) Get(ctx context.Context, r *connect.Request[taskv1.GetRequest
 	return u.documents.Get(ctx, r)
 }
 
-// mapOfThePlan goes from the world to the map of the plan of the real documents
-// and back, and opens and closes a cell by touch or with the mouse.
+// mapOfThePlan opens the map of the plan of the real documents, opens and closes
+// a cell by touch or with the mouse, and goes to the world.
 func mapOfThePlan(t *testing.T, width, height int64, touch bool) {
 	t.Helper()
 	read := func(path string) string {
@@ -170,7 +168,7 @@ func mapOfThePlan(t *testing.T, width, height int64, touch bool) {
 	api.Knowledge = current{of: changes}
 	server := httptest.NewServer(pages.Handler(api, "denden", "", slog.New(slog.DiscardHandler)))
 	t.Cleanup(server.Close)
-	tab := browser.Open(t, server.URL+"/world")
+	tab := browser.Open(t, server.URL+"/plan")
 	if touch {
 		tab.Phone(width, height)
 	} else {
@@ -183,21 +181,6 @@ func mapOfThePlan(t *testing.T, width, height int64, touch bool) {
 			tab.Click(tab.Middle(selector))
 		}
 	}
-
-	// The link stands over the map, and covers nothing there.
-	tab.Wait(`(() => {
-		const box = (n) => n.getBoundingClientRect();
-		const link = document.querySelector('.to-plan a[href="/plan"]');
-		if (!link || !document.querySelector(".mapped .point.placed")) return false;
-		const a = box(link);
-		return a.left >= 0 && a.bottom <= innerHeight &&
-			[...document.querySelectorAll(".key summary, #den .den-control, .region .shape, .region h2")].every((n) => {
-				const b = box(n);
-				return a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
-			});
-	})()`)
-	use(`.to-plan a`)
-	tab.Arrives("/plan")
 
 	// Every cell is all in the window, its words are all in it, and it lies on
 	// nothing: not on another cell, the link or the control in the corner.
@@ -258,6 +241,8 @@ func mapOfThePlan(t *testing.T, width, height int64, touch bool) {
 
 	use(`.to-plan a`)
 	tab.Arrives("/world")
+	// The world itself has no such link back to the plan.
+	tab.Wait(`!!document.querySelector(".mapped .point.placed") && !document.querySelector(".to-plan")`)
 }
 
 func TestTwoFingersMagnifyThePlanAndStayOnIt(t *testing.T) {
@@ -362,47 +347,4 @@ func rowOfThePlanStaysOpen(t *testing.T, width, height int64, touch bool) {
 	tab.Wait(`!document.querySelector("#plan summary a")`)
 	tap(`#plan > details > summary + p > a`)
 	tab.Arrives("/plan")
-}
-
-// linkClear is JavaScript for whether the link to the plan lies on nothing and
-// nothing lies on it: at its middle and near its corners it is on top.
-const linkClear = `(() => {
-	const link = document.querySelector('.to-plan a[href="/plan"]');
-	const a = link.getBoundingClientRect();
-	const on = [[8, 8], [a.width - 8, 8], [a.width / 2, a.height / 2], [8, a.height - 8], [a.width - 8, a.height - 8]]
-		.every(([x, y]) => link.contains(document.elementFromPoint(a.left + x, a.top + y)));
-	return on && a.left >= 0 && a.bottom <= innerHeight && [...document.querySelectorAll(
-		"#waits a, .key, #den .den-control, .point .shape, .point strong, .point .sign, .region h2")].every((n) => {
-		const b = n.getBoundingClientRect();
-		return a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
-	});
-})()`
-
-func TestTheLinkToThePlanIsClearOfWhatLiesOverTheWorld(t *testing.T) {
-	t.Parallel()
-	s := newSite(t, time.Hour)
-	s.submit(nil, "ask", tt.Review("draft"))
-	s.submit(nil, "job", tt.Look("rail"))
-	s.claim("ann")
-	w := watch(t, s.URL+"/world")
-	w.Phone(390, 844)
-	settled := ` && !history.state?.panel && ` + rested
-
-	// With a question waiting.
-	w.Wait(`!!document.querySelector("#waits a") && document.querySelectorAll(".point.placed").length === 2 && ` +
-		linkClear + settled)
-
-	// With the legend open.
-	w.Tap(w.Middle(`.key summary`))
-	w.Wait(`document.querySelector(".key").open && ` + linkClear + ` && ` + rested)
-	w.Tap(w.Middle(`.key summary`))
-	w.Wait(`!document.querySelector(".key").open` + settled)
-
-	// The inspector takes the corner of the link, which is then not there.
-	w.Tap(w.Middle(`.point[data-task="job"] .shape`))
-	w.Wait(`!document.querySelector("body > aside").classList.contains("closed") &&
-		getComputedStyle(document.querySelector(".to-plan a")).visibility === "hidden" &&
-		!document.querySelector("body > aside").getAnimations().length && ` + rested)
-	w.Tap(w.Middle(`body > aside [data-panel="close"]`))
-	w.Wait(`document.querySelector("body > aside").classList.contains("closed") && ` + linkClear + settled)
 }

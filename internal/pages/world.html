@@ -32,7 +32,7 @@
 {{end}}<p>{{$.Open}} {{if eq $.Open 1}}request{{else}}requests{{end}} now, {{$.Unplaced}} of them with no recorded place in the plan.{{with $.Unknown}} For {{.}} of them the place is not known.{{end}}</p>
 <p><a class="details" href="/plan">The whole plan →</a></p>
 </template></li>
-{{range .}}<li><a href="/plan#row-{{.Number}}" data-number="{{.Number}}"{{if .UnderWay}} data-under="yes"{{end}}{{if not .Lines}} data-unknown="yes"{{end}}><span>{{text .Title}}{{if not .Lines}}: what is under way is not known{{end}}</span></a><template>
+{{range .}}<li><a href="/plan#row-{{.Number}}" data-number="{{.Number}}"{{if .UnderWay}} data-under="yes"{{end}}{{if not .Lines}} data-unknown="yes"{{end}}><span>{{text .Title}}</span>{{if not .Lines}}<span>: what is under way is not known</span>{{end}}</a><template>
 <h3>{{.Number}}. {{text .Title}}</h3>
 {{if .Now}}<p class="why">Requests now</p>
 {{range .Now}}<p><a data-go="{{.ID}}" href="{{link .ID}}">{{text .Name}}</a></p>
@@ -86,7 +86,6 @@
 {{end}}{{end}}
 {{end}}
 {{if and (not .Live) (not .Body) (not .Incomplete)}}{{template "idle" .}}{{end}}
-<p class="to-plan"><a href="/plan">The plan</a></p>
 <div hidden>{{range .Regions}}{{range .All}}{{if not .Visible}}
 <span class="unseen" data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}">{{template "recorded" .}}</span>{{end}}{{end}}{{end}}</div>
 </div>

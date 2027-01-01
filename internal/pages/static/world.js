@@ -419,8 +419,8 @@ function keepPlaces(regions, key) {
   const radii = new Map();
   const standing = [];
   const arrived = [];
-  const core = coreIn(width, down);
-  if (core) standing.push(standingCore(core));
+  const core = coreIn(width, down, arranged.core?.scale);
+  if (core) standing.push(...standingCore(core));
   for (const region of regions) {
     const {root, own, long, notes} = region;
     const was = arranged.radii.get(root);
@@ -455,10 +455,85 @@ function keepPlaces(regions, key) {
 }
 
 // The body of the project, in the middle of a room of this size, if the plan is
-// known. Nothing lies on it. Its place and size follow from the room alone.
-const coreIn = (across, down) => scene.body.length
-  ? {x: across / 2, y: down / 2, r: .18 * Math.min(across, down)} : undefined;
-const standingCore = ({x, y, r}) => [{root: "", round: true, rx: r, ry: r}, {x, y}];
+// known. Nothing lies on it or on the titles of its ends. Its place and size
+// follow from the room alone. The titles are made to be read where the room is
+// drawn at this scale.
+function coreIn(across, down, scale = 1) {
+  if (!scene.body.length) return undefined;
+  const core = {x: across / 2, y: down / 2, r: .18 * Math.min(across, down), scale};
+  core.titles = titlesAround(core, across);
+  return core;
+}
+const standingCore = ({x, y, r, titles}) => [[{root: "", round: true, rx: r, ry: r}, {x, y}],
+  ...titles.flatMap((title, i) => title
+    ? [[{root: " " + i, rx: title.width / 2, ry: title.height / 2}, {x: title.x, y: title.y}]] : [])];
+
+// The size of a title on the screen, the least at which it is read on a map that
+// is drawn smaller, and the most that it is wide, in pixels.
+const titleSize = () => matchMedia("(min-width: 50rem)").matches ? 14 : 12;
+const readable = 10.5;
+const widestTitle = 132;
+
+// The words of the row of a branch, as the server wrote them.
+const titleOf = link => link.querySelector("span").dataset.full ??= link.querySelector("span").textContent;
+
+// A title laid out in at most so many lines of this width, cut after a whole
+// word if it is longer.
+function titleBox(words, size, wide, most) {
+  return measure(JSON.stringify(["title", words, size, wide, most]), () => element("span", "", "title"), probe => {
+    probe.style.fontSize = size + "px";
+    probe.style.maxWidth = wide + "px";
+    probe.style.width = "max-content";
+    const line = 1.2 * size;
+    const range = document.createRange();
+    for (let count = words.length; count; count--) {
+      const text = (count < words.length ? cutAfter(words, count) : words).join(" ");
+      probe.textContent = text;
+      if (probe.offsetHeight > most * line + 1) continue;
+      // Balanced lines leave room at their sides, which the title does not take.
+      range.selectNodeContents(probe);
+      const width = Math.ceil(Math.max(...[...range.getClientRects()].map(rect => rect.width))) + 1;
+      return {text, cut: count < words.length, width, height: probe.offsetHeight, line};
+    }
+    return null;
+  });
+}
+
+// Where the title of each end stands: outward, to the side of an end on a side,
+// and else below or above it. One of more lines grows away from the middle, and
+// takes fewer where it would lie on an end or on another title. One with no room
+// at all is left out, and its end has its number.
+function titlesAround(core, across) {
+  const base = titleSize();
+  const size = Math.max(base, Math.ceil((readable + .1) / core.scale));
+  const dot = endRadius(core.r);
+  const pad = dot + 4;
+  const ends = scene.body.map((_, i) => branchEnd(core, i + 1));
+  const titles = [];
+  const clear = ({x, y, width, height}) => titles.every(other => !other ||
+    Math.abs(x - other.x) >= (width + other.width) / 2 || Math.abs(y - other.y) >= (height + other.height) / 2) &&
+    ends.every(end => Math.hypot(Math.max(0, Math.abs(end.x - x) - width / 2),
+      Math.max(0, Math.abs(end.y - y) - height / 2)) >= dot);
+  for (const [i, link] of scene.body.entries()) {
+    const words = titleOf(link).trim().split(/\s+/);
+    const way = bearing(i + 1);
+    const end = ends[i];
+    const side = way.x > .3 ? 1 : way.x < -.3 ? -1 : 0;
+    const room = side > 0 ? across - end.x - pad : side < 0 ? end.x - pad : 2 * Math.min(end.x, across - end.x);
+    const wide = Math.floor(Math.min(room - 2, widestTitle * size / base));
+    let title;
+    for (let most = 3; most && wide > 0 && !title; most--) {
+      const box = titleBox(words, size, wide, most);
+      if (!box) continue;
+      const placed = {...box, size, side,
+        x: side ? end.x + side * (pad + box.width / 2) : end.x,
+        y: side ? end.y + way.y * (box.height - box.line) / 2 : end.y + Math.sign(way.y) * (pad + box.height / 2)};
+      if (clear(placed)) title = placed;
+    }
+    titles.push(title);
+  }
+  return titles;
+}
 
 // Where the end of a branch lies from the middle of the body: it follows from
 // the order of the rows alone, clockwise from the top.
@@ -478,7 +553,7 @@ function branchEnd({x, y, r}, branch) {
 // where it was if it can. What has no room there stands below all else, and is
 // returned: it leaves the map unless it is selected.
 function placeEnded(ended, placed, centres, wanted, across, down, hold, core, step) {
-  const standing = [standingCore(core), ...placed.map(made => [made, centres.get(made.root)])];
+  const standing = [...standingCore(core), ...placed.map(made => [made, centres.get(made.root)])];
   const old = made => hold && wanted.has(made.root) && !wanted.get(made.root).aim;
   const rest = [];
   for (const made of [...ended].sort((a, b) => old(b) - old(a))) {
@@ -514,7 +589,7 @@ function arrange(regions, width, height) {
   // the requests does not: one that ends is read after those that have not.
   const held = closer() || (farther() && arranged?.screen === screenSize());
   const body = scene.body.length;
-  const key = level => JSON.stringify([held, width, height, body, regions.map(region => {
+  const key = level => JSON.stringify([held, width, height, body, scene.body.map(titleOf), titleSize(), regions.map(region => {
     const {root, ended, long, notes, own, branch} = region;
     const {words, block} = heading(region);
     return [root, ended, long, notes, words, block.below.map(other => other.height),
@@ -552,14 +627,15 @@ function arrange(regions, width, height) {
       return {root, level: at, ...cluster(own, at, half, old, long, notes, head)};
     };
     // Everything in a room of this size. Only an endless one grows downwards,
-    // and any other gives nothing if what goes on has no room in it.
-    const layOut = (across, down, made, step, endless) => {
+    // and any other gives nothing if what goes on has no room in it. Titles are
+    // made for the scale at which such a room is drawn.
+    const layOut = (across, down, made, step, endless, scale = Math.min(1, width / across, height / down)) => {
       const clusters = first.map(region => made(region, level));
       if (level < last && clusters.some(one => !one.round)) return undefined;
-      const core = coreIn(across, down);
+      const core = coreIn(across, down, scale);
       const wanted = wantedIn(across, down);
       const packed = (room, want, hold) =>
-        pack(clusters, across, room, want, hold, core ? [standingCore(core)] : [], step);
+        pack(clusters, across, room, want, hold, core ? standingCore(core) : [], step);
       // What fits without scrolling comes before the places of a map that had grown.
       let centres = same && kept ? packed(down, wanted, true) : undefined;
       if (!centres) {
@@ -616,14 +692,19 @@ function arrange(regions, width, height) {
       // The room of the last reading is tried first, so that places are kept.
       if (same && kept && arranged.grown > 1 && arranged.grown <= 1.5 * least) tries.unshift(arranged.grown);
       // Places are tried as far apart as is hardly seen on the smaller map.
-      const inRoom = (k, endless) =>
-        layOut(Math.round(width * k), Math.round(height * k), roomy(k), Math.min(32, 16 * k), endless);
+      const inRoom = (k, endless, scale) =>
+        layOut(Math.round(width * k), Math.round(height * k), roomy(k), Math.min(32, 16 * k), endless, scale);
       for (grown of tries) {
         laid = inRoom(grown, false);
         if (fits(laid)) break;
       }
       // Should no room be large enough, the last grows downwards.
-      if (!fits(laid)) laid = inRoom(grown, true);
+      if (!fits(laid)) {
+        laid = inRoom(grown, true);
+        // One that grew is drawn smaller than its titles were made for, which
+        // are made once more.
+        if (body) laid = inRoom(grown, true, Math.min(1, width / laid.across, height / laid.tall));
+      }
     }
     const scaled = ({across, tall}) => grown === 1 ? 1 : Math.min(width / across, height / tall);
     // The names on a smaller map take more of it than the requests were made
@@ -637,7 +718,8 @@ function arrange(regions, width, height) {
       farHeading(regions.find(region => region.root === made.root), small), made);
     if (small < 1 && laid.clusters.some(cramped)) {
       const again = layOut(laid.across, laid.down,
-        (region, at) => make(region, at, laid.across / 2 - gap, small), Math.min(32, 16 * grown), false);
+        (region, at) => make(region, at, laid.across / 2 - gap, small), Math.min(32, 16 * grown), false,
+        laid.core?.scale);
       if (again && again.tall <= laid.tall) {
         // A request that is looked at closely keeps the outline for full size.
         const plain = new Map(laid.clusters.map(made => [made.root, made]));
@@ -1198,9 +1280,27 @@ function place() {
   apply();
 }
 
+// Shows the words of a link beside its end. One that is cut is said whole to a
+// screen reader, and to a mouse that rests on it.
+function showTitle(link, title, endX, endY) {
+  const span = link.querySelector("span");
+  const full = titleOf(link);
+  link.dataset.name ??= link.textContent;
+  span.classList.toggle("title", !!title);
+  span.textContent = title?.text ?? full;
+  span.style.cssText = title ? `left: calc(50% + ${title.x - title.width / 2 - endX}px); ` +
+    `top: calc(50% + ${title.y - title.height / 2 - endY}px); width: ${title.width}px; font-size: ${title.size}px; ` +
+    `text-align: ${["right", "center", "left"][title.side + 1]}` : "";
+  for (const name of ["aria-label", "title"]) {
+    if (title?.cut) link.setAttribute(name, link.dataset.name);
+    else link.removeAttribute(name);
+  }
+}
+
 // Draws the body of the project: a goal, and from it a branch to a numbered end
-// for each row, with its link over it. A request that was chosen from a row has
-// a stem from that end. Nothing of it says how much is done.
+// for each row, with its link over it and its title beside it. A request that
+// was chosen from a row has a stem from that end. Nothing of it says how much is
+// done.
 function drawCore(plan) {
   const {canvas, regions, body} = scene;
   const drawing = canvas.querySelector(".core");
@@ -1224,7 +1324,11 @@ function drawCore(plan) {
     end.dataset.plan = "plan:" + (i + 1);
     drawing.append(svg("path", {class: "branch", d: `M${x} ${y}L${endX} ${endY}`}), end, number);
     put(link, endX, endY);
+    showTitle(link, plan.core.titles[i], endX, endY);
   });
+  // The words that nothing runs end above the highest title.
+  const tops = plan.core.titles.filter(Boolean).map(title => title.y - title.height / 2);
+  canvas.closest(".map").style.setProperty("--titles-reach", Math.max(0, y - r - Math.min(...tops)) + "px");
   const goal = svg("circle", {class: "goal", cx: x, cy: y, r: .26 * r});
   goal.dataset.plan = "plan:0";
   drawing.append(goal);
@@ -1317,7 +1421,7 @@ function showDistance() {
   if (!farther()) return;
   const share = (from, to) => Math.max(0, Math.min(1, (away - from) / (to - from)));
   for (const [name, value] of Object.entries({away, back: 1 / (whole.scale * away), cell: share(1, farthest),
-    words: share(.7, .9), last: share(.55, .75), name: share(.62, farthest)})) {
+    titles: share(.9, .98), words: share(.7, .9), last: share(.55, .75), name: share(.62, farthest)})) {
     canvas.style.setProperty("--" + name, value);
   }
 }

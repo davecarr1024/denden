@@ -206,7 +206,10 @@ func TestThePlanIsAMapOfCells(t *testing.T) {
 	if got := strings.Count(body, `class="under-way"`); got != 1 {
 		t.Errorf("%d cells have the outline of what is under way, want 1:\n%s", got, body)
 	}
-	shows(t, read("/world", "ann"), `<a href="/plan">The plan</a>`)
+	// The world has no link to it in its corner.
+	if world := read("/world", "ann"); strings.Contains(world, `class="to-plan"`) {
+		t.Errorf("the corner of the world still leads to the plan:\n%s", world)
+	}
 }
 
 func TestTheMapOfThePlanNamesATableThatCannotBeRead(t *testing.T) {
