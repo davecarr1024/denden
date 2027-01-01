@@ -60,8 +60,9 @@ func submitDefects(ctx context.Context, t *work.Task, in *reviewv1.ReviewChangeR
 
 // projectVersion is that of the search for defects under the project's rules. v2 also
 // tries out rules, v3 puts the task after the material, v4 shows of the long documents
-// only the sections that concern the change, and v5 ranks a break by its rule.
-const projectVersion = "v5"
+// only the sections that concern the change, v5 ranks a break by its rule, and v6 shows
+// once a patch that is the whole difference.
+const projectVersion = "v6"
 
 // upgradeDelay is how long ReadInvariant waits for a newer program before it looks again.
 const upgradeDelay = 30 * time.Second

@@ -26,9 +26,9 @@ import (
 const version = "v1"
 
 // questionVersion is that of the implementations that ask a model without the project's
-// rules. v2 puts the task after the material, and v3 shows of the long documents only the
-// sections that concern the change.
-const questionVersion = "v3"
+// rules. v2 puts the task after the material, v3 shows of the long documents only the
+// sections that concern the change, and v4 shows once a patch that is the whole difference.
+const questionVersion = "v4"
 
 // The contracts of a review.
 var (
@@ -130,7 +130,7 @@ func leftOut(k kind, m *reviewv1.Material) []string {
 		}
 	}
 	for _, commit := range m.GetCommits() {
-		size += len(commit.Message) + len(commit.Patch)
+		size += len(commit.Message) + len(shownPatch(commit, m))
 	}
 	size += len(m.GetDifference())
 	for _, file := range m.GetFiles() {
@@ -151,6 +151,15 @@ func leftOut(k kind, m *reviewv1.Material) []string {
 		}
 	}
 	return names
+}
+
+// shownPatch returns what is shown as the patch of a commit. A patch that is also the
+// difference of the whole change is shown only there.
+func shownPatch(c *reviewv1.Commit, m *reviewv1.Material) string {
+	if c.GetPatch() == m.GetDifference() {
+		return "The difference of the whole change, below, is the patch of this commit."
+	}
+	return c.GetPatch()
 }
 
 // enumLimit is the most file names that the schema lists. Some providers bound
@@ -288,7 +297,7 @@ func question(k kind, m *reviewv1.Material, rule *reviewv1.ProjectInvariant) str
 		fmt.Fprintf(&b, "\n# Rule files that the project has and that are left out here: %s\n", strings.Join(left, ", "))
 	}
 	for _, commit := range m.Commits {
-		fmt.Fprintf(&b, "\n# Commit %s\n\n%s\n%s\n", commit.Id, commit.Message, commit.Patch)
+		fmt.Fprintf(&b, "\n# Commit %s\n\n%s\n%s\n", commit.Id, commit.Message, shownPatch(commit, m))
 	}
 	fmt.Fprintf(&b, "\n# Difference of the whole change\n\n%s\n", m.Difference)
 	for _, file := range m.Files {

@@ -196,6 +196,27 @@ func TestBothReviewsOfAChangeAreKept(t *testing.T) {
 	}
 }
 
+// Git has to write the patch of a single commit and the difference alike.
+func TestThePatchOfASingleCommitIsShownOnce(t *testing.T) {
+	t.Parallel()
+	o := newOrigin(t)
+	base := o.commit("start", map[string]string{"a.go": "package a\n"})
+	head := o.commit("add a word", map[string]string{"word": "hunter2\n", "a.go": "package a // changed\n"})
+	m := reviewer{defects: `{"findings":[]}`, simplifications: `{"findings":[]}`, questions: make(chan string, 2)}
+	s := start(t, o, m)
+
+	if _, err := run(s, "r", review.ReviewChange, request(base, head)); err != nil {
+		t.Fatal(err)
+	}
+	question := <-m.questions
+	if got := strings.Count(question, "+hunter2"); got != 1 {
+		t.Errorf("the patch is shown %d times: %q", got, question)
+	}
+	if !strings.Contains(question, "add a word") {
+		t.Errorf("the message of the commit is missing: %q", question)
+	}
+}
+
 func TestOnlyTheSearchForSimplificationsLeavesRulesOut(t *testing.T) {
 	t.Parallel()
 	o := newOrigin(t)

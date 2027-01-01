@@ -42,6 +42,40 @@ func TestQuestionsBeginAlike(t *testing.T) {
 	}
 }
 
+func TestAPatchThatIsTheWholeDifferenceIsShownOnce(t *testing.T) {
+	t.Parallel()
+	asked := question(defects, changed("one"), nil)
+
+	if got := strings.Count(asked, "+one"); got != 1 {
+		t.Errorf("the patch is shown %d times: %q", got, asked)
+	}
+	const commit = "\n# Commit head\n\none\nThe difference of the whole change, below, is the patch of this commit.\n"
+	if !strings.Contains(asked, commit) || !strings.Contains(asked, "\n# Difference of the whole change\n\n+one\n") {
+		t.Errorf("the commit or the difference is missing: %q", asked)
+	}
+}
+
+func TestPatchesThatDifferFromTheDifferenceAreShown(t *testing.T) {
+	t.Parallel()
+	m := changed("one")
+	m.Commits = []*reviewv1.Commit{
+		{Id: "first", Message: "begin", Patch: "+draft"},
+		{Id: "head", Message: "finish", Patch: "-draft\n+one"},
+	}
+
+	asked := question(defects, m, nil)
+
+	for _, shown := range []string{
+		"\n# Commit first\n\nbegin\n+draft\n",
+		"\n# Commit head\n\nfinish\n-draft\n+one\n",
+		"\n# Difference of the whole change\n\n+one\n",
+	} {
+		if !strings.Contains(asked, shown) {
+			t.Errorf("the question lacks %q: %q", shown, asked)
+		}
+	}
+}
+
 func TestAChangeCannotEndTheMaterial(t *testing.T) {
 	t.Parallel()
 	const mark = "\n--- end of material "
