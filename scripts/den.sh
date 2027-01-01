@@ -372,6 +372,15 @@ uses_volume() {
   [ -n "$mount" ] && [[ "$data/" = "$mount"/* ]]
 }
 
+# remove_copy removes the copy's containers, networks and own volumes. Docker can lose
+# an answer, and then the rest goes with a second try.
+remove_copy() {
+  ! quietly copy down --volumes || return 0
+  say "the copy could not be removed, so this is tried once more"
+  sleep 3
+  quietly copy down --volumes
+}
+
 # prepare COMMIT [BACKUP] fills a new volume from a backup, or leaves it empty, brings
 # it up to date, and checks that this version runs with it.
 prepare() {
@@ -386,7 +395,7 @@ prepare() {
   copy run --rm --no-deps migrate >&2 || { say "the migration failed"; return 1; }
   # Den will have only this volume, so everything else of the copy goes, also volumes
   # that this version may have put its data in by mistake.
-  quietly copy down --volumes && start_database copy || return 1
+  remove_copy && start_database copy || return 1
   uses_volume || { say "this version keeps its data outside Den's volume"; return 1; }
   copy run --rm --no-deps migrate preflight >&2 || { say "this version cannot go on with the tasks"; return 1; }
   # Where the data does not move, the copy is thrown away, and there is nothing more
@@ -402,7 +411,7 @@ prepare() {
     address="$(copy port server 8081 2>/dev/null)" || address=""
     [[ $address != 127.0.0.1:[1-9]* ]] || pages_load "http://$address" || { gave_up "$1" "$failed_page"; return 42; }
   fi
-  quietly copy down --volumes
+  remove_copy
 }
 
 # failing URL prints which of Den's main pages there cannot be shown. A page that a
