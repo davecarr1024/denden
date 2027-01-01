@@ -1250,6 +1250,11 @@ and hands off to the last.
    alone, so two answers of one provider never count as two.
 3. `CombineFindings` puts both lists together and leaves out nothing.
 
+So that a provider can read the start of a question from its cache, each one begins with the
+same sentence and the rule files that every review is shown, and ends with its task. The
+material before the task ends at a border made from its hash, which only the task names, so
+that no change can pass its own words off as the task.
+
 **Project invariants.** The rules that every change is reviewed against are configuration of
 the project, in `.denden/invariants.json`. A program carries that file from the commit it was
 built from, and does not start if the file does not hold what reviews use. So a proposed
