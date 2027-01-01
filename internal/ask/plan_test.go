@@ -293,6 +293,8 @@ func TestAChosenChangeKeepsOnlyTheLinesThatCanBeChecked(t *testing.T) {
 			Change: &proposalv1.Step{Title: "Ring", Text: strings.Join([]string{
 				"Do it.", succeeds, "Shows: it works", ends, `Shows: "too short" ends`,
 				"Shows: denden.change.v1.ChangeService.Nothing succeeds", "Then rest.",
+				// The forms as the instructions show them, copied.
+				"Shows: CONTRACT succeeds", `Shows: "WORDS" ends`,
 			}, "\n")},
 		})
 	}))
