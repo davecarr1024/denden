@@ -69,6 +69,7 @@ go_back=""
 #   writers      how many writers Den has, if that is not as its version says
 #   unfinished   a volume that was never Den's, and can be removed
 #   times        how long each part of the last upgrade took
+#   kinds        how much the records of tasks held after it
 #   sizes        how big Den's data was when last backed up
 #   versions/    the Compose file of each commit
 #   knowledge/   where copies of Knowledge go, with the key to that and the last copy
@@ -827,7 +828,7 @@ up() {
   local commit wanted="${1:-origin/main}"
   name_the_owner || exit 1
   go_back="${DENDEN_HOME_GO_BACK:-}"
-  rm -f "$dir/times" "$dir/sizes"
+  rm -f "$dir/times" "$dir/kinds" "$dir/sizes"
   if [ -z "${1:-}" ] && ! git fetch --quiet origin main; then
     [ -n "$home_commit" ] || fail "cannot fetch the newest version"
     say "cannot fetch the newest version, so Den stays at ${home_commit:0:12}"
@@ -860,7 +861,11 @@ up() {
   fi
   start
   # Only an upgrade has parts to say.
-  [ ! -e "$dir/times" ] || mark switch
+  [ ! -e "$dir/times" ] || {
+    mark switch
+    # Den is served by now. This only tells why its data grows.
+    home run --rm --no-TTY --no-deps migrate sizes >"$dir/kinds" || rm -f "$dir/kinds"
+  }
 }
 
 backup() {

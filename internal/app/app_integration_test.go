@@ -45,6 +45,16 @@ func TestMigrateLogsWhatItApplied(t *testing.T) {
 	secondRun.Wait(t, "schema is up to date", nil)
 }
 
+func TestSizesSayWhatTasksHold(t *testing.T) {
+	t.Parallel()
+	url := dbtest.URL(dbtest.Empty(t))
+	migrate(t, url)
+	code, said := run(t, env{config.DatabaseURL: url}, "sizes")
+	if want := "tasks 0MB, changed in a day 0MB, input twice 0MB; most: \n"; code != 0 || said.String() != want {
+		t.Errorf("sizes exited with %d and said %q, want %q", code, said, want)
+	}
+}
+
 func TestServerBecomesReadyOnceMigrated(t *testing.T) {
 	t.Parallel()
 	url := dbtest.URL(dbtest.Empty(t))

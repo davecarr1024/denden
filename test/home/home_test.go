@@ -505,6 +505,10 @@ PATH="${PATH#*:}" exec docker "$@"
 		if err != nil || !regexp.MustCompile(said).Match(sizes) {
 			t.Errorf("the sizes of the data are not noted: %q, %v", sizes, err)
 		}
+		kinds, err := os.ReadFile(filepath.Join(h.dir, "home", "kinds"))
+		if err != nil || !regexp.MustCompile(`^tasks [0-9]+MB, changed in a day [0-9]+MB, input twice [0-9]+MB; most: .*\n$`).Match(kinds) {
+			t.Errorf("what the tasks hold is not noted: %q, %v", kinds, err)
+		}
 		calls, err := os.ReadFile(filepath.Join(h.dir, "home", "calls"))
 		if err != nil {
 			t.Fatal(err)
