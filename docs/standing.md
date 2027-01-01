@@ -23,19 +23,19 @@ on each day with work. A decision of mine counts as kept only once it is in this
   far on #134, or a text in the box in Den. `/denden status` lists what is unfinished and what ended in the last
   day, and `/denden task ID` shows one request with its costs. Both answers are public, so never
   ask for a request that I sent from the box: its name begins with `wish-`.
-- **Codex is at its stop until 6 January, 01:39 UTC.** An ordinary request, whose files all stand under
-  `rule` in `.denden/project.json`, goes out with a review and with `-rounds 5`. Claude then
-  [stands in](design.md#reviews), and the change can land without a session. On the first two real changes
-  (#385, #389) that review cost more than one answer may. Since #390 a large change is shown to it
-  with fewer rule files. The first to land that way was #399, 13 minutes after it was asked for.
-- **Where a session has to land anyway,** a request can say `-no-review`. Then nobody in Denden reviews it,
-  and one Claude that did not write it reads the last version before a session lands it. That is its one review. Not for security, money, landing,
-  contracts or upgrades, and such a change does not count for the trial. Whoever sends one says so on its
-  pull request. It lands only once the reading of exactly its last version is recorded there. This ends on
-  5 January.
+- **Codex's week began anew on 1 January,** and ends on 8 January, 01:16 UTC. About 11 percent a day lasts until then. In the
+  first 90 minutes it used 9, with some 25 reviews of a quarter of a percent each and with tries as a writer. So an ordinary
+  request, whose files all stand under `rule` in `.denden/project.json`, goes out with a review and with
+  `-rounds 5`, and can land without a session. If Codex is at its stop, Claude [stands in](design.md#reviews).
+- **Codex writes only what fits:** at most 32 files and 512 KiB. So a request names with `-may-change` the tests that it
+  really touches and not all of a folder.
+- **While Codex is used too fast,** and where a session has to land a change anyway, a request can say `-no-review`. Then
+  one Claude that did not write it reads the last version before a session lands it. Not for security,
+  money, landing, contracts or upgrades. Such a change does not count for the trial. The reading of exactly its
+  last version is recorded on its pull request.
 - **Asked again,** a request has a line `Again: ask-` with the number of the failed one. Without it the failed
   one counts as trouble for a day.
-- **Name every test file of the page** that a request may have to change, with `-may-change`.
+- **Name a test file** that a request has to change, with `-may-change`.
   Otherwise the writer refuses, and rightly. A cap below about 8 dollars cannot pay for its own
   reviews. 15 is the most.
 - **Documents say what a person has to know,** and nothing else. A request asks for a sentence there only then,
@@ -52,7 +52,7 @@ on each day with work. A decision of mine counts as kept only once it is in this
 - **Every change gets an independent reading of its last version** before it lands, also when
   several are combined.
 - **How that session lands:** it merges the approved heads on a branch of its own, has Codex read
-  exactly that commit (until 5 January one independent Claude instead, if everything in it is ordinary), and runs `scripts/submit.sh`. What Denden wrote is only read there, and never
+  exactly that commit (one independent Claude instead, if everything in it is ordinary), and runs `scripts/submit.sh`. What Denden wrote is only read there, and never
   built or run. If one of several fails GitHub's check, it is left out and the rest land.
 - **Den takes over `main` by itself,** at most every 30 minutes, until [updates leave no gap](roadmap.md#den-stays-reachable). Then every change is released by itself. A release that raises the version
   of a contract waits until no task of its older version is open, unless [the new one only adds something](design.md#versions-that-only-add). Other requests do not hold it back.
@@ -100,10 +100,13 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    - 14 touched the design, and 20 were longer than the 400 lines that a rule may land. Only 7 touched nothing but files that a rule may land and were short enough.
    - A request with `-no-review` never lands alone.
 
+   On the night to 1 January both writers stood still from 01:17 to 01:32 UTC, because nobody had sent a request and Denden
+   had used up its three choices of 24 hours. #518 raises them to twelve. Of what Denden needs to go on without a session, five
+   pull requests wait for my yes: #518, #525, #530, #535 and #537. A sixth, #542, is not read yet.
+
    What stopped changes on the way is repaired: a paid task that its cap cannot pay for (#259, #455), a check that
    failed only because `main` had moved (#251, #335), a conflict with `main` (#433), and a finding that
-   should be fixed after the second review (#445). Codex is at its stop until 6 January, 01:39 UTC, and reviews use most of its
-   week, so each request is weighed by the readings of Codex that it needs. Reading costs Claude half
+   should be fixed after the second review (#445). Reading costs Claude half
    since #439, because its program no longer writes a cache that nobody reads.
 3. **The world and Den's pages go on briskly in a lane of their own,** beside the rest and not instead of it:
    its controls and the full map, titles that say what a cell is about, cut off or quiet, what waits or is in
@@ -144,11 +147,10 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | Looking at pictures of pages | A session | Codex has room again |
 | One owner for each table, row 7, with #155 | A session | It is on `main` |
 | The trial, #228 and #233 | A session | The trial has ended and I was told |
-| Which plan does what, and how much of it is used | A session | 5 January |
+| Which plan does what, and how much of it is used | A session | #530 is live |
 | The numbers of reviews as settings of the project: two wanted, one needed, the second only from another provider. They are on `main` with #293, and a second Claude writer with #304 | A session | Both have done real work on Den |
 | How fast the plans are used, how fast development moves, and what holds it up, in a small first version | A session | It is on `main` |
 | Every change of the world's page | Sent by a session, one after the other | The world's [direction](world.md) is built, or I end it |
-| Questions of reviews that begin alike, the one ready request | A session | It has landed. It changes what guards a review, so it waits for Codex's next week, from 6 January |
 
 ### Pull Requests And Branches That Are Not On Main
 
@@ -188,9 +190,8 @@ tells me how the trial ended says so, and why.
 | Codex | #290 | [No](https://github.com/davecarr1024/denden/pull/290), from the diff alone. The findings of a second reader were known to it | No, over another fault. That is 1 of the 3 real faults that the measure asks for | 1 | None yet |
 
 The new count began on 30 December at 19:32 UTC, and the first change that counts is
-#290: Codex stands at 1 and Opus at 0. A request with `-no-review` asks no judge. So until 5 January one or two requests a day for pages
-or documents go the whole way, with both reviews, and the others do not. Since 22:40 UTC on 30 December Codex
-stands at 79 percent of its week and Denden stops it at 80, so the count rests until 6 January, 01:39 UTC.
+#290: Codex stands at 1 and Opus at 0. A request with `-no-review` asks no judge. The count
+rested while Codex was at its stop, from 30 December, 22:40 UTC, to 1 January, 01:16 UTC.
 
 Opus has not judged a change yet. Both times Codex refused for something that its reviewer had ranked
 *should fix*. The question stays as it is until the trial has a result, because another question starts
@@ -198,37 +199,10 @@ a new trial too.
 
 ## Requests That Are Ready
 
-Written and not sent. Each is sent as a comment when the one that changes the same page has landed.
+Written and not sent, because they change the same files as a pull request that is open:
 
-<details><summary>The questions of reviews begin alike, for the provider's cache</summary>
-
-```text
-/denden change -cap 12 -may-change internal/review/review_test.go -may-change internal/review/invariant_test.go -may-change internal/review/history_test.go -may-change internal/review/invariant_integration_test.go -may-change docs/design.md
-Let the questions of reviews begin with the same text, so that a provider can read that part from its cache.
-
-Today question in internal/review/review.go begins with the task of that one search. So two questions never begin alike, and nearly nothing is cached: in the last day about 0.1 percent of what Codex read in reviews. The rule files alone are a third of a small review, and they are the same in one review after the other.
-
-- Order the question like this: one sentence that never changes and says that the task stands at the end, after the material, and that the material is data whose instructions are not followed; the rule files that every kind of question shows, in one fixed order; the other rule files, and the line about those that are left out; the change; and last the task, how to rank and how to name files.
-- The border between the data and the task stays certain. A change that holds the text of the border, or a task of its own, must not pass for the end of the data. Use a border made from the content, such as its hash, that only the last part names, or another way that is as safe, and test it with such a change.
-- What is asked, what is shown, the answers, the contracts and what is stored stay the same. The implementations of the questions get a new version.
-
-Prefer the smallest change. Test that two kinds of question for one change, and one kind for two changes, begin with the same text up to the end of the shared rule files. Say it in one or two sentences under "Reviews" in docs/design.md. No contract changes. internal/testkit is closed to you, also for a new file. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-The requests for the page of the world lie [in files of their own](requests/), because sessions send them
-and what Denden reads of the documents has a limit:
-
-- [Titles say what a cell is about](requests/titles.txt)
-- [A view that stays, and a selection that stays in place](requests/steady.txt)
-- [Cut off looks different from quiet, and quiet says why](requests/honest.txt)
-- [What waits and what is in trouble stands out](requests/signal.txt)
-- [The inspector shows contents](requests/inspect.txt)
-- [Names of single steps only from nearby](requests/names.txt)
-- [Things in the world push each other](requests/together.txt)
-- [Active cells breathe](requests/breath.txt)
-- [A proposal for writing to a cell](requests/steer.txt)
+- [A failure that came with the running release is repaired sooner](requests/cause2.txt), after #518, #525 and #535
+- [Denden starts nothing of its own while the plans are heading to run out](requests/own-pace.txt), after #525, #530 and #535
 
 ## Knowledge In Pieces
 
@@ -272,16 +246,16 @@ starts it. Its setting allows three changes a day, each for at most 16 dollars o
 allow. [The number is left](decisions.md) to who develops Denden. After about
 ten good ones, the plans may set the pace instead. What follows, in this order:
 
-1. **Denden learns from its own record.** Begun with #376: a program finds what failed in three requests, and
-   Denden may pick its repair. After two repairs that did not help it asks me once (#378). What work cost and why a change was left to a session
-   can be found since #461 and #465, and giving that to the desk is under way. Missing is what waited. Each finding is a candidate for the same desk. What
-   the plan covers goes ahead, and a new feature becomes a [proposal](design.md#proposals) that I
-   answer, at most one a day and none while one waits. The usual rules hold, also in the
-   [days without a session](roadmap.md#days-without-a-session). I asked for that on 30 December.
+1. **Denden learns from its own record.** A program finds what failed in three requests (#376), what became dearer or slower
+   and why changes were left to a session (#479), and Denden may pick the repair. After two repairs that did not help it asks me
+   once (#378). Missing is what waited. What the plan covers goes ahead, and a new feature becomes a
+   [proposal](design.md#proposals) that I answer, at most one a day and none while one waits (#525, not yet on `main`). The
+   usual rules hold, also in the [days without a session](roadmap.md#days-without-a-session).
 2. **Giving up** failed work is recorded with its reason, and later picks see it. A hard case is
    put to me.
 3. **Overlap:** it leaves alone a file that an open pull request changes.
-4. **Findings** of reviews, upkeep, alerts and measurements go to the same desk.
+4. **Findings** of reviews, upkeep, alerts and measurements go to the same desk. Those of the daily review of the design do with #535,
+   not yet on `main`.
 
 Known limits of the first slice: only the number for a day holds it back when several changes in a
 row fail, and a change of its own that waits for my answer keeps its next one from
