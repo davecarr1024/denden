@@ -77,6 +77,119 @@ func (Answer_Verdict) EnumDescriptor() ([]byte, []int) {
 	return file_denden_upkeep_v1_upkeep_proto_rawDescGZIP(), []int{7, 0}
 }
 
+type Piece_Kind int32
+
+const (
+	Piece_KIND_UNSPECIFIED      Piece_Kind = 0
+	Piece_KIND_DEVELOPMENT_GOAL Piece_Kind = 1
+	Piece_KIND_OPERATIONAL_GOAL Piece_Kind = 2
+)
+
+// Enum value maps for Piece_Kind.
+var (
+	Piece_Kind_name = map[int32]string{
+		0: "KIND_UNSPECIFIED",
+		1: "KIND_DEVELOPMENT_GOAL",
+		2: "KIND_OPERATIONAL_GOAL",
+	}
+	Piece_Kind_value = map[string]int32{
+		"KIND_UNSPECIFIED":      0,
+		"KIND_DEVELOPMENT_GOAL": 1,
+		"KIND_OPERATIONAL_GOAL": 2,
+	}
+)
+
+func (x Piece_Kind) Enum() *Piece_Kind {
+	p := new(Piece_Kind)
+	*p = x
+	return p
+}
+
+func (x Piece_Kind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Piece_Kind) Descriptor() protoreflect.EnumDescriptor {
+	return file_denden_upkeep_v1_upkeep_proto_enumTypes[1].Descriptor()
+}
+
+func (Piece_Kind) Type() protoreflect.EnumType {
+	return &file_denden_upkeep_v1_upkeep_proto_enumTypes[1]
+}
+
+func (x Piece_Kind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Piece_Kind.Descriptor instead.
+func (Piece_Kind) EnumDescriptor() ([]byte, []int) {
+	return file_denden_upkeep_v1_upkeep_proto_rawDescGZIP(), []int{11, 0}
+}
+
+type PieceVerdict_State int32
+
+const (
+	PieceVerdict_STATE_UNSPECIFIED PieceVerdict_State = 0
+	// The first three are of a development goal.
+	PieceVerdict_STATE_NOT_STARTED PieceVerdict_State = 1
+	PieceVerdict_STATE_PARTLY      PieceVerdict_State = 2
+	PieceVerdict_STATE_DONE        PieceVerdict_State = 3
+	// The next two are of an operational goal.
+	PieceVerdict_STATE_HOLDS         PieceVerdict_State = 4
+	PieceVerdict_STATE_DOES_NOT_HOLD PieceVerdict_State = 5
+	// Of both, when what was shown does not tell.
+	PieceVerdict_STATE_UNKNOWN PieceVerdict_State = 6
+)
+
+// Enum value maps for PieceVerdict_State.
+var (
+	PieceVerdict_State_name = map[int32]string{
+		0: "STATE_UNSPECIFIED",
+		1: "STATE_NOT_STARTED",
+		2: "STATE_PARTLY",
+		3: "STATE_DONE",
+		4: "STATE_HOLDS",
+		5: "STATE_DOES_NOT_HOLD",
+		6: "STATE_UNKNOWN",
+	}
+	PieceVerdict_State_value = map[string]int32{
+		"STATE_UNSPECIFIED":   0,
+		"STATE_NOT_STARTED":   1,
+		"STATE_PARTLY":        2,
+		"STATE_DONE":          3,
+		"STATE_HOLDS":         4,
+		"STATE_DOES_NOT_HOLD": 5,
+		"STATE_UNKNOWN":       6,
+	}
+)
+
+func (x PieceVerdict_State) Enum() *PieceVerdict_State {
+	p := new(PieceVerdict_State)
+	*p = x
+	return p
+}
+
+func (x PieceVerdict_State) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PieceVerdict_State) Descriptor() protoreflect.EnumDescriptor {
+	return file_denden_upkeep_v1_upkeep_proto_enumTypes[2].Descriptor()
+}
+
+func (PieceVerdict_State) Type() protoreflect.EnumType {
+	return &file_denden_upkeep_v1_upkeep_proto_enumTypes[2]
+}
+
+func (x PieceVerdict_State) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PieceVerdict_State.Descriptor instead.
+func (PieceVerdict_State) EnumDescriptor() ([]byte, []int) {
+	return file_denden_upkeep_v1_upkeep_proto_rawDescGZIP(), []int{15, 0}
+}
+
 type ReviewAlignmentRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Such as "davecarr1024/denden".
@@ -556,6 +669,477 @@ func (x *Answer) GetRepair() string {
 	return ""
 }
 
+type CheckPiecesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as "davecarr1024/denden".
+	Repository string `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	// A full commit ID on main.
+	Commit        string `protobuf:"bytes,2,opt,name=commit,proto3" json:"commit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckPiecesRequest) Reset() {
+	*x = CheckPiecesRequest{}
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckPiecesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckPiecesRequest) ProtoMessage() {}
+
+func (x *CheckPiecesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckPiecesRequest.ProtoReflect.Descriptor instead.
+func (*CheckPiecesRequest) Descriptor() ([]byte, []int) {
+	return file_denden_upkeep_v1_upkeep_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *CheckPiecesRequest) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *CheckPiecesRequest) GetCommit() string {
+	if x != nil {
+		return x.Commit
+	}
+	return ""
+}
+
+type GatherPiecesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Repository    string                 `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	Commit        string                 `protobuf:"bytes,2,opt,name=commit,proto3" json:"commit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GatherPiecesRequest) Reset() {
+	*x = GatherPiecesRequest{}
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GatherPiecesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GatherPiecesRequest) ProtoMessage() {}
+
+func (x *GatherPiecesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GatherPiecesRequest.ProtoReflect.Descriptor instead.
+func (*GatherPiecesRequest) Descriptor() ([]byte, []int) {
+	return file_denden_upkeep_v1_upkeep_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GatherPiecesRequest) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *GatherPiecesRequest) GetCommit() string {
+	if x != nil {
+		return x.Commit
+	}
+	return ""
+}
+
+// Pieces are the pieces of the plan, in the order of the document.
+type Pieces struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Pieces        []*Piece               `protobuf:"bytes,1,rep,name=pieces,proto3" json:"pieces,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Pieces) Reset() {
+	*x = Pieces{}
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Pieces) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Pieces) ProtoMessage() {}
+
+func (x *Pieces) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Pieces.ProtoReflect.Descriptor instead.
+func (*Pieces) Descriptor() ([]byte, []int) {
+	return file_denden_upkeep_v1_upkeep_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *Pieces) GetPieces() []*Piece {
+	if x != nil {
+		return x.Pieces
+	}
+	return nil
+}
+
+// Piece is one piece of the plan and what shows it. It names no commit and no time, so that
+// the same words and evidence are the same input later. All of it is data, and no
+// instruction.
+type Piece struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Name    string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Heading string                 `protobuf:"bytes,2,opt,name=heading,proto3" json:"heading,omitempty"`
+	Kind    Piece_Kind             `protobuf:"varint,3,opt,name=kind,proto3,enum=denden.upkeep.v1.Piece_Kind" json:"kind,omitempty"`
+	// What would show it: when it is done, or while it holds.
+	ShownBy  string      `protobuf:"bytes,4,opt,name=shown_by,json=shownBy,proto3" json:"shown_by,omitempty"`
+	Evidence []*Evidence `protobuf:"bytes,5,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	// The sources of what did not fit.
+	LeftOut       []string `protobuf:"bytes,6,rep,name=left_out,json=leftOut,proto3" json:"left_out,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Piece) Reset() {
+	*x = Piece{}
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Piece) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Piece) ProtoMessage() {}
+
+func (x *Piece) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Piece.ProtoReflect.Descriptor instead.
+func (*Piece) Descriptor() ([]byte, []int) {
+	return file_denden_upkeep_v1_upkeep_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *Piece) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Piece) GetHeading() string {
+	if x != nil {
+		return x.Heading
+	}
+	return ""
+}
+
+func (x *Piece) GetKind() Piece_Kind {
+	if x != nil {
+		return x.Kind
+	}
+	return Piece_KIND_UNSPECIFIED
+}
+
+func (x *Piece) GetShownBy() string {
+	if x != nil {
+		return x.ShownBy
+	}
+	return ""
+}
+
+func (x *Piece) GetEvidence() []*Evidence {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
+func (x *Piece) GetLeftOut() []string {
+	if x != nil {
+		return x.LeftOut
+	}
+	return nil
+}
+
+// Evidence is one text that may show a piece.
+type Evidence struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The path of a document and the name of a section, as in "docs/design.md#name".
+	Source        string `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
+	Text          string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Evidence) Reset() {
+	*x = Evidence{}
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Evidence) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Evidence) ProtoMessage() {}
+
+func (x *Evidence) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Evidence.ProtoReflect.Descriptor instead.
+func (*Evidence) Descriptor() ([]byte, []int) {
+	return file_denden_upkeep_v1_upkeep_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *Evidence) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *Evidence) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type JudgePieceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Piece         *Piece                 `protobuf:"bytes,1,opt,name=piece,proto3" json:"piece,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *JudgePieceRequest) Reset() {
+	*x = JudgePieceRequest{}
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *JudgePieceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*JudgePieceRequest) ProtoMessage() {}
+
+func (x *JudgePieceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use JudgePieceRequest.ProtoReflect.Descriptor instead.
+func (*JudgePieceRequest) Descriptor() ([]byte, []int) {
+	return file_denden_upkeep_v1_upkeep_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *JudgePieceRequest) GetPiece() *Piece {
+	if x != nil {
+		return x.Piece
+	}
+	return nil
+}
+
+// PieceVerdicts has one verdict for each piece, in the order of the document.
+type PieceVerdicts struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Verdicts      []*PieceVerdict        `protobuf:"bytes,1,rep,name=verdicts,proto3" json:"verdicts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PieceVerdicts) Reset() {
+	*x = PieceVerdicts{}
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PieceVerdicts) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PieceVerdicts) ProtoMessage() {}
+
+func (x *PieceVerdicts) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PieceVerdicts.ProtoReflect.Descriptor instead.
+func (*PieceVerdicts) Descriptor() ([]byte, []int) {
+	return file_denden_upkeep_v1_upkeep_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *PieceVerdicts) GetVerdicts() []*PieceVerdict {
+	if x != nil {
+		return x.Verdicts
+	}
+	return nil
+}
+
+type PieceVerdict struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The name of the piece.
+	Name  string             `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	State PieceVerdict_State `protobuf:"varint,2,opt,name=state,proto3,enum=denden.upkeep.v1.PieceVerdict_State" json:"state,omitempty"`
+	// At most two sentences.
+	Why string `protobuf:"bytes,3,opt,name=why,proto3" json:"why,omitempty"`
+	// The source of the best evidence, and words that stand in it.
+	Source string `protobuf:"bytes,4,opt,name=source,proto3" json:"source,omitempty"`
+	Quote  string `protobuf:"bytes,5,opt,name=quote,proto3" json:"quote,omitempty"`
+	// What is still missing, in at most two sentences. Empty for done and holds.
+	Missing       string `protobuf:"bytes,6,opt,name=missing,proto3" json:"missing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PieceVerdict) Reset() {
+	*x = PieceVerdict{}
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PieceVerdict) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PieceVerdict) ProtoMessage() {}
+
+func (x *PieceVerdict) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_upkeep_v1_upkeep_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PieceVerdict.ProtoReflect.Descriptor instead.
+func (*PieceVerdict) Descriptor() ([]byte, []int) {
+	return file_denden_upkeep_v1_upkeep_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *PieceVerdict) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PieceVerdict) GetState() PieceVerdict_State {
+	if x != nil {
+		return x.State
+	}
+	return PieceVerdict_STATE_UNSPECIFIED
+}
+
+func (x *PieceVerdict) GetWhy() string {
+	if x != nil {
+		return x.Why
+	}
+	return ""
+}
+
+func (x *PieceVerdict) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *PieceVerdict) GetQuote() string {
+	if x != nil {
+		return x.Quote
+	}
+	return ""
+}
+
+func (x *PieceVerdict) GetMissing() string {
+	if x != nil {
+		return x.Missing
+	}
+	return ""
+}
+
 var File_denden_upkeep_v1_upkeep_proto protoreflect.FileDescriptor
 
 const file_denden_upkeep_v1_upkeep_proto_rawDesc = "" +
@@ -602,12 +1186,63 @@ const file_denden_upkeep_v1_upkeep_proto_rawDesc = "" +
 	"\rVERDICT_HOLDS\x10\x01\x12\x18\n" +
 	"\x14VERDICT_ONLY_MISSING\x10\x02\x12\x1b\n" +
 	"\x17VERDICT_BREAKS_THE_IDEA\x10\x03\x12\x17\n" +
-	"\x13VERDICT_CANNOT_TELL\x10\x042\xba\x02\n" +
+	"\x13VERDICT_CANNOT_TELL\x10\x04\"L\n" +
+	"\x12CheckPiecesRequest\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x01 \x01(\tR\n" +
+	"repository\x12\x16\n" +
+	"\x06commit\x18\x02 \x01(\tR\x06commit\"M\n" +
+	"\x13GatherPiecesRequest\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x01 \x01(\tR\n" +
+	"repository\x12\x16\n" +
+	"\x06commit\x18\x02 \x01(\tR\x06commit\"9\n" +
+	"\x06Pieces\x12/\n" +
+	"\x06pieces\x18\x01 \x03(\v2\x17.denden.upkeep.v1.PieceR\x06pieces\"\xa9\x02\n" +
+	"\x05Piece\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\aheading\x18\x02 \x01(\tR\aheading\x120\n" +
+	"\x04kind\x18\x03 \x01(\x0e2\x1c.denden.upkeep.v1.Piece.KindR\x04kind\x12\x19\n" +
+	"\bshown_by\x18\x04 \x01(\tR\ashownBy\x126\n" +
+	"\bevidence\x18\x05 \x03(\v2\x1a.denden.upkeep.v1.EvidenceR\bevidence\x12\x19\n" +
+	"\bleft_out\x18\x06 \x03(\tR\aleftOut\"R\n" +
+	"\x04Kind\x12\x14\n" +
+	"\x10KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15KIND_DEVELOPMENT_GOAL\x10\x01\x12\x19\n" +
+	"\x15KIND_OPERATIONAL_GOAL\x10\x02\"6\n" +
+	"\bEvidence\x12\x16\n" +
+	"\x06source\x18\x01 \x01(\tR\x06source\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"B\n" +
+	"\x11JudgePieceRequest\x12-\n" +
+	"\x05piece\x18\x01 \x01(\v2\x17.denden.upkeep.v1.PieceR\x05piece\"K\n" +
+	"\rPieceVerdicts\x12:\n" +
+	"\bverdicts\x18\x01 \x03(\v2\x1e.denden.upkeep.v1.PieceVerdictR\bverdicts\"\xcf\x02\n" +
+	"\fPieceVerdict\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12:\n" +
+	"\x05state\x18\x02 \x01(\x0e2$.denden.upkeep.v1.PieceVerdict.StateR\x05state\x12\x10\n" +
+	"\x03why\x18\x03 \x01(\tR\x03why\x12\x16\n" +
+	"\x06source\x18\x04 \x01(\tR\x06source\x12\x14\n" +
+	"\x05quote\x18\x05 \x01(\tR\x05quote\x12\x18\n" +
+	"\amissing\x18\x06 \x01(\tR\amissing\"\x94\x01\n" +
+	"\x05State\x12\x15\n" +
+	"\x11STATE_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11STATE_NOT_STARTED\x10\x01\x12\x10\n" +
+	"\fSTATE_PARTLY\x10\x02\x12\x0e\n" +
+	"\n" +
+	"STATE_DONE\x10\x03\x12\x0f\n" +
+	"\vSTATE_HOLDS\x10\x04\x12\x17\n" +
+	"\x13STATE_DOES_NOT_HOLD\x10\x05\x12\x11\n" +
+	"\rSTATE_UNKNOWN\x10\x062\xd8\x04\n" +
 	"\rUpkeepService\x12d\n" +
 	"\x0fReviewAlignment\x12(.denden.upkeep.v1.ReviewAlignmentRequest\x1a\x1b.denden.upkeep.v1.Alignment\"\n" +
 	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x02\x12`\n" +
 	"\x0eGatherLandings\x12'.denden.upkeep.v1.GatherLandingsRequest\x1a\x1a.denden.upkeep.v1.Landings\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x01\x12a\n" +
-	"\x0eJudgeAlignment\x12'.denden.upkeep.v1.JudgeAlignmentRequest\x1a\x1b.denden.upkeep.v1.Alignment\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02B>Z<github.com/davecarr1024/denden/gen/denden/upkeep/v1;upkeepv1b\x06proto3"
+	"\x0eJudgeAlignment\x12'.denden.upkeep.v1.JudgeAlignmentRequest\x1a\x1b.denden.upkeep.v1.Alignment\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12`\n" +
+	"\vCheckPieces\x12$.denden.upkeep.v1.CheckPiecesRequest\x1a\x1f.denden.upkeep.v1.PieceVerdicts\"\n" +
+	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x02\x12Z\n" +
+	"\fGatherPieces\x12%.denden.upkeep.v1.GatherPiecesRequest\x1a\x18.denden.upkeep.v1.Pieces\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x01\x12^\n" +
+	"\n" +
+	"JudgePiece\x12#.denden.upkeep.v1.JudgePieceRequest\x1a\x1e.denden.upkeep.v1.PieceVerdict\"\v\xa2\xbb\x18\a\b\x01\x10\x01\x1a\x01\x02B>Z<github.com/davecarr1024/denden/gen/denden/upkeep/v1;upkeepv1b\x06proto3"
 
 var (
 	file_denden_upkeep_v1_upkeep_proto_rawDescOnce sync.Once
@@ -621,36 +1256,58 @@ func file_denden_upkeep_v1_upkeep_proto_rawDescGZIP() []byte {
 	return file_denden_upkeep_v1_upkeep_proto_rawDescData
 }
 
-var file_denden_upkeep_v1_upkeep_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_denden_upkeep_v1_upkeep_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_denden_upkeep_v1_upkeep_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_denden_upkeep_v1_upkeep_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_denden_upkeep_v1_upkeep_proto_goTypes = []any{
 	(Answer_Verdict)(0),            // 0: denden.upkeep.v1.Answer.Verdict
-	(*ReviewAlignmentRequest)(nil), // 1: denden.upkeep.v1.ReviewAlignmentRequest
-	(*GatherLandingsRequest)(nil),  // 2: denden.upkeep.v1.GatherLandingsRequest
-	(*Landings)(nil),               // 3: denden.upkeep.v1.Landings
-	(*Question)(nil),               // 4: denden.upkeep.v1.Question
-	(*ShownFile)(nil),              // 5: denden.upkeep.v1.ShownFile
-	(*JudgeAlignmentRequest)(nil),  // 6: denden.upkeep.v1.JudgeAlignmentRequest
-	(*Alignment)(nil),              // 7: denden.upkeep.v1.Alignment
-	(*Answer)(nil),                 // 8: denden.upkeep.v1.Answer
+	(Piece_Kind)(0),                // 1: denden.upkeep.v1.Piece.Kind
+	(PieceVerdict_State)(0),        // 2: denden.upkeep.v1.PieceVerdict.State
+	(*ReviewAlignmentRequest)(nil), // 3: denden.upkeep.v1.ReviewAlignmentRequest
+	(*GatherLandingsRequest)(nil),  // 4: denden.upkeep.v1.GatherLandingsRequest
+	(*Landings)(nil),               // 5: denden.upkeep.v1.Landings
+	(*Question)(nil),               // 6: denden.upkeep.v1.Question
+	(*ShownFile)(nil),              // 7: denden.upkeep.v1.ShownFile
+	(*JudgeAlignmentRequest)(nil),  // 8: denden.upkeep.v1.JudgeAlignmentRequest
+	(*Alignment)(nil),              // 9: denden.upkeep.v1.Alignment
+	(*Answer)(nil),                 // 10: denden.upkeep.v1.Answer
+	(*CheckPiecesRequest)(nil),     // 11: denden.upkeep.v1.CheckPiecesRequest
+	(*GatherPiecesRequest)(nil),    // 12: denden.upkeep.v1.GatherPiecesRequest
+	(*Pieces)(nil),                 // 13: denden.upkeep.v1.Pieces
+	(*Piece)(nil),                  // 14: denden.upkeep.v1.Piece
+	(*Evidence)(nil),               // 15: denden.upkeep.v1.Evidence
+	(*JudgePieceRequest)(nil),      // 16: denden.upkeep.v1.JudgePieceRequest
+	(*PieceVerdicts)(nil),          // 17: denden.upkeep.v1.PieceVerdicts
+	(*PieceVerdict)(nil),           // 18: denden.upkeep.v1.PieceVerdict
 }
 var file_denden_upkeep_v1_upkeep_proto_depIdxs = []int32{
-	4, // 0: denden.upkeep.v1.Landings.questions:type_name -> denden.upkeep.v1.Question
-	5, // 1: denden.upkeep.v1.Landings.files:type_name -> denden.upkeep.v1.ShownFile
-	3, // 2: denden.upkeep.v1.JudgeAlignmentRequest.landings:type_name -> denden.upkeep.v1.Landings
-	8, // 3: denden.upkeep.v1.Alignment.answers:type_name -> denden.upkeep.v1.Answer
-	0, // 4: denden.upkeep.v1.Answer.verdict:type_name -> denden.upkeep.v1.Answer.Verdict
-	1, // 5: denden.upkeep.v1.UpkeepService.ReviewAlignment:input_type -> denden.upkeep.v1.ReviewAlignmentRequest
-	2, // 6: denden.upkeep.v1.UpkeepService.GatherLandings:input_type -> denden.upkeep.v1.GatherLandingsRequest
-	6, // 7: denden.upkeep.v1.UpkeepService.JudgeAlignment:input_type -> denden.upkeep.v1.JudgeAlignmentRequest
-	7, // 8: denden.upkeep.v1.UpkeepService.ReviewAlignment:output_type -> denden.upkeep.v1.Alignment
-	3, // 9: denden.upkeep.v1.UpkeepService.GatherLandings:output_type -> denden.upkeep.v1.Landings
-	7, // 10: denden.upkeep.v1.UpkeepService.JudgeAlignment:output_type -> denden.upkeep.v1.Alignment
-	8, // [8:11] is the sub-list for method output_type
-	5, // [5:8] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	6,  // 0: denden.upkeep.v1.Landings.questions:type_name -> denden.upkeep.v1.Question
+	7,  // 1: denden.upkeep.v1.Landings.files:type_name -> denden.upkeep.v1.ShownFile
+	5,  // 2: denden.upkeep.v1.JudgeAlignmentRequest.landings:type_name -> denden.upkeep.v1.Landings
+	10, // 3: denden.upkeep.v1.Alignment.answers:type_name -> denden.upkeep.v1.Answer
+	0,  // 4: denden.upkeep.v1.Answer.verdict:type_name -> denden.upkeep.v1.Answer.Verdict
+	14, // 5: denden.upkeep.v1.Pieces.pieces:type_name -> denden.upkeep.v1.Piece
+	1,  // 6: denden.upkeep.v1.Piece.kind:type_name -> denden.upkeep.v1.Piece.Kind
+	15, // 7: denden.upkeep.v1.Piece.evidence:type_name -> denden.upkeep.v1.Evidence
+	14, // 8: denden.upkeep.v1.JudgePieceRequest.piece:type_name -> denden.upkeep.v1.Piece
+	18, // 9: denden.upkeep.v1.PieceVerdicts.verdicts:type_name -> denden.upkeep.v1.PieceVerdict
+	2,  // 10: denden.upkeep.v1.PieceVerdict.state:type_name -> denden.upkeep.v1.PieceVerdict.State
+	3,  // 11: denden.upkeep.v1.UpkeepService.ReviewAlignment:input_type -> denden.upkeep.v1.ReviewAlignmentRequest
+	4,  // 12: denden.upkeep.v1.UpkeepService.GatherLandings:input_type -> denden.upkeep.v1.GatherLandingsRequest
+	8,  // 13: denden.upkeep.v1.UpkeepService.JudgeAlignment:input_type -> denden.upkeep.v1.JudgeAlignmentRequest
+	11, // 14: denden.upkeep.v1.UpkeepService.CheckPieces:input_type -> denden.upkeep.v1.CheckPiecesRequest
+	12, // 15: denden.upkeep.v1.UpkeepService.GatherPieces:input_type -> denden.upkeep.v1.GatherPiecesRequest
+	16, // 16: denden.upkeep.v1.UpkeepService.JudgePiece:input_type -> denden.upkeep.v1.JudgePieceRequest
+	9,  // 17: denden.upkeep.v1.UpkeepService.ReviewAlignment:output_type -> denden.upkeep.v1.Alignment
+	5,  // 18: denden.upkeep.v1.UpkeepService.GatherLandings:output_type -> denden.upkeep.v1.Landings
+	9,  // 19: denden.upkeep.v1.UpkeepService.JudgeAlignment:output_type -> denden.upkeep.v1.Alignment
+	17, // 20: denden.upkeep.v1.UpkeepService.CheckPieces:output_type -> denden.upkeep.v1.PieceVerdicts
+	13, // 21: denden.upkeep.v1.UpkeepService.GatherPieces:output_type -> denden.upkeep.v1.Pieces
+	18, // 22: denden.upkeep.v1.UpkeepService.JudgePiece:output_type -> denden.upkeep.v1.PieceVerdict
+	17, // [17:23] is the sub-list for method output_type
+	11, // [11:17] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_denden_upkeep_v1_upkeep_proto_init() }
@@ -663,8 +1320,8 @@ func file_denden_upkeep_v1_upkeep_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_denden_upkeep_v1_upkeep_proto_rawDesc), len(file_denden_upkeep_v1_upkeep_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   8,
+			NumEnums:      3,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

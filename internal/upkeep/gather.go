@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	upkeepv1 "github.com/davecarr1024/denden/gen/denden/upkeep/v1"
 	"github.com/davecarr1024/denden/internal/work"
 	"github.com/davecarr1024/denden/internal/workspace"
@@ -32,6 +33,8 @@ const (
 type Repositories struct {
 	// Local is for tests only, as in workspace.Source.
 	Local string
+	// Tasks is where GatherPieces reads how long it has waited for its repository.
+	Tasks taskv1connect.TaskServiceClient
 }
 
 // Gather returns the program that reads what a judge is shown.

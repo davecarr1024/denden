@@ -258,6 +258,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	routes := map[string][]string{
 		develop.WriteChange.Name: writers, develop.FixChange.Name: writers, propose.DraftProposal.Name: writers, propose.ChooseParts.Name: writers,
 		planning.PickNext.Name: writers, planning.WordChange.Name: writers, upkeep.JudgeAlignment.Name: writers,
+		upkeep.JudgePiece.Name: writers,
 		// The owner is not kept waiting for one plan. Any model may explain a change.
 		judge.ExplainChange.Name: writers,
 	}
@@ -278,7 +279,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 			develop.WriteChange.Name, develop.FixChange.Name, review.SecondOpinion.Name, review.FindDefects.Name,
 			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, propose.ChooseParts.Name, review.AvailableOpinion.Name,
 			judge.JudgeChange.Name, judge.ExplainChange.Name, review.AvailableProjectDefects.Name,
-			planning.PickNext.Name, planning.WordChange.Name, upkeep.JudgeAlignment.Name,
+			planning.PickNext.Name, planning.WordChange.Name, upkeep.JudgeAlignment.Name, upkeep.JudgePiece.Name,
 		},
 		Routes:        routes,
 		StandIns:      standIns,
@@ -470,12 +471,12 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 			// One answer too, so that it fits the same cap.
 			review.AvailableProject(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota),
 			judge.ExplainedBy(judges, cfg.ClaudeQuota).Registered(),
-			planning.Pick(picks, cfg.ClaudeQuota), planning.Word(words, cfg.ClaudeQuota), upkeep.Judge(picks, cfg.ClaudeQuota))...)
+			planning.Pick(picks, cfg.ClaudeQuota), planning.Word(words, cfg.ClaudeQuota), upkeep.Judge(picks, cfg.ClaudeQuota), upkeep.Weigh(picks, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
 			// Apart too: it holds a login, and one login serves one task at a time.
-			reviews, watching, err := reviewing(cfg, readings, log)
+			reviews, watching, err := reviewing(cfg, readings, tasks, log)
 			if err != nil {
 				return err
 			}
@@ -489,7 +490,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 			return err
 		}
 		lessons := develop.Lessons{Items: knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, asWorker)}
-		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(lessons), []work.Implementation{planning.Choose(), upkeep.Review()},
+		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(lessons), []work.Implementation{planning.Choose(), upkeep.Review(), upkeep.Check()},
 			drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, asWorker)))...)
 	default:
 		return fmt.Errorf("%s must be claude or none, not %q", config.Write, cfg.Write)
@@ -634,7 +635,7 @@ func comparing(cfg config.Worker, readings reporting) ([]work.Implementation, er
 
 // reviewing returns how a worker reviews changes, and what keeps the reading of
 // its plan fresh meanwhile.
-func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.Implementation, func(context.Context), error) {
+func reviewing(cfg config.Worker, readings reporting, tasks taskv1connect.TaskServiceClient, log *slog.Logger) ([]work.Implementation, func(context.Context), error) {
 	var reviewer, drafter model.Model
 	var writes []work.Implementation
 	var plan string
@@ -660,13 +661,13 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 		// Codex has been asked for high effort since this revision.
 		revision = ".1"
 		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), judge.By(asked, plan), judge.ExplainedBy(asked, plan).Registered(),
-			planning.Pick(asked, plan), planning.Word(asked, plan), upkeep.Judge(asked, plan))
+			planning.Pick(asked, plan), planning.Word(asked, plan), upkeep.Judge(asked, plan), upkeep.Weigh(asked, plan))
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
 	offers := slices.Concat(review.Implementations(reviewer, plan, review.Repositories{}),
 		propose.Implementations(drafter, plan, propose.Repositories{}), writes,
-		[]work.Implementation{upkeep.Gather(upkeep.Repositories{})})
+		[]work.Implementation{upkeep.Gather(upkeep.Repositories{}), upkeep.Cut(upkeep.Repositories{Tasks: tasks})})
 	for i := range offers {
 		offers[i] = offers[i].Revised(reviewer.Name(), revision)
 	}

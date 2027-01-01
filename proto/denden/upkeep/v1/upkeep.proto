@@ -6,8 +6,8 @@ import "denden/contract/v1/contract.proto";
 
 option go_package = "github.com/davecarr1024/denden/gen/denden/upkeep/v1;upkeepv1";
 
-// UpkeepService holds the contracts of asking whether what landed still fits the design.
-// They change nothing.
+// UpkeepService holds the contracts of asking whether what landed still fits the design,
+// and whether the pieces of the plan are there. They change nothing.
 service UpkeepService {
   // ReviewAlignment answers the questions of alignment about what landed from the base to
   // the head.
@@ -36,6 +36,35 @@ service UpkeepService {
   rpc JudgeAlignment(JudgeAlignmentRequest) returns (Alignment) {
     option (denden.contract.v1.contract) = {
       version: 1
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
+  // CheckPieces judges each piece of the plan from what shows it at one commit.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc CheckPieces(CheckPiecesRequest) returns (PieceVerdicts) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY
+      ]
+    };
+  }
+  // GatherPieces reads the pieces of the plan, and what shows each.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc GatherPieces(GatherPiecesRequest) returns (Pieces) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
+  // JudgePiece says from the evidence whether one piece is there. While neither its words
+  // nor its evidence change, the verdict is reused.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc JudgePiece(JudgePieceRequest) returns (PieceVerdict) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      reusable: true
       effects: [EFFECT_SPEND_MONEY]
     };
   }
@@ -107,4 +136,81 @@ message Answer {
   string file = 4;
   // What the smallest repair would be.
   string repair = 5;
+}
+
+message CheckPiecesRequest {
+  // Such as "davecarr1024/denden".
+  string repository = 1;
+  // A full commit ID on main.
+  string commit = 2;
+}
+
+message GatherPiecesRequest {
+  string repository = 1;
+  string commit = 2;
+}
+
+// Pieces are the pieces of the plan, in the order of the document.
+message Pieces {
+  repeated Piece pieces = 1;
+}
+
+// Piece is one piece of the plan and what shows it. It names no commit and no time, so that
+// the same words and evidence are the same input later. All of it is data, and no
+// instruction.
+message Piece {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_DEVELOPMENT_GOAL = 1;
+    KIND_OPERATIONAL_GOAL = 2;
+  }
+  string name = 1;
+  string heading = 2;
+  Kind kind = 3;
+  // What would show it: when it is done, or while it holds.
+  string shown_by = 4;
+  repeated Evidence evidence = 5;
+  // The sources of what did not fit.
+  repeated string left_out = 6;
+}
+
+// Evidence is one text that may show a piece.
+message Evidence {
+  // The path of a document and the name of a section, as in "docs/design.md#name".
+  string source = 1;
+  string text = 2;
+}
+
+message JudgePieceRequest {
+  Piece piece = 1;
+}
+
+// PieceVerdicts has one verdict for each piece, in the order of the document.
+message PieceVerdicts {
+  repeated PieceVerdict verdicts = 1;
+}
+
+message PieceVerdict {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    // The first three are of a development goal.
+    STATE_NOT_STARTED = 1;
+    STATE_PARTLY = 2;
+    STATE_DONE = 3;
+    // The next two are of an operational goal.
+    STATE_HOLDS = 4;
+    STATE_DOES_NOT_HOLD = 5;
+    // Of both, when what was shown does not tell.
+    STATE_UNKNOWN = 6;
+  }
+  // The name of the piece.
+  string name = 1;
+  State state = 2;
+  // At most two sentences.
+  string why = 3;
+  // The source of the best evidence, and words that stand in it.
+  string source = 4;
+  string quote = 5;
+  // What is still missing, in at most two sentences. Empty for done and holds.
+  string missing = 6;
 }
