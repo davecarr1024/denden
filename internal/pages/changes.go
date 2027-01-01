@@ -106,6 +106,7 @@ type bootstrapPage struct {
 	Goals      goalReading
 	Next       titledReading
 	Lessons    *lessonPart
+	Unchanged  *unchangedPart
 }
 
 // Latest is the rows that the list shows at once, those that changed last.
@@ -168,6 +169,7 @@ func (p pages) bootstrap(ctx context.Context, _ *http.Request) (page, error) {
 	}
 	// Also after the principles, for the same reason.
 	content.Lessons = read.lessons(ctx)
+	content.Unchanged = read.unchanged(ctx, listed)
 	return page{Title: "Bootstrap", ReadAt: listed.ReadAt, Name: "bootstrap", Content: content}, nil
 }
 

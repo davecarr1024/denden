@@ -1,0 +1,8 @@
+{{define "unchanged"}}
+<section id="unchanged">
+{{/* The live script keeps a fold open by a data-fold that begins with "trouble ". */}}<details data-fold="trouble unchanged"><summary><h2>{{.Line}}</h2></summary>
+{{with .Lines}}<ul class="why">{{range .}}<li data-request="{{text .ID}}"><a href="{{link .ID}}">{{text .Name}}</a>, ended {{template "time" .Ended}}<br>{{text .Why}}{{with .Again}}<br><a href="{{link .}}">Asked for again</a>, so it is no longer lost.{{end}}</li>
+{{end}}</ul>
+{{end}}<p class="why">Requests for a change that neither landed nor left a pull request for a person. Cancelled ones are counted and not listed.{{if .Reader}} Only who may act here sees which requests these are.{{end}}</p>
+</details></section>
+{{end}}

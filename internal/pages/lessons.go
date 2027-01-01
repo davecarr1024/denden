@@ -50,6 +50,8 @@ type lessonCache struct {
 	first map[string]time.Time
 	read  map[string]*changev1.Lesson
 	ended map[lessonKey]lessonRequest
+	// unchanged is kept for the requests without a change.
+	unchanged map[lessonKey]unchangedLine
 }
 
 type lessonKey struct {
