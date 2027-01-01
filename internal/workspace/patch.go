@@ -38,6 +38,10 @@ type Rules struct {
 	// Secret, if not empty, may not appear in the patch, in the name of a changed
 	// file, or in its contents before or after. Only the plain string is found.
 	Secret string
+	// EmptyDeletes has Edit and Replace delete a file that has contents in the head
+	// and none at all now, and leave out a new one without any. Both writers set it,
+	// because they cannot delete otherwise. A file of gen/ is the generator's to delete.
+	EmptyDeletes bool
 }
 
 // Generator makes some files of a repository from others.
@@ -231,7 +235,8 @@ func (w *Workspace) unused(rules Rules) error {
 //
 // A .go file outside gen/ that the editor changed or added is formatted as gofmt
 // does, if it parses, and the patch and the rules see the result. The files in
-// the directory stay as the editor left them.
+// the directory stay as the editor left them, but for one that the rules have
+// deleted for being empty.
 //
 // The editor makes the command for the directory, which is also where it runs. It
 // gets only the environment that the command names. If it fails, or a process
@@ -496,8 +501,9 @@ func writeNext(batch *bufio.Reader, target, mode, replacement string, replace bo
 // patch returns the files of the head, as they are written now, as a patch
 // against the base commit.
 func (w *Workspace) patch(ctx context.Context, rules Rules) ([]byte, error) {
-	blobs, err := w.list(ctx, w.head)
-	if err != nil {
+	blobs, headErr := w.list(ctx, w.head)
+	before, baseErr := w.list(ctx, w.base)
+	if err := errors.Join(headErr, baseErr); err != nil {
 		return nil, err
 	}
 	edited, err := w.edited(ctx, blobs)
@@ -512,10 +518,24 @@ func (w *Workspace) patch(ctx context.Context, rules Rules) ([]byte, error) {
 			fmt.Fprintf(&index, "0 %040d\t%s\x00", 0, name)
 		}
 	}
+	empty := blobID(nil)
 	for name, mode := range edited {
 		id, err := w.store(ctx, name, blobs[name].id)
 		if err != nil {
 			return nil, err
+		}
+		// A file that comes back has the mode that it had in the base. No writer
+		// can set it.
+		if _, there := blobs[name]; !there && before[name].mode == programMode {
+			mode = programMode
+		}
+		if rules.EmptyDeletes && id == empty && blobs[name].id != empty && !strings.HasPrefix(name, "gen/") {
+			// Gone from the files too, so that a generator does not read it.
+			// From the workspace, so that the files cannot be a link out of it.
+			if err := removeEdited(w.root, filepath.Join("files", name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return nil, fmt.Errorf("delete an emptied file: %w", withoutPath(err))
+			}
+			mode, id = "0", fmt.Sprintf("%040d", 0)
 		}
 		fmt.Fprintf(&index, "%s %s\t%s\x00", mode, id, name)
 	}
@@ -650,6 +670,17 @@ func readEdited(dir, name string, limit int64) ([]byte, error) {
 		err = errors.New("a file has grown")
 	}
 	return content, err
+}
+
+// removeEdited removes a file below a directory. As readEdited does, it never
+// leaves the directory, whatever was replaced since the file was looked at.
+func removeEdited(dir, name string) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	return root.Remove(name)
 }
 
 // Apply applies a patch to the base commit, writes the resulting files into a

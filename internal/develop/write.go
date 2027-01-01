@@ -118,6 +118,8 @@ func (w Writer) fixChange(ctx context.Context, t *work.Task, in *changev1.FixCha
 	facts["findings"] = findings(in.Findings)
 	if w.Answerer != nil {
 		facts["diff"] = in.Patch.GetDiff()
+	} else {
+		w.addDeleted(in.Patch.GetDiff(), facts)
 	}
 	patch, err := w.edit(ctx, t, in.Patch.GetRequest(), nil, in.Checked.GetHead().GetRepository().GetCommit(), publish.LessonHints(in.Lessons)+fixPrompt, facts)
 	if err != nil {
@@ -127,6 +129,29 @@ func (w Writer) fixChange(ctx context.Context, t *work.Task, in *changev1.FixCha
 		return work.Return(in.Patch)
 	}
 	return work.Return(patch)
+}
+
+// addDeleted gives an editor what a patch deleted, which is not among its files,
+// for it to bring back: each such part of the patch that may be asked and still
+// fits, and the names of the others.
+func (w Writer) addDeleted(diff string, facts map[string]any) {
+	gone := workspace.Deletions([]byte(diff))
+	var shown strings.Builder
+	var leftOut []string
+	for _, name := range slices.Sorted(maps.Keys(gone)) {
+		switch part := gone[name]; {
+		case shown.Len()+len(part) <= materialLimit && w.mayAsk(part):
+			shown.WriteString(part)
+		case w.mayAsk(name):
+			leftOut = append(leftOut, name)
+		}
+	}
+	if shown.Len() > 0 {
+		facts["deleted"] = shown.String()
+	}
+	if len(leftOut) > 0 {
+		facts["deleted_left_out"] = leftOut
+	}
 }
 
 // finding is a finding as the fixer is shown it.
@@ -198,7 +223,7 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 	}
 	defer func() { err = errors.Join(err, files.Close()) }()
 
-	rules := workspace.Rules{Allow: workspace.Allowed(request.GetMayChange()), Secret: w.Login}
+	rules := workspace.Rules{Allow: workspace.Allowed(request.GetMayChange()), Secret: w.Login, EmptyDeletes: true}
 	var diff []byte
 	var answer said
 	if w.Answerer != nil {
@@ -325,8 +350,8 @@ be found exactly once, and must not be a single common line such as a closing
 brace. They are applied in order. Set the other of the two
 to null. Replace pieces of a long file, so that the answer stays small. To add a
 file, return a path that the commit does not have, with its contents and a null
-"replace". Give each path once and leave out unchanged files. You cannot delete
-or rename files.
+"replace". Give each path once and leave out unchanged files. To delete a file,
+return it with "" as its "contents", so that a rename is a deletion and a new file.
 If you cannot do all of what is asked in this way, set edits to null and explain
 what is missing. For a repair, return [] if you have enough information and find
 nothing to fix.
@@ -378,14 +403,25 @@ func material(ctx context.Context, files *workspace.Workspace, head string, requ
 		_, found := slices.BinarySearch(paths, name)
 		return found
 	}
-	repaired := workspace.Paths([]byte(diff))
+	repaired, gone := workspace.Paths([]byte(diff)), workspace.Deletions([]byte(diff))
+	// Of a file that it deletes, the patch is to show all that the base has.
+	for name, part := range gone {
+		content, ok, err := files.File(ctx, request.GetRepository().GetCommit(), name, materialLimit)
+		if err != nil || !ok || !removes(part, content) {
+			return nil, nil, err
+		}
+	}
 	names := slices.Concat(repaired, request.GetMayChange(), lookAt)
 	for _, word := range fileWord.FindAllString(request.GetText(), -1) {
 		names = append(names, strings.TrimSuffix(word, "."))
 	}
 	// A name that the commit does not have may be a file to add, or only a word.
-	// A repair cannot be judged without all of the files that it has so far.
-	names = slices.DeleteFunc(names, func(name string) bool { return !has(name) && !slices.Contains(repaired, name) })
+	// A repair cannot be judged without all of the files that it has so far. Of one
+	// that it deletes, the patch itself shows all that there was.
+	names = slices.DeleteFunc(names, func(name string) bool {
+		_, deleted := gone[name]
+		return !has(name) && (deleted || !slices.Contains(repaired, name))
+	})
 	slices.Sort(names)
 	names = slices.Compact(names)
 	if len(names) > fileLimit {
@@ -415,6 +451,18 @@ func material(ctx context.Context, files *workspace.Workspace, head string, requ
 	}
 	facts["tree"] = slices.DeleteFunc(slices.Clone(paths), func(name string) bool { return strings.HasPrefix(name, "gen/") })
 	return shown, paths, nil
+}
+
+// removes reports whether the part of a patch that deletes a file takes away just
+// this content, as git writes it.
+func removes(part, content string) bool {
+	_, hunk, _ := strings.Cut(part, "\n@@ ")
+	_, lines, _ := strings.Cut(hunk, "\n")
+	var want strings.Builder
+	for line := range strings.Lines(content) {
+		want.WriteString("-" + line)
+	}
+	return strings.ReplaceAll(lines, "\n\\ No newline at end of file\n", "") == want.String()
 }
 
 // testsBeside returns the directories of the Go files shown, and the tests in
@@ -607,9 +655,14 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 		return said{}, nil, unavailable
 	}
 	allow := rules.Allow
+	diff, _ := facts["diff"].(string)
+	gone := workspace.Deletions([]byte(diff))
 	rules.Allow = func(c workspace.Changed) error {
 		// The head itself may have brought a change the fixer never saw.
 		_, seen := shown[c.Path]
+		// What the incoming patch deletes, the writer saw in it, as material checked.
+		_, deleted := gone[c.Path]
+		seen = seen || deleted
 		if _, made := edits[c.Path]; !seen && (!made || !c.Added) && (generator == nil || !generator.Makes(c.Path)) {
 			return &workspace.Refusal{Reason: "the change includes a file outside the material"}
 		}
@@ -617,8 +670,8 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	diff, err := files.Replace(ctx, edits, generator, rules)
-	return answer, diff, err
+	result, err := files.Replace(ctx, edits, generator, rules)
+	return answer, result, err
 }
 
 // lookLimit is the most files that a writer may ask to see.
