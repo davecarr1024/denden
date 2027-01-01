@@ -28,6 +28,10 @@ const (
 	// often is in how many requests something has to go wrong to be a finding. Changes to
 	// the same page can break the same test twice.
 	often = 3
+	// newOften is the same for a failure of a contract that is new since the release.
+	newOften = 2
+	// sinceRelease begins what was last said of such a failure.
+	sinceRelease = "New since the release of commit %s: no older program failed like this in the requests that were looked at.\n"
 	// maxFindings is how many findings a choice is shown.
 	maxFindings = 5
 	// manyTests is how many tests one broken change can fail at once. More say nothing
@@ -51,7 +55,8 @@ var (
 
 // findings says what went wrong, became much dearer or slower, or kept Denden from
 // finishing by itself in several of these requests, which come with the latest first, and
-// which tests failed by chance, and says which findings are certain for that. Repaired
+// which tests failed by chance, and says which findings are certain for that. A failure
+// that came with the release comes sooner, and before all that is not certain. Repaired
 // holds the commit of the last repair of each finding that is on main, and fixed the same
 // with older repairs, for what failed by chance. A request that began without a repair says
 // nothing about it. The tasks of the requests have been looked at.
@@ -90,9 +95,20 @@ func (d Desk) findings(ctx context.Context, main string, requests []*taskv1.Task
 			}
 		}
 	}
-	all := map[string]*planningv1.Finding{}
+	// Every request that was looked at counts here, also one from before a repair.
+	here := map[string]bool{}
+	for _, one := range d.looked {
+		for what, only := range one.here {
+			noteBuild(here, what, only)
+		}
+	}
+	all, fresh := map[string]*planningv1.Finding{}, map[string]bool{}
 	for id, f := range found {
-		if len(f.Requests) >= often {
+		switch {
+		case here[f.What] && len(f.Requests) >= newOften:
+			all[id], fresh[id] = f, true
+			f.Latest = fmt.Sprintf(sinceRelease, d.Commit) + f.Latest
+		case len(f.Requests) >= often:
 			all[id] = f
 		}
 	}
@@ -140,10 +156,13 @@ func (d Desk) findings(ctx context.Context, main string, requests []*taskv1.Task
 		return nil, nil, unknown
 	}
 	rank := func(f *planningv1.Finding) int {
-		if certain[f.Id] {
+		switch {
+		case certain[f.Id]:
 			return 0
+		case fresh[f.Id]:
+			return 1
 		}
-		return 1
+		return 2
 	}
 	return slices.SortedFunc(maps.Values(all), func(a, b *planningv1.Finding) int {
 		return cmp.Or(cmp.Compare(rank(a), rank(b)), cmp.Compare(len(b.Requests), len(a.Requests)), cmp.Compare(a.Id, b.Id))
@@ -336,7 +355,7 @@ func wrong(t *taskv1.Task) map[string]string {
 		return all // It is found in the task that caused it, or a person wanted it.
 	}
 	failed := func(explanation string) {
-		all[strings.TrimPrefix(t.Contract, "denden.")+" failed: "+cause(explanation)] = short(explanation)
+		all[failedAs(t.Contract, explanation)] = short(explanation)
 	}
 	for _, a := range t.Attempts {
 		if a.State == taskv1.AttemptState_ATTEMPT_STATE_FAILED {
@@ -347,6 +366,18 @@ func wrong(t *taskv1.Task) map[string]string {
 		failed(f.Explanation)
 	}
 	return all
+}
+
+// failedAs says what went wrong where a task of this contract failed with this explanation.
+func failedAs(contract, explanation string) string {
+	return strings.TrimPrefix(contract, "denden.") + " failed: " + cause(explanation)
+}
+
+// noteBuild keeps for each failure whether all that was noted of it ran in the program of
+// the desk's commit. An attempt whose build is missing or unknown did not.
+func noteBuild(all map[string]bool, what string, here bool) {
+	before, noted := all[what]
+	all[what] = here && (before || !noted)
 }
 
 // failedTests returns where a check's log last says of each test that it failed. It says

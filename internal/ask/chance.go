@@ -34,6 +34,8 @@ type looked struct {
 	// wrong says for each task what went wrong in it.
 	wrong   []map[string]string
 	chances []chance
+	// here is as noteBuild leaves it, for the failed attempts of all its tasks.
+	here map[string]bool
 }
 
 // chance is a test that failed by chance.
@@ -57,11 +59,16 @@ func (d Desk) lookAt(ctx context.Context, request string) (looked, error) {
 	if err != nil {
 		return looked{}, err
 	}
-	found := looked{}
+	found := looked{here: map[string]bool{}}
 	passed := map[string]time.Time{}
 	var failed []*changev1.Checked
 	for _, t := range listed.Msg.Tasks {
 		found.wrong = append(found.wrong, wrong(t))
+		for _, a := range t.Attempts {
+			if a.State == taskv1.AttemptState_ATTEMPT_STATE_FAILED {
+				noteBuild(found.here, failedAs(t.Contract, a.Explanation), a.Build == d.Commit)
+			}
+		}
 		checked := &changev1.Checked{}
 		if !returned(t, checked) {
 			continue
