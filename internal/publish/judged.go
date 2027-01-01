@@ -72,7 +72,7 @@ func (p Publisher) unjudged(ctx context.Context, t *work.Task, made commit, need
 }
 
 // cleared says whose model cleared a change for landing, and why, or nothing if a rule could
-// approve it.
+// approve it or the model did not say yes, such as for a commit that a person landed.
 func (p Publisher) cleared(ctx context.Context, t *work.Task, made commit, in *changev1.LandChangeRequest) (string, error) {
 	standards, needs, _, err := p.standards(ctx, made, in.Patch)
 	if err != nil || !judgeable(standards, needs) {
@@ -80,7 +80,7 @@ func (p Publisher) cleared(ctx context.Context, t *work.Task, made commit, in *c
 	}
 	first, second, err := p.opinions(ctx, t, made, in)
 	one, judgedErr := p.judgment(ctx, t, in.Patch, needs, first, second)
-	if err := errors.Join(err, judgedErr); err != nil || one == nil {
+	if err := errors.Join(err, judgedErr); err != nil || one == nil || one.said.Answer != changev1.Judgment_ANSWER_YES {
 		return "", err
 	}
 	return provider(one.task) + ": " + one.said.Reason, nil
