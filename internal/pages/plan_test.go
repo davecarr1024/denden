@@ -62,7 +62,7 @@ func TestThePlanIsShownRowByRow(t *testing.T) {
 	inOrder(t, body, `<section id="plan">`, `<section id="now">`, `<section id="next">`)
 	part := planOf(t, body)
 	inOrder(t, part,
-		`<details data-fold="plan"><summary><h2><a href="/plan">The plan</a></h2></summary>`,
+		`<details data-fold="plan"><summary><h2>The plan</h2></summary>`,
 		"<p>1 of 4 rows is known to have something under way. It is not known for 1 row that docs/standing.md does not list. 1 more row is listed only in docs/standing.md, and not counted.</p>",
 		`<li value="1"><details data-fold="plan 1"><summary>What is in review <span class="why">— Under way: the trial</span></summary>`,
 		`<p class="why">To deliver</p><p>A task ends once for &lt;good&gt;.</p>`,
