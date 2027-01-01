@@ -24,6 +24,7 @@ import (
 	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/planning"
+	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/plans/readingage"
 	"github.com/davecarr1024/denden/internal/show"
 	"github.com/davecarr1024/denden/internal/task"
@@ -80,6 +81,8 @@ type chosenPart struct {
 	// stopped, a plan of the writers is used up, or it cannot be read how many of
 	// its changes wait.
 	Unsaid bool
+	// Short says that, by plans.Short, its own work waits for the model plans.
+	Short bool
 }
 
 // whyIdle reads why nothing runs. done are the ended requests that the map has
@@ -90,9 +93,12 @@ func (p pages) whyIdle(ctx context.Context, done []request) *whyNothing {
 	// As the box itself: a proposal is about the commit that the server was built
 	// from, and a reader can send nothing.
 	why := &whyNothing{Last: lastOfDone(done), Box: build.Commit() != build.Unknown && !authority.Reader(ctx)}
-	p.whyNoMore(ctx, why)
+	short := p.whyNoMore(ctx, why)
 	if daily := approval.Daily(denden.Project); daily > 0 {
 		why.Chosen = p.chose(ctx, daily)
+	}
+	if why.Chosen != nil {
+		why.Chosen.Short = short
 	}
 	if why.Chosen != nil && (why.Stopped || why.StopUnread || why.Used != nil) {
 		why.Chosen.Unsaid = true
@@ -126,11 +132,12 @@ func lastOfDone(done []request) *lastDone {
 
 // whyNoMore sets the first reason that holds why nothing follows. Nothing is open,
 // or the map would show it, so the last reason is that nobody has asked. If it
-// cannot be read whether Denden is stopped, no reason is given.
-func (p pages) whyNoMore(ctx context.Context, why *whyNothing) {
+// cannot be read whether Denden is stopped, no reason is given. short is what
+// plans.Short says of the readings, and false if they were not read.
+func (p pages) whyNoMore(ctx context.Context, why *whyNothing) (short bool) {
 	if p.Stopping == nil {
-		why.Used, why.PlansUnread = p.usedUp(ctx)
-		return
+		why.Used, short, why.PlansUnread = p.usedUp(ctx)
+		return short
 	}
 	stopped, since, err := p.Stopping(ctx)
 	switch {
@@ -141,20 +148,23 @@ func (p pages) whyNoMore(ctx context.Context, why *whyNothing) {
 	case stopped:
 		why.Stopped, why.Since = true, wholeMinute(since)
 	default:
-		why.Used, why.PlansUnread = p.usedUp(ctx)
+		why.Used, short, why.PlansUnread = p.usedUp(ctx)
 	}
+	return short
 }
 
 // usedUp is the window of a plan that keeps the writers from work, as the table
 // of the plans shows it, or nil. The writers draw on Claude's plan, and may be
 // routed to Codex's, so neither is said to be used up while a recent reading of
-// the other has room. unread says that the readings cannot be read.
-func (p pages) usedUp(ctx context.Context) (window *show.PlanRow, unread bool) {
+// the other has room. short is what plans.Short says of the same readings, and
+// unread says that they cannot be read.
+func (p pages) usedUp(ctx context.Context) (window *show.PlanRow, short, unread bool) {
 	response, err := p.Plans.ListReadings(ctx, connect.NewRequest(&planv1.ListReadingsRequest{}))
 	if err != nil {
 		p.log.ErrorContext(ctx, "the plans' readings could not be read", "code", connect.CodeOf(err))
-		return nil, true
+		return nil, false, true
 	}
+	short = plans.Short(response.Msg)
 	rows := show.Plans(response.Msg)
 	recent := map[string]bool{}
 	// Of each plan, the used-up window that resets last, and when it does.
@@ -178,11 +188,11 @@ func (p pages) usedUp(ctx context.Context) (window *show.PlanRow, unread bool) {
 	other, codexUsed := used[codex]
 	switch {
 	case !claudeUsed || !codexUsed && recent[codex]:
-		return nil, false
+		return nil, short, false
 	case codexUsed && resets[codex].Before(resets[claude]):
-		return &other, false
+		return &other, short, false
 	}
-	return &first, false
+	return &first, short, false
 }
 
 // chose reads the latest choices of next work and the changes that came of them,
