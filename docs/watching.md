@@ -439,8 +439,8 @@ Code: `internal/pages/tables.go`, `internal/pages/tables.html`, `internal/show`.
   retry times. The scheduler can still try another eligible plan.
   If the reason is not known, the page says so.
 - **Old facts.** A visible page asks again every two seconds. If no answer comes for a
-  few seconds, or the page was hidden, it says that its facts are old and puts out every
-  light until it has new ones.
+  few seconds, or the page was hidden, it says that its facts are old and from what time,
+  with the date if that was not today, and puts out every light until it has new ones.
 
 What keeps the pages safe is [in the design](design.md#watching).
 

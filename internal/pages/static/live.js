@@ -30,12 +30,30 @@ let hidings = 0; // How often the page was hidden. Clocks can be set back.
 let asking = false;
 let timer;
 
+// Says that the facts are old and since when, with the date if that was not today,
+// or takes that away. Only what differs is written, so that a screen reader is not
+// told the same again.
+function sayOld() {
+  const at = new Date(current);
+  const date = at.toDateString() === new Date(Date.now()).toDateString() ? {} :
+    { year: "numeric", month: "numeric", day: "numeric" };
+  const time = at.toLocaleString([], { ...date, hour: "numeric", minute: "2-digit" });
+  const say = (node, text) => {
+    if (node.textContent !== text) node.textContent = text;
+  };
+  say(document.getElementById("old"), dark ? `These facts are old: they are from ${time}.` : "");
+  // The sentences of the world, and its line in the bar.
+  for (const node of document.querySelectorAll("[data-since]")) say(node, dark ? `, from ${time}` : "");
+}
+
 function old(is) {
-  if (dark === is) return;
-  dark = is;
-  document.body.classList.toggle("old", is);
-  if (is) document.dispatchEvent(new Event("stale"));
-  document.getElementById("old").textContent = is ? "These facts are old." : "";
+  if (dark !== is) {
+    dark = is;
+    document.body.classList.toggle("old", is);
+    if (is) document.dispatchEvent(new Event("stale"));
+  }
+  // Also when nothing turned: the day may have ended, and new content names no time yet.
+  sayOld();
 }
 
 function checkAge() {
