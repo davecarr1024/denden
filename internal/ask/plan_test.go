@@ -279,6 +279,35 @@ func TestTheDeskStartsWhatWasChosenAndThenHasTheNextChosen(t *testing.T) {
 	p.chosen(4)
 }
 
+// A text without such a line stays as it was, as the test above shows.
+func TestAChosenChangeKeepsOnlyTheLinesThatCanBeChecked(t *testing.T) {
+	t.Parallel()
+	const (
+		succeeds = "Shows: denden.change.v1.ChangeService.WriteChange succeeds"
+		ends     = `Shows: "the bell is stuck" ends`
+	)
+	p := plan(t, 3)
+	p.work(work.Implement(planning.ChooseNext, "fake", "1", func(context.Context, *work.Task, *planningv1.ChooseNextRequest) (work.Result[*planningv1.Choice], error) {
+		return work.Return(&planningv1.Choice{
+			Pick: &planningv1.Pick{Reason: "It is first.", Piece: &planningv1.Piece{Aim: "It rings.", Path: "docs/roadmap.md", Words: "It rings when asked."}},
+			Change: &proposalv1.Step{Title: "Ring", Text: strings.Join([]string{
+				"Do it.", succeeds, "Shows: it works", ends, `Shows: "too short" ends`,
+				"Shows: denden.change.v1.ChangeService.Nothing succeeds", "Then rest.",
+			}, "\n")},
+		})
+	}))
+	p.plans(p.hub.Base)
+
+	asked := &changev1.DevelopChangeRequest{}
+	if err := p.changes(1)[0].Input.UnmarshalTo(asked); err != nil {
+		t.Fatal(err)
+	}
+	want := "Ring\n\nDo it.\n" + succeeds + "\n" + ends + "\nThen rest.\n\nDenden chose this from docs/roadmap.md, which says:\nIt rings when asked."
+	if asked.Request.Text != want {
+		t.Errorf("asked for %q, want %q", asked.Request.Text, want)
+	}
+}
+
 func TestOnlySoManyChangesAreStartedInADay(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 1)

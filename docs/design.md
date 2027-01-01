@@ -1961,7 +1961,8 @@ proposals to the owner go on, and the log says once when the wait begins.
 4. **Word.** A title that an earlier request had is refused, and so is a request that may change
    a file in a folder holding the rules for writing, publishing and asking. The request also
    asks to take a piece of the plan out of [where things stand](standing.md), so that it is not
-   picked again.
+   picked again, and can say [what will show that it works](#asking-on-github), in a line that
+   the publisher takes out before it starts the change if it could not check it.
 
 The choice's contract cannot check the quote, so the publisher looks it up on `main` before it
 starts the request [like any other](#developing-a-change), capped at 10 dollars. A choice is
