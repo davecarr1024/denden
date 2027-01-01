@@ -332,6 +332,8 @@ type request struct {
 	// Branch is the branch of the plan, counted from 1, that it was chosen from,
 	// or 0. Only the map asks for it.
 	Branch int
+	// Unplaced says that it is known to have no recorded place in the plan.
+	Unplaced bool
 	counts
 }
 
@@ -444,6 +446,11 @@ type world struct {
 	Body []planRow
 	// Unstated says that what is under way on those branches is not known.
 	Unstated bool
+	// Goal is the goal of the project, as its document words it. Open counts the
+	// requests that are not over, Unplaced those of them with no recorded place
+	// in the plan, and Unknown those whose place is not known.
+	Goal                    []goalEntry
+	Open, Unplaced, Unknown int
 	counts
 }
 
@@ -549,7 +556,7 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 		content.Why = p.whyIdle(ctx, shown.Done)
 	}
 	// Read last, so that nothing else waits for it.
-	content.Body, content.Unstated = p.projectBody(ctx, content.Regions)
+	p.projectBody(ctx, &content)
 	made.Name, made.Content = "world", content
 	made.Title += " · World"
 	return made, nil
