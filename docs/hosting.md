@@ -35,7 +35,8 @@ that is an `e2-medium` in a region near you:
 2. Optionally, make a [fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new)
    for this repository alone, with only **Deployments: Read and write**. With it the
    server says on GitHub what it runs, how long each part of an upgrade took, how big
-   the data and its largest tables are, and why a deployment failed.
+   the data and its largest tables are, how much the records of tasks hold, and why a
+   deployment failed.
 3. Open a terminal on the server (**SSH** in the console) and run:
 
    ```sh

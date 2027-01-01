@@ -81,6 +81,7 @@ commands:
   migrate      bring the database schema up to date
   healthcheck  ask the local service whether it is ready
   preflight    check that this version can go on with every stored task
+  sizes        say how much the records of tasks hold, for scripts/den.sh
   stop         let no work start, on Den's own machine
   start        let work start again after a stop, on Den's own machine
   version      print the commit this program was built from
@@ -150,8 +151,11 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 		"migrate":         migrate,
 		"healthcheck":     healthcheck,
 		"preflight":       preflight,
-		"start":           startAgain,
-		"stop":            stopHere,
+		"sizes": func(ctx context.Context, getenv func(string) string, _ *slog.Logger) error {
+			return taskSizes(ctx, getenv, out)
+		},
+		"start": startAgain,
+		"stop":  stopHere,
 	}
 	// It reads no settings, so it works where nothing is set up.
 	if len(args) == 1 && args[0] == "version" {
@@ -807,6 +811,25 @@ func preflight(ctx context.Context, getenv func(string) string, _ *slog.Logger) 
 	}
 	defer pool.Close()
 	return scheduler.Preflight(ctx, pool)
+}
+
+// taskSizes writes one line on how much the records of tasks hold.
+func taskSizes(ctx context.Context, getenv func(string) string, out io.Writer) error {
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	line, err := scheduler.TaskSizes(ctx, pool)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(out, line)
+	return err
 }
 
 // healthcheck lets a container without a shell or curl check itself.
