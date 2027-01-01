@@ -101,6 +101,7 @@ type bootstrapPage struct {
 	Pace       *paceSection
 	Help       helpBoard
 	Principles principlesPart
+	Plan       planBoard
 	Now        nowPart
 	Goals      goalReading
 	Next       titledReading
@@ -156,6 +157,7 @@ func (p pages) bootstrap(ctx context.Context, _ *http.Request) (page, error) {
 	defer cancel()
 	content.Goals = p.goals(documents)
 	content.Next = p.next(documents)
+	content.Plan = p.plan(documents)
 	// Last, so that it counts all that was read.
 	content.Principles = p.principlesOf(documents, read, listed)
 	// After the principles, which count only what the rest of the page reads.
