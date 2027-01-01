@@ -17,11 +17,14 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	contractv1 "github.com/davecarr1024/denden/gen/denden/contract/v1"
+	"github.com/davecarr1024/denden/internal/work"
 )
 
 // App gets tokens for one installation of a GitHub App. A token is limited to
-// one repository and to the permissions that publishing needs, whatever else
-// the App was granted.
+// one repository and to what the contract of the attempt that asks for it permits,
+// whatever else the App was granted.
 type App struct {
 	HTTP *http.Client
 	API  string
@@ -32,14 +35,32 @@ type App struct {
 	Key        *rsa.PrivateKey
 	Now        func() time.Time
 
-	mu      sync.Mutex
-	token   string
+	mu sync.Mutex
+	// kept has the last token for each access.
+	kept map[access]token
+}
+
+type token struct {
+	text    string
 	expires time.Time
 }
 
-// Permissions are what a token may do. None of them reaches workflow files or
-// settings.
-var Permissions = map[string]string{"contents": "write", "pull_requests": "write", "actions": "read"}
+// access says what a token may write. It may read contents, pull requests, and runs of
+// workflows, and never reaches workflow files or settings.
+type access struct{ contents, pulls bool }
+
+// accessOf returns what the contract of the attempt that a context belongs to permits. What
+// runs outside of an attempt answers requests, so it may comment, but change no contents.
+func accessOf(ctx context.Context) access {
+	publishes, inside := work.Permits(ctx, contractv1.Effect_EFFECT_PUBLISH_CHANGE)
+	lands, _ := work.Permits(ctx, contractv1.Effect_EFFECT_LAND_CHANGE)
+	return access{contents: publishes || lands, pulls: publishes || !inside}
+}
+
+func (a access) permissions() map[string]string {
+	may := map[bool]string{false: "read", true: "write"}
+	return map[string]string{"contents": may[a.contents], "pull_requests": may[a.pulls], "actions": "read"}
+}
 
 // ParseKey reads the private key that GitHub gives for an App. Its errors do
 // not repeat any of it.
@@ -59,13 +80,15 @@ func ParseKey(text []byte) (*rsa.PrivateKey, error) {
 	return key, nil
 }
 
-// Token returns a token that lasts for at least five more minutes.
+// Token returns a token that lasts for at least five more minutes. With it, GitHub itself
+// refuses what the contract of the attempt that the context belongs to does not permit.
 func (a *App) Token(ctx context.Context) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	now := a.Now()
-	if a.expires.Sub(now) > 5*time.Minute {
-		return a.token, nil
+	allowed := accessOf(ctx)
+	if kept := a.kept[allowed]; kept.expires.Sub(now) > 5*time.Minute {
+		return kept.text, nil
 	}
 	signed, err := a.sign(now)
 	if err != nil {
@@ -73,7 +96,7 @@ func (a *App) Token(ctx context.Context) (string, error) {
 	}
 	path := "/app/installations/" + strconv.FormatInt(a.Installation, 10) + "/access_tokens"
 	response, err := send(ctx, a.HTTP, http.MethodPost, a.API, path, signed, map[string]any{
-		"repositories": []string{a.Repository}, "permissions": Permissions,
+		"repositories": []string{a.Repository}, "permissions": allowed.permissions(),
 	})
 	if err != nil {
 		return "", err
@@ -86,8 +109,11 @@ func (a *App) Token(ctx context.Context) (string, error) {
 	if err := json.NewDecoder(io.LimitReader(response.Body, maxAnswer)).Decode(&answer); err != nil || answer.Token == "" {
 		return "", errors.New("GitHub gave no token for the App")
 	}
-	a.token, a.expires = answer.Token, answer.Expires
-	return a.token, nil
+	if a.kept == nil {
+		a.kept = map[access]token{}
+	}
+	a.kept[allowed] = token{answer.Token, answer.Expires}
+	return answer.Token, nil
 }
 
 // Login returns the account name that the App comments under.

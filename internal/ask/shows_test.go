@@ -20,6 +20,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
 )
 
@@ -311,7 +312,7 @@ func TestShowsWaitsUntilTheChangeIsOnMain(t *testing.T) {
 	s.asked(shownSucceeds)
 	// The change is left to a person, and its pull request is open.
 	head, hub := s.hub.Aside(), s.hub.Client()
-	if err := hub.CreateBranch(t.Context(), "topic", head); err != nil {
+	if err := hub.CreateBranch(githubtest.As(t.Context(), publish.PublishChange.Name, publish.PublishChange.Version), "topic", head); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := hub.CreatePull(t.Context(), "topic", "main", "Ring", ""); err != nil {

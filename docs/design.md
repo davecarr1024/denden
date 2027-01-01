@@ -726,6 +726,13 @@ takes over one worker can do the work of its kind, and no more:
   pass by itself, so a task that gets one fails and says so. The check is made
   just before the write, so an attempt may still end in between. It does not say which item an
   attempt may write.
+- **GitHub checks it too.** Each token that the publisher asks the App for reads contents, pull
+  requests, and workflow runs, and writes only what the contract of the attempt declares:
+  branches and pull requests with `EFFECT_PUBLISH_CHANGE`, and contents alone with
+  `EFFECT_LAND_CHANGE`. So GitHub itself refuses the rest. What the publisher does outside of
+  attempts, such as answering comments, may write to pull requests and change no contents.
+  For GitHub, moving `main` is the same permission as making a branch, so the publisher's
+  client asks for `EFFECT_LAND_CHANGE` before it moves `main`. Code: `internal/github`.
 - Whoever shows the server's secret can do the work of all. That is how development works,
   where every worker has it, and also Claude as a reviewer or for comparing, which Den does not
   run. A worker of an earlier version still has it, and may finish.
@@ -1509,8 +1516,7 @@ Code: `internal/review`, `internal/scheduler`.
 
 A publisher is a worker of its own, started with `denden publisher`. It alone holds
 the private key of a GitHub App, serves one repository, and asks the App for tokens
-limited to that repository and to writing contents and pull requests and reading
-workflow runs. For Denden it also offers [document reconciliation](knowledge-sync.md).
+limited to that repository and to what the work at hand [may do](#who-may-do-what). For Denden it also offers [document reconciliation](knowledge-sync.md).
 
 - `UpdateChange` returns a patch against the newest `main`, in the form that git writes
   there. If that has not moved, the patch stays as it is. The task fails if `main` has all

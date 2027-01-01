@@ -288,7 +288,7 @@ func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 			branches := o.hub.Branches()
 			for name, commit := range branches {
 				if strings.HasPrefix(name, "presubmit/") {
-					if err := o.hub.Client().CreateBranch(t.Context(), "presubmit/other", commit); err != nil {
+					if err := o.hub.Client().CreateBranch(checking(t), "presubmit/other", commit); err != nil {
 						t.Error(err)
 					}
 				}
