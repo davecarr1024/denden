@@ -1677,179 +1677,145 @@ looks again. An answer can appear twice if GitHub shows the first one late.
 <a name="proposals"></a>
 ## Proposals
 
-[The plan](roadmap.md#who-decides-what-is-built) says what needs a proposal. `Propose`
-takes a repository at a commit, and a request or none. A request written at the top of
-[a page](watching.md) becomes one for this project at the commit that the server was built
-from, with a cap of 2 dollars; a server that does not know its commit takes none. Requests are text
-only, and [photos](ideas.md#projects-that-are-not-code) are an idea. A request from the box
-also carries [the page it was written on](watching.md), which whoever drafts the proposal is
-shown as data: it is context, and gives no permission. Its steps are tasks:
+[The plan](roadmap.md#who-decides-what-is-built) says what needs a proposal. `Propose` takes a
+repository at a commit, and a request or none. A request from the top of [a page](watching.md)
+is for this project at the server's commit, with a cap of 2 dollars; a server that does not
+know its commit takes none. Requests are text only; [photos](ideas.md#projects-that-are-not-code)
+are an idea. Whoever drafts is shown [the page it was written on](watching.md) as data: context,
+not permission.
 
-1. **Gather** the documents that say what the project is for and what is decided, and the
-   names of all files.
-2. **Choose what to read.** A document of more than 16 KiB is not read whole, because the
-   documents grow and what an answer may cost does not. A model sees their headings and names the parts that this
-   proposal needs, and a program keeps those in their places, up to 100 KiB, and names the
-   ones that it leaves out. Claude reserves at most 1 dollar for the choice.
-3. **Draft.** The scheduler [chooses the plan as for writing a change](#choosing-an-implementation).
-   Claude reserves at most 1 dollar for a draft. The model writes what a person would gain, why now, what speaks against it, the
-   risk, what is left for a person, and one to five changes in order, each worded so that
-   the writer can start from it. A program sets what each change may count, at most 12
-   dollars. The model reads what an earlier proposal was answered.
-4. **Brief.** A program lays that out for a person, as above.
-5. **Decide,** which a person does.
-6. **Follow up.** Yes or no ends it. Asking to be told more, or a text, goes back to the
-   model with all that was said. Putting it off asks the same again as a new question, which
-   comes last in the list. After twelve questions without a decision it ends as not approved.
+A document of more than 16 KiB is not read whole: a model picks parts by their headings, up to
+100 KiB, and the ones left out are named. The draft, on a plan
+[chosen as for writing a change](#choosing-an-implementation), has one to five changes, each
+allowed at most 12 dollars. Claude reserves at most 1 dollar for picking parts and 1 for a
+draft. The model reads what an earlier proposal was answered. A person decides: yes or no ends
+it, asking for more or a text goes back to the model, and putting it off asks again as a new
+question, last in the list. After twelve questions without a decision it ends as not approved.
 
-**Denden may ask instead of guessing.** If there is a request and the model cannot tell what
-is meant, because two readings would lead to different work or none makes sense, the draft is
-one short question and nothing else. The page shows it with the words of the request, and the
-one option is to drop it. An answer in words goes back to the model with the question, and
-dropping it ends the request as not approved. A question is never approved, so it starts
-nothing.
+**Denden may ask instead of guessing.** If a request could mean different work, or makes no
+sense, the draft is one short question, and the one option is to drop it. An answer in words
+goes back to the model, and dropping it ends the request as not approved. A question is never
+approved, so it starts nothing.
 
-**A yes starts the changes,** however long ago the proposal was asked for, and wherever.
-The publisher starts each as a request of its own once the last is on `main`, and stops at
-the first that does not get there. A step that ended without a pull request, but with a
-checked version, still gets there if a person lands that version. The publisher waits for that
-for 24 hours after the step ended, by the database's clock, and says nothing meanwhile. Then it
-says that the steps after it are not started. It starts none of them later either, even if the
-version is on `main` by then, because somebody may have asked for them in another way. The key of each follows from the proposal's, so none
-starts twice, and a task of that name that asks for something else stops it too. A proposal
-for another repository is left to whoever serves that one. What the
-person wrote beside the yes goes into each request, and so into its pull request, which is
-public. Before that the publisher checks the proposal itself, because a worker says what was
-decided: at most five changes, at most 12 dollars for each. A yes opens nothing else: each
-change is checked and reviewed, and lands or waits for a person,
-[like any other](#landing-ordinary-changes). Once the publisher has seen on `main` a step that
-was left to a person, it does not ask GitHub about that step again until it restarts, and then
-once more. The publisher looks at the 200 requests that
-changed last. An approval that waits behind that many for a person to land something would
-be forgotten.
+<a name="a-yes-starts-the-changes"></a>
+### A Yes Starts The Changes
+
+A yes starts the changes, however old the proposal and wherever it was asked for. The publisher
+starts each as its own request once the last is on `main`, and stops at the first that does not
+get there. If a step
+ended with a checked version but no pull request, the publisher silently waits 24 hours after
+it ended, by the database's clock, for a person to land that version. Then it says that the
+later steps are not started, and never starts them, because somebody may have asked for them
+another way.
+
+No step starts twice, and a task of its name that asks for something else stops it. A proposal
+for another repository is left to whoever serves that one. What the person wrote beside the yes
+goes into each request, and so into its public pull request. Because a worker says what was
+decided, the publisher checks: at most five changes, at most 12 dollars each. A yes opens
+nothing else: each change is checked, reviewed, and lands or waits for a person
+[like any other](#landing-ordinary-changes). Once the publisher has seen a hand-landed step on
+`main`, it asks GitHub about it again only once after each restart. It looks at the 200
+requests that changed last, so an approval waiting behind that many would be forgotten.
 
 <a name="choosing-what-comes-next"></a>
 ### Choosing What Comes Next
 
-If the project allows it, the publisher also starts work of its own accord, so that Denden goes
-on with the plan while nobody asks for anything. `.denden/project.json` says how much:
-`"planning": {"daily": 3}` lets it start three changes in 24 hours, and without that it starts none.
+`"planning": {"daily": 3}` in `.denden/project.json` lets the publisher start three changes of
+its own accord in 24 hours; without it, none. It asks for a choice only when at most one other
+change goes on and nothing that it chose does; a waiting proposal does not count, a change
+waiting for the owner's answer does. It asks at most once an hour, and in the last 24 hours, by
+the database's clock, at most once more than it may start changes. The setting is that of the
+publisher's commit, and a program built from none starts nothing. The choice, the plan it reads
+and its change start from the current `main`, even if Den is behind.
 
-It looks for work only when at most one other change goes on, so that a writer is free, and when
-nothing that it chose goes on. Den may be some changes behind `main`: the choice, the plan that
-it reads and its change start from the commit that is on `main` then. A proposal that waits does not
-count, but a change that waits for the owner's answer does. Then it asks for a choice, at most
-once in an hour, and in a day at most once more than it may start changes. A day is the
-last 24 hours by the database's clock. The setting is that of the commit that the publisher was
-built from, and a program that was built from no commit starts nothing:
+1. **Record.** The choice gets what became of the last 25 changes, and the titles of this
+   repository's open pull requests, not a stranger's, which would let them steer it. The choice
+   becomes public, so it sees the words only of requests from a GitHub comment or from Denden
+   itself. Of others, such as from the box, it gets the title once there is a pull request, and
+   otherwise only that it failed. If three changes that Denden chose wait for a person, it asks
+   for nothing. A public request without a pull request counts as done if a person landed its
+   last version on `main`. The same holds for changes that go on.
+2. **Findings.** A test that failed GitHub's check, or a way a task failed, in three of those 25
+   requests whose words were public is a finding. The choice sees the five most frequent, with
+   what was said the last time. More than five tests failing at once are left out, as one broken change explains them. Once a
+   repair is on `main`, only requests that began with it count.
 
-1. **Record.** The publisher gives the choice what became of the last 25 changes, and the titles
-   of the open pull requests from this repository. A stranger's would let them steer the choice.
-   The choice becomes public. So it is shown the words only of requests whose recorded origin is a
-   comment on GitHub, or Denden itself. Of any other, such as one from the box, it is told the
-   title once there is a pull request, and otherwise only that it failed. If three changes
-   that Denden chose wait for a person, it asks for nothing. A public request that ended without
-   a pull request counts as done if its last version is on `main` all the same, because a person
-   landed it. The same rules hold for what it is told of a change that goes on.
-2. **Findings.** From the tasks of those of the 25 whose words were public, a program collects
-   what went wrong: each test that failed GitHub's check, and each way in which a task failed,
-   without what differs from one time to the next. What went wrong in three requests is a
-   finding, and the choice is shown the five most frequent, with what was said the last time. If more than five
-   tests failed at once, one broken change explains that, so it is left out. Once a repair is
-   on `main`, only requests that began with it count.
+   A test that failed the check on a commit that then passed it, within one request, fails by
+   chance. Once is enough, and these come first. They come from public finished requests among
+   the 200 that changed last, and are kept three days from the passing check, by the database's
+   clock. One counts only while the request's last version is on `main`, the package the log
+   names still has the test in a `_test.go` file, that file is unchanged since it failed, and no
+   repair of it is on `main` since. Repairs older than the 25 changes then count too. What was
+   found in a finished request's tasks is remembered until a restart.
+3. **Pick.** A model picks one piece from [where things stand](standing.md), the roadmap and the
+   decisions, or says that nothing fits. It has to quote the words that decide on the piece; a
+   quote that the roadmap or that page does not hold, or on which work failed twice among those
+   changes, is refused. It can instead name a finding to repair, before the plan, if it still
+   wastes work, adds no feature, and makes no test check less. After two repairs, on `main` or
+   not, a finding is not taken again. If it is still there, the publisher asks once for a
+   [proposal](#proposals) on it, capped at 5 dollars, for the owner to decide: at most once a
+   day, and not while another proposal goes on or a repair waits to be landed.
+4. **Word.** A title that an earlier request had is refused, and so is a request that may change
+   a file in a folder holding the rules for writing, publishing and asking. The request also
+   asks to take a piece of the plan out of [where things stand](standing.md), so that it is not
+   picked again.
 
-   A test that failed GitHub's check on a commit that then passed it, within one request, fails
-   by chance. Once is enough for that, and such findings come first. The program looks for them in
-   the public finished requests among the 200 that changed last, and keeps them for three days
-   from the passing check, by the database's clock. It is such a finding only while the request's
-   last version is on `main`, the package that the log names still has the test there in a
-   `_test.go` file, that file is as it was in the version that failed, and no repair of it is on
-   `main` since. Repairs older than the 25 changes then count too, and are told to the choice.
-   What the program found in the tasks of a finished request it remembers until it restarts.
-3. **Pick.** A model reads [where things stand](standing.md), the roadmap, and the decisions, and
-   picks one piece or says that nothing fits. It has to quote the words that decide on the piece,
-   and the contract refuses a quote that the roadmap or that page does not hold, and words on
-   which work failed twice among those changes. Instead of a piece of the plan it can pick the
-   repair of a finding, which it has to name. That comes before the plan if it still wastes
-   work, adds no feature, and makes no test check less. After two repairs, on `main` or not, the
-   same finding is not taken again. If it is still there, the publisher asks once for a
-   [proposal](#proposals) on it with a cap of 5 dollars, so that the owner hears of it and decides.
-   It does that at most once a day, and not while another
-   proposal goes on or one of the repairs still waits to be landed.
-4. **Word.** A model words the request, with the documents that say how things are built. A title
-   that an earlier request had is refused. The request also asks to take a piece of the plan out of
-   [where things stand](standing.md), or it would be picked again. Refused is also a request that may change a file in a
-   folder that holds the rules for writing, publishing and asking.
+The choice's contract cannot check the quote, so the publisher looks it up on `main` before it
+starts the request [like any other](#developing-a-change), capped at 10 dollars. A choice is
+capped at 3 dollars and the daily proposal at 5, so three changes a day count at most 47
+dollars, approvals not included. Either provider can pick and word.
 
-The contract of the whole choice promises the same as those of the two answers, but for the
-quote, because a choice does not have the document. So the publisher looks up the quote at the
-commit that is on `main` when it starts the change, and then starts the request as one [like any other](#developing-a-change), with a cap of
-10 dollars. A choice has a cap of 3 dollars, and the proposal that may come once a day has one of 5. So with
-three changes a day all of it counts at most 47 dollars. An approval of anything is not part of it. Either provider can pick and word, and
-the scheduler says which one does. What the plan does not decide is not picked. That a piece
-belongs to an open milestone, is free, costs no money, and needs nothing from the owner is asked
-of the model, and nothing else checks it. The same holds for whether a finding is a fault at all: a test
-can also fail because several changes broke it on purpose.
+What the plan does not decide is not picked. Only the model is asked whether a piece belongs to
+an open milestone, is free, costs no money and needs nothing from the owner, or whether a
+finding is a fault at all: several changes may have broken a test on purpose.
 
-A program can also say why changes were left to somebody else: each reason why a change stopped
-without a pull request, why Denden did not land one, or why a last repair came to nothing, if three
-requests share it, but not what is so on purpose, such as a wait for an approval. The choice does
-not use this yet.
-
-The publisher keeps nothing about this. A choice is named after its hour, such as
-`next-2026123020`, and its change after the choice, so nothing starts twice. A choice that was
-made for an older `main` is started only if it is less than 24 hours old, and one that waited for
-days while `main` stood still is started too. If nothing was picked, the choice failed, or the
-publisher did not find the quote, the same commit is not weighed again for a day. Once `main` has
-moved, the next hour may choose again. The publisher sees the latest 200 choices and changes of
+A choice is named after its hour, such as `next-2026123020`, and its change after the choice,
+so nothing starts twice. One made for an older `main` is started only if less than 24 hours
+old; one for an unmoved `main` is started even after days. If nothing was picked, the choice
+failed, or the quote was not found, the same commit is not weighed again for a day; once `main`
+moves, the next hour may choose again. The publisher sees the latest 200 choices and changes of
 this kind.
 
-The package `internal/planning/findings` also finds for which contracts tasks have become much
-dearer or slower, by comparing the latest requests that ended with those before them. The choice
-does not use it yet.
+The choice does not yet use two things: why changes were left to somebody else (reasons shared
+by three requests, not ones on purpose, such as waiting for approval), and which contracts'
+tasks became much dearer or slower (`internal/planning/findings`).
 
 <a name="asking-whether-the-design-still-holds"></a>
 ### Asking Whether The Design Still Holds
 
-A task can ask the [questions of alignment](design-reviews.md) about what landed. **Nothing starts it
-yet:** neither the publisher nor a command or a page asks for it, and nothing acts on its answer.
+A task can ask the [questions of alignment](design-reviews.md) about what landed. **Nothing
+starts it yet:** neither the publisher nor a command or a page asks for it, and nothing acts on
+its answer.
 
-`ReviewAlignment` takes a repository, a base and a head, which are full commit IDs on `main`. Whoever
-asks sees to that, and nothing checks that they are on `main`. It composes two tasks:
-
-1. **Gather.** A program reads the subjects of the commits from the base to the head, the table of
-   questions as it is at the head, and how the `.proto` and Go files differ: contracts first, then
-   new Go files, then changed ones. It leaves out tests, `gen/` and documents. All of it takes at
-   most 300 KB. A file that does not fit is left out whole and named, and if the names get too
-   long, the rest is counted. Without the table, or if the base is no ancestor of the head, the task
-   fails. So it does for more than 200 commits, or for text that is not UTF-8.
-2. **Judge.** A model answers each question of the table, in its order: it holds, something is only
-   missing, the idea is broken, or it cannot be told from what was shown. The contract wants every
-   question once, and at most three answers that find something wrong, each with one or two
-   sentences of evidence, a file that was shown, and the smallest repair. Nothing wrong is a good
-   result. Either provider can judge, and the scheduler says which one does.
+`ReviewAlignment` takes a repository, a base and a head, which are full commit IDs on `main`;
+whoever asks sees to that, and nothing checks it. A program gathers the commit subjects, the
+table of questions at the head, and the `.proto` and Go differences (no tests, `gen/` or
+documents), at most 300 KB; files that do not fit are left out whole and named or counted. It
+fails without the table, if the base is no ancestor of the head, for more than 200 commits, or
+for text that is not UTF-8. A model of either provider then answers every question once: it
+holds, something is only missing, the idea is broken, or it cannot be told. At most three
+answers may find something wrong, each with one or two sentences of evidence, a file that was
+shown, and the smallest repair. Nothing wrong is a good result.
 
 <a name="decisions"></a>
 ### Decisions
 
 `Decide` takes a brief and returns the response: one of its options, putting it off, asking
-to be told more, or a text of the person's own, which can also go with the others. A
-brief has a title, a summary, facts, a few stages to draw, sections with details to open, and
-links to tasks, knowledge, and web pages. It does not know what is decided, so alerts and
-reports can use it too.
+to be told more, or a text of the person's own, which can also go with the others. A brief does
+not know what is decided, so alerts and reports can use it too.
 
-[The page](watching.md) shows the brief, and its form goes to `internal/decision`. Denden
-may not change either by itself, nor what proposes and what starts the changes. The rest of
-the pages it may change, and a script or a template there could still show a brief wrongly
-or answer in a person's name. Only the two reviews and the check would see that.
+[The page](watching.md) shows the brief, and its form goes to `internal/decision`. Denden may
+not change either by itself, nor what proposes and what starts the changes. It may change the
+other pages, where a script or template could still show a brief wrongly or answer in a
+person's name. Only the two reviews and the check would see that.
 
-- **What was seen is what is decided.** The form names a task, whose question never
-  changes. Another version of a proposal is another task.
-- **Once.** A task takes one answer. An identical reply from the same
-  respondent is accepted again and starts nothing. A conflicting answer is refused.
-- **Not from another website.** The server takes the form only if the browser says that
-  a page of the same origin sent it. Browsers say so only over https, as on Den, and on
-  the machine itself, so the form does not work elsewhere.
+- **What was seen is what is decided.** The form names a task, whose question never changes.
+  Another version of a proposal is another task.
+- **Once.** A task takes one answer. An identical reply from the same respondent is accepted
+  again and starts nothing. A conflicting answer is refused.
+- **Not from another website.** The server takes the form only from a page of the same origin,
+  as the browser says, which it does only over https and on the machine itself. So the form
+  does not work elsewhere.
 
 **Who may answer: every [person](#who-may-do-what),** except for a yes that is left to [the
 owner](#the-owners-approval). A worker cannot, even one that is taken over. Any person may
