@@ -17,6 +17,7 @@ import (
 	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	upkeepv1 "github.com/davecarr1024/denden/gen/denden/upkeep/v1"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/planning"
@@ -24,6 +25,7 @@ import (
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
+	"github.com/davecarr1024/denden/internal/upkeep"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
@@ -363,6 +365,115 @@ func TestAChoiceIsShownWhatWentWrongBecameDearerOrWasLeft(t *testing.T) {
 	// The private ones were asked as 14 to 16.
 	if _, requests := shown(4); len(requests) != 3 || !slices.Equal(requests[left], named(17, 18, 19)) {
 		t.Errorf("after three requests with the repair shown %v", requests)
+	}
+}
+
+// judges has a worker answer each review as is given for its base, and fail any other.
+func (p *planner) judges(answers map[string][]*upkeepv1.Answer) {
+	p.work(work.Implement(upkeep.ReviewAlignment, "fake", "1", func(_ context.Context, _ *work.Task, in *upkeepv1.ReviewAlignmentRequest) (work.Result[*upkeepv1.Alignment], error) {
+		given, ok := answers[in.Base]
+		if !ok {
+			return work.Result[*upkeepv1.Alignment]{}, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no"}
+		}
+		return work.Return(&upkeepv1.Alignment{Answers: given})
+	}))
+}
+
+// review asks for a review and waits until it has ended.
+func (p *planner) review(name, repository, base, head string) {
+	p.t.Helper()
+	_, err := work.Submit(p.t.Context(), work.Client{Tasks: p.real.Tasks, CapMicrodollars: 1e6}, name, upkeep.ReviewAlignment,
+		&upkeepv1.ReviewAlignmentRequest{Repository: repository, Base: base, Head: head})
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	p.ended()
+}
+
+// answer is an answer of a review. One that finds nothing says no more.
+func answer(question string, verdict upkeepv1.Answer_Verdict, evidence string) *upkeepv1.Answer {
+	a := &upkeepv1.Answer{Question: question, Verdict: verdict}
+	if evidence != "" {
+		a.Evidence, a.File, a.Repair = evidence, "a.go", "Take it out."
+	}
+	return a
+}
+
+func TestWhatAReviewSaysBreaksTheIdeaIsAFindingForAWeek(t *testing.T) {
+	t.Parallel()
+	const breaks = upkeepv1.Answer_VERDICT_BREAKS_THE_IDEA
+	p := plan(t, 9)
+	p.chooses(nil)
+	p.judges(map[string][]*upkeepv1.Answer{
+		"one": {
+			answer("It rings.", breaks, "It is mute."),
+			answer("It is small.", upkeepv1.Answer_VERDICT_HOLDS, ""),
+			answer("It shines.", upkeepv1.Answer_VERDICT_ONLY_MISSING, "It is dull."),
+			answer("It is quick.", upkeepv1.Answer_VERDICT_CANNOT_TELL, ""),
+		},
+		"two":   {answer("It rings.", breaks, "It is still mute.")},
+		"other": {answer("It is far.", breaks, "It is near.")},
+	})
+	p.review("upkeep-2026010101", githubtest.Name, "one", p.hub.Base)
+	p.review("upkeep-2026010102", githubtest.Name, "two", p.hub.Base)
+	p.review("upkeep-2026010103", "davecarr1024/other", "other", p.hub.Base)
+	p.review("upkeep-2026010104", githubtest.Name, "failed", p.hub.Base)
+	p.plans(p.hub.Base)
+
+	found := p.found(1)
+	if len(found) != 1 || found[0].What != "The design no longer holds: It rings." ||
+		!slices.Equal(found[0].Requests, []string{"upkeep-2026010102", "upkeep-2026010101"}) ||
+		found[0].Latest != "A model judged this from a part of the files, so a repair looks first whether it is true.\n"+
+			"It is still mute.\nFile: a.go\nThe smallest repair: Take it out." {
+		t.Fatalf("found %v", found)
+	}
+	p.later(6 * 24 * time.Hour)
+	if found := p.found(2); len(found) != 1 {
+		t.Errorf("found after six days %v", found)
+	}
+	p.later(25 * time.Hour)
+	if found := p.found(3); len(found) != 0 {
+		t.Errorf("found after a week %v", found)
+	}
+}
+
+func TestARepairEndsWhatAReviewSaidUntilALaterHeadIsSaidToBreakItToo(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 9)
+	old := p.hub.Base
+	p.repairs(nil, true)
+	fix := p.hub.Base
+	p.judges(map[string][]*upkeepv1.Answer{"one": {answer("It rings.", upkeepv1.Answer_VERDICT_BREAKS_THE_IDEA, "It is mute.")}})
+	p.review("upkeep-2026010101", githubtest.Name, "one", old)
+	// GitHub cannot say at first whether the head that was judged has the repair.
+	p.through = &http.Client{Transport: &flaky{RoundTripper: http.DefaultTransport, parts: []string{"/compare/" + fix + "..."}}}
+	p.plans(fix)
+	p.changes(1)
+	p.ended()
+
+	// The repair counts also when it is older than the recent work.
+	for n := range 26 {
+		p.submitAt(fix, "den", fmt.Sprintf("ask-%d", n+100), "quiet")
+	}
+	p.ended()
+	p.later(time.Hour)
+	if found := p.found(2); len(found) != 0 {
+		t.Errorf("found after the repair %v", found)
+	}
+
+	p.review("upkeep-2026010102", githubtest.Name, "one", fix)
+	p.later(25 * time.Hour)
+	if found := p.found(3); len(found) != 1 || !slices.Equal(found[0].Requests, []string{"upkeep-2026010102"}) {
+		t.Errorf("found once it was said again %v", found)
+	}
+	repairs := 0
+	for _, w := range p.choices()[2].Record.Recent {
+		if w.Finding != "" {
+			repairs++
+		}
+	}
+	if repairs != 1 {
+		t.Errorf("knows of %d repairs", repairs)
 	}
 }
 

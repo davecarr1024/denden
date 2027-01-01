@@ -19,6 +19,7 @@ import (
 	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	upkeepv1 "github.com/davecarr1024/denden/gen/denden/upkeep/v1"
 	"github.com/davecarr1024/denden/internal/planning"
 	"github.com/davecarr1024/denden/internal/planning/findings"
 	"github.com/davecarr1024/denden/internal/propose"
@@ -41,7 +42,45 @@ const (
 	maxWhat = 160
 	// testFailed begins what went wrong with a test.
 	testFailed = "GitHub's check failed on "
+	// noLonger begins what a review says of the design.
+	noLonger = "The design no longer holds: "
+	// byJudge begins what was said the last time of such a finding.
+	byJudge = "A model judged this from a part of the files, so a repair looks first whether it is true.\n"
+	// reviewsKept is for how long after it was asked for a review counts.
+	reviewsKept = 7 * 24 * time.Hour
 )
+
+// doubt is one answer of a review that says that the design no longer holds.
+type doubt struct {
+	what, said string
+	// head is the commit that was judged.
+	head   string
+	review *taskv1.Task
+}
+
+// doubts says what these reviews found to break the idea of the design, the latest first.
+// Only those count that succeeded and were asked for lately.
+func doubts(reviews []*taskv1.Task, now time.Time) []doubt {
+	slices.SortStableFunc(reviews, func(a, b *taskv1.Task) int { return b.SubmittedAt.AsTime().Compare(a.SubmittedAt.AsTime()) })
+	var all []doubt
+	for _, t := range reviews {
+		answered := &upkeepv1.Alignment{}
+		if now.Sub(t.SubmittedAt.AsTime()) >= reviewsKept || !returned(t, answered) {
+			continue
+		}
+		asked := &upkeepv1.ReviewAlignmentRequest{}
+		_ = t.Input.UnmarshalTo(asked) // reviews has read it already.
+		for _, a := range answered.Answers {
+			if a.Verdict != upkeepv1.Answer_VERDICT_BREAKS_THE_IDEA {
+				continue
+			}
+			// Each part is cut by itself, so that a long one does not push out the next.
+			said := fmt.Sprintf("%s%s\nFile: %s\nThe smallest repair: %s", byJudge, short(a.Evidence), short(a.File), short(a.Repair))
+			all = append(all, doubt{what: noLonger + clipped(short(a.Question)), said: said, head: asked.Head, review: t})
+		}
+	}
+	return all
+}
 
 var (
 	failedTest = regexp.MustCompile(`(?m)^\s*--- FAIL: (Test\w+) `)
@@ -51,11 +90,12 @@ var (
 
 // findings says what went wrong, became much dearer or slower, or kept Denden from
 // finishing by itself in several of these requests, which come with the latest first, and
-// which tests failed by chance, and says which findings are certain for that. Repaired
-// holds the commit of the last repair of each finding that is on main, and fixed the same
-// with older repairs, for what failed by chance. A request that began without a repair says
-// nothing about it. The tasks of the requests have been looked at.
-func (d Desk) findings(ctx context.Context, main string, requests []*taskv1.Task, chances []chance, repaired, fixed map[string]string) ([]*planningv1.Finding, map[string]bool, error) {
+// which tests failed by chance, and says which findings are certain for that. It also says
+// what reviews doubt of the design. Repaired holds the commit of the last repair of each
+// finding that is on main, and fixed the same with older repairs, for what failed by chance
+// and what is doubted. A request that began without a repair says nothing about it, and nor
+// does a review of a head without it. The tasks of the requests have been looked at.
+func (d Desk) findings(ctx context.Context, main string, requests []*taskv1.Task, chances []chance, doubted []doubt, repaired, fixed map[string]string) ([]*planningv1.Finding, map[string]bool, error) {
 	found := map[string]*planningv1.Finding{}
 	add := func(f *planningv1.Finding, request *taskv1.Task) {
 		if name := shownName(request.Id); !slices.Contains(f.Requests, name) {
@@ -115,6 +155,22 @@ func (d Desk) findings(ctx context.Context, main string, requests []*taskv1.Task
 			certain[id], f.Latest = true, byChance+c.said
 		}
 		add(f, c.request)
+	}
+	for _, one := range doubted {
+		id := findingID(one.what)
+		before, err := d.without(ctx, fixed[id], one.head)
+		if err != nil {
+			return nil, nil, err
+		}
+		if before {
+			continue
+		}
+		f := all[id]
+		if f == nil {
+			f = &planningv1.Finding{Id: id, What: one.what, Latest: one.said}
+			all[id] = f
+		}
+		add(f, one.review)
 	}
 	var unknown error
 	counts := func(what, request string) bool {
@@ -300,7 +356,7 @@ func (d Desk) answered(ctx context.Context, t *taskv1.Task) (title, how string, 
 // proposal always has steps, so that leaving it is better is for the owner to say.
 func unrepaired(f *planningv1.Finding, repairs []*planningv1.Work) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, `Denden asks for this itself, not the owner: end a finding. That is something that went wrong, became much dearer or slower, or kept Denden from finishing by itself, again and again. It found that in its own record, and its own repairs did not end it. Say why they did not, as far as what is below shows it, and propose what would. If it may be better left, say so as the drawback. No test may be skipped or check less, no check or review left out, and no limit raised or loosened.
+	fmt.Fprintf(&b, `Denden asks for this itself, not the owner: end a finding. That is something that went wrong, became much dearer or slower, or kept Denden from finishing by itself, again and again, or a part of the design that a review of what landed says no longer holds. It found that in its own record, and its own repairs did not end it. Say why they did not, as far as what is below shows it, and propose what would. If it may be better left, say so as the drawback. No test may be skipped or check less, no check or review left out, and no limit raised or loosened.
 
 What was found: %s, in %s.
 
@@ -364,6 +420,11 @@ func failedTests(log string) map[string]int {
 
 // cause is what an explanation says, without what differs from one time to the next.
 func cause(explanation string) string {
-	said := []rune(strings.Join(strings.Fields(varying.ReplaceAllString(short(explanation), "…")), " "))
+	return clipped(varying.ReplaceAllString(short(explanation), "…"))
+}
+
+// clipped puts a text on one line that is short enough to say what went wrong.
+func clipped(text string) string {
+	said := []rune(strings.Join(strings.Fields(text), " "))
 	return string(said[:min(len(said), maxWhat)])
 }
