@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -100,7 +101,8 @@ func TestAPhoneShowsWhichRequestWaitsAndWhichIsInTrouble(t *testing.T) {
 		t.Helper()
 		w := watch(t, url)
 		w.Phone(390, 844)
-		w.Wait(`arranged?.width < 390 && ` + bothMarked)
+		// The map is drawn smaller.
+		w.Wait(`arranged?.width < 390 && whole.scale < 1 && ` + bothMarked)
 		return w
 	}
 	w := open()
@@ -151,6 +153,78 @@ func TestAMouseFollowsTheWordOfAMarkedRequestAndStillOpensItsName(t *testing.T) 
 	w = open()
 	w.Click(w.Middle(`.region[data-root="lamps"] h2 > a:first-child`))
 	w.Wait(`location.pathname === "/world" && !!document.querySelector('.region.near[data-root="lamps"]') && ` + rested)
+}
+
+// underTheLink is JavaScript for the lines of the name of the request that meet
+// the link back to the whole map.
+const underTheLink = `(() => {
+	const link = document.querySelector(".everything a").getBoundingClientRect();
+	const range = document.createRange();
+	range.selectNodeContents(document.querySelector('.region[data-root="lamps"] h2 > a:first-child').firstChild);
+	return [...range.getClientRects()].filter((line) => line.width > 1 && line.left < link.right &&
+		link.left < line.right && line.top < link.bottom && link.top < line.bottom)
+		.map((line) => "a line at " + Math.round(line.top) + ", the link ends at " + Math.round(link.bottom));
+})()`
+
+func TestTheNameOfARequestThatIsGoneToStandsClearOfShowEverything(t *testing.T) {
+	t.Parallel()
+	// Wide letters, and so three lines on a phone.
+	const title = "MOW MY WHOLE MEADOW, MEND THE WINDMILL, AND WARM MUGS OF COCOA FOR EVERY WORKMAN"
+	for name, asks := range map[string]bool{"with a question": true, "without a question": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := newSite(t, time.Hour)
+			// The first request has the top of the map.
+			lease := s.change("lamps", title)
+			for part := range 9 {
+				s.submit(lease, fmt.Sprint("part-", part), tt.Draft(fmt.Sprint("lamp ", part)))
+			}
+			if asks {
+				s.submit(nil, "ask", tt.Review("draft"))
+			}
+			w := watch(t, s.URL+"/world")
+			w.Phone(390, 844)
+			w.Wait(fmt.Sprintf(`arranged?.width < 390 && !!document.querySelector("#waits") === %t &&
+				document.querySelectorAll('.region[data-root="lamps"] .point.placed').length === 10 && `, asks) + rested)
+			w.Tap(w.Middle(`.region[data-root="lamps"] h2 > a:first-child`))
+			w.Wait(`!document.querySelector(".everything").hidden &&
+				!!document.querySelector('.region.near[data-root="lamps"]') && ` + rested)
+			check := func(when string) {
+				t.Helper()
+				if got := browser.Eval[[]string](w.Tab, underTheLink); len(got) > 0 {
+					t.Errorf("%s, the name meets the link: %q", when, got)
+				}
+			}
+			check("after the tap")
+			// As each new reading does, which must not move the name back.
+			browser.Eval[any](w.Tab, `resize()`)
+			w.Wait(rested)
+			check("after a new look at the room")
+			said := browser.Eval[string](w.Tab, `document.querySelector('.region[data-root="lamps"] h2 > a:first-child').firstChild.textContent`)
+			if strings.Count(said, "\n") < 2 {
+				t.Errorf("the name has not three lines: %q", said)
+			}
+		})
+	}
+}
+
+func TestTheKeyboardGoesToTheCloseLinkWhenItsCaseEnds(t *testing.T) {
+	t.Parallel()
+	url, over := elevenRequests(t)
+
+	w := watch(t, url)
+	onADesk(w.Tab)
+	w.Wait(`document.querySelectorAll(".point.placed").length === 11 && ` + rested)
+	w.Click(w.Middle(`.point[data-task="lamps"] .shape`))
+	const link = `document.querySelector('#inspect .in-trouble a[href="/trouble"]')`
+	w.Wait(`!!` + link + ` && ` + rested)
+	w.Wait(`(() => { ` + link + `.focus(); return document.activeElement === ` + link + ` })()`)
+
+	over.Store(true)
+	w.Wait(`!document.querySelector("#inspect .in-trouble")`)
+	if !browser.Eval[bool](w.Tab, `document.activeElement.matches('body > aside [data-panel="close"]')`) {
+		t.Errorf("the keyboard went to %q", browser.Eval[string](w.Tab, `document.activeElement.tagName`))
+	}
 }
 
 func TestTheKeyboardStaysOnItsLinkWhenACaseComesToTheInspector(t *testing.T) {

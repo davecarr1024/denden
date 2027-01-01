@@ -107,6 +107,10 @@ func TestARequestThatWaitsOrIsInTroubleStandsOut(t *testing.T) {
 		"calm": {nil, []string{"data-stands", `class="stands"`, "in-trouble"}},
 	} {
 		cell := cellOf(t, body, root)
+		// A screen reader says the name and the counts as two words.
+		if !strings.Contains(cell, ` <span class="counts">`) {
+			t.Errorf("%s: no space before the counts:\n%s", root, cell)
+		}
 		for _, part := range test.has {
 			if !strings.Contains(cell, part) {
 				t.Errorf("%s: want %q:\n%s", root, part, cell)
@@ -136,7 +140,8 @@ func TestNothingIsInTroubleOrWellByAReportThatSaysNothingOfNow(t *testing.T) {
 		world.set(noon, running("job"))
 		return world
 	}
-	if body := worldWith(t, calm(), "ann", lookFound()); !strings.Contains(body, "All is well.") {
+	const unknown = "Whether anything is in trouble is not known."
+	if body := worldWith(t, calm(), "ann", lookFound()); !strings.Contains(body, "All is well.") || strings.Contains(body, unknown) {
 		t.Errorf("a look that found nothing does not say that all is well:\n%s", body)
 	}
 	if body := worldWith(t, calm(), "ann", lookFound(trouble.Open{Title: "Stuck", Task: "job"})); strings.Contains(body, "All is well.") {
@@ -152,6 +157,9 @@ func TestNothingIsInTroubleOrWellByAReportThatSaysNothingOfNow(t *testing.T) {
 		},
 	} {
 		body := worldWith(t, calm(), "ann", noticed)
+		if !strings.Contains(body, unknown) {
+			t.Errorf("%s: want %q:\n%s", name, unknown, body)
+		}
 		for _, not := range []string{"data-stands", `class="stands"`, "in-trouble", "All is well."} {
 			if strings.Contains(body, not) {
 				t.Errorf("%s: do not want %q:\n%s", name, not, body)

@@ -433,6 +433,8 @@ type world struct {
 	// Unwell says that nothing may call all well: a request on the map is in
 	// trouble, or what is wrong is not known.
 	Unwell bool
+	// Unsure says that it is not known whether anything is in trouble.
+	Unsure bool
 	counts
 }
 
@@ -477,7 +479,8 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	}
 	// Read once. The map is still shown if it cannot be.
 	wrong, sure := p.openCases(ctx)
-	content.Unwell = !sure && p.Trouble != nil
+	content.Unsure = !sure && p.Trouble != nil
+	content.Unwell = content.Unsure
 	for i := range content.Regions {
 		region := &content.Regions[i]
 		if !p.timeEnds(ctx, region) {

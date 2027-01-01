@@ -236,5 +236,8 @@ func (w world) Glance() string {
 	if well {
 		said += " All is well."
 	}
+	if w.Unsure {
+		said += " Whether anything is in trouble is not known."
+	}
 	return said
 }
