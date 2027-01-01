@@ -310,7 +310,13 @@ Code: `internal/pages/live.go`, `internal/pages/static/world.js`.
   does, and one on empty space, Escape, or the link *Show everything* in the corner of a closer
   map goes back to the whole map. The name of a request that was gone to stands clear of that
   link, also when a question moves the link down, and the map comes less close where its lowest
-  step would else leave the window. By keyboard, Enter on the name of a request goes to it. The
+  step would else leave the window.
+  **A request that is looked at has its place to itself.** Its name stands above all its steps,
+  and at the top of the window where not all of it fits at full size. Another request whose cell
+  meets what it now covers steps back: it is very pale, its names are not seen, and a tap does
+  not choose its steps. That it is held, waits or is in trouble stays at full strength. Nothing
+  of it moves. By keyboard, Enter on the name of a request goes to it, and the name of one that
+  stepped back is seen while the keyboard is on it. The
   browser's own magnification works everywhere outside the map, and by its menu or keys also
   on it.
   The map goes back to the whole when the request that was gone to ends or leaves, when the
