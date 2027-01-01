@@ -19,7 +19,7 @@
 <details data-fold="plan"><summary><h2>The plan</h2></summary>
 {{range .Problems}}<p class="flag">{{.}}</p>
 {{end}}{{if .Stands}}<p>{{.Under}} of {{.Total}} rows {{if .Unlisted}}{{if eq .Under 1}}is{{else}}are{{end}} known to have{{else if eq .Under 1}}has{{else}}have{{end}} something under way.{{if .Unlisted}} It is not known for {{.Unlisted}} {{if eq .Unlisted 1}}row{{else}}rows{{end}} that docs/standing.md does not list.{{end}}{{if .Added}} {{.Added}} more {{if eq .Added 1}}row is{{else}}rows are{{end}} listed only in docs/standing.md, and not counted.{{end}}</p>
-{{end}}{{with .Rows}}<ol>{{range .}}{{$row := .}}<li value="{{.Number}}"><details data-fold="plan {{.Number}}"><summary>{{text .Title}}{{with .Where}} <span class="why">— {{.}}</span>{{end}}</summary>
+{{end}}{{with .Rows}}<ol>{{range .}}{{$row := .}}<li value="{{.Number}}"><details data-fold="plan {{.Number}}"><summary>{{text .Title}}{{with .Where}} <span class="why">— {{text .}}</span>{{end}}</summary>
 {{if .Deliver.First}}<p class="why">To deliver</p>{{template "plantext" .Deliver}}
 {{end}}{{range .Lines}}{{if or (gt (len $row.Lines) 1) (ne .Title $row.Title)}}<p><strong>{{text .Title}}</strong></p>
 {{end}}{{if .Main.First}}<p class="why">On main</p>{{template "plantext" .Main}}

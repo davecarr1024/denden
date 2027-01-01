@@ -64,19 +64,19 @@ func TestThePlanIsShownRowByRow(t *testing.T) {
 	inOrder(t, part,
 		`<details data-fold="plan"><summary><h2>The plan</h2></summary>`,
 		"<p>1 of 4 rows is known to have something under way. It is not known for 1 row that docs/standing.md does not list. 1 more row is listed only in docs/standing.md, and not counted.</p>",
-		`<li value="1"><details data-fold="plan 1"><summary>What is in review <span class="why">— Something under way</span></summary>`,
+		`<li value="1"><details data-fold="plan 1"><summary>What is in review <span class="why">— Under way: the trial</span></summary>`,
 		`<p class="why">To deliver</p><p>A task ends once for &lt;good&gt;.</p>`,
 		"<p><strong>In review</strong></p>",
 		`<p class="why">On main</p><p>The end.</p>`,
 		`<p class="why">Under way</p><p>The trial</p>`,
 		`<p class="why">Next</p><p>Later on</p>`,
-		`<li value="2">`, "Nothing under way, but a next step",
+		`<li value="2">`, "— Next: In order</span>",
 		"<details><summary>The first sentence of a long cell.</summary><p>And more of it follows here. And",
 		"<p><strong>My five requests</strong></p>", "<p>The world</p>", "<p>In order</p>",
 		"<p><strong>After them</strong></p>", "<p>Denden asks</p>",
-		`<li value="3">`, "Nothing under way or next is named", "<p>I can stop.</p>", "<p>Stop works</p>",
+		`<li value="3">`, "No work named under way or next", "<p>I can stop.</p>", "<p>Stop works</p>",
 		`<li value="4">`, "Only in the order", "Not listed in where each piece stands",
-		`<li value="5">`, "Only where it stands", "Nothing under way or next is named",
+		`<li value="5">`, "Only where it stands", "No work named under way or next",
 		"From docs/roadmap.md on main at revision abc123, read <time",
 		"From docs/standing.md on main at revision abc123, read <time",
 	)
@@ -91,6 +91,22 @@ func TestThePlanIsShownRowByRow(t *testing.T) {
 			t.Errorf("want no %q:\n%s", unwanted, part)
 		}
 	}
+}
+
+// Of the lines with one number, the first that has something under way is told
+// beside the title, in its first words.
+func TestARowOfThePlanSaysWhatIsUnderWay(t *testing.T) {
+	t.Parallel()
+	stands := planStandsHead +
+		"| 1. First | | | A next step |\n" +
+		"| 1. Second | | The rest of the steps of a proposal that I approved | |\n" +
+		"| 1. Third | | A later piece of work | |\n" +
+		"| 2. Fourth | | Codex as writer | |\n"
+	part := planOf(t, changesWith(t, planDocuments(t, planOrderText, stands))())
+	inOrder(t, part,
+		"— Under way: the rest of the steps of a proposal…</span>",
+		"— Under way: Codex as writer</span>",
+	)
 }
 
 func TestATableOfThePlanThatCannotBeReadIsNamed(t *testing.T) {
