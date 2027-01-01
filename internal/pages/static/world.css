@@ -54,6 +54,18 @@ body:has(.world) { max-width: none; }
 .outlines path.waits { stroke: var(--asks); }
 .outlines path.wrong { stroke: var(--bad); }
 .old .outlines path:is(.waits, .wrong) { stroke: var(--quiet); }
+/* The outline of a request of which a task runs breathes in the strength of its
+   line, which needs no new layout, and stops where a halo does. Not all are in
+   step. A line that is plain otherwise is stronger, to be seen from afar. */
+body:not(.old) .outlines path.runs:not(.waits, .wrong) { stroke: #76855c; stroke-width: calc(3px / min(var(--scale, 1), 1)); }
+body:not(.old) .outlines path.runs { animation: breathe-line 3.6s ease-in-out infinite; }
+body:not(.old) .outlines path:nth-child(3n+2 of .runs) { animation-delay: -1.2s; }
+body:not(.old) .outlines path:nth-child(3n of .runs) { animation-delay: -2.4s; }
+@keyframes breathe-line { 50% { stroke-opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { body:not(.old) .outlines path.runs { animation: none; } }
+/* A quiet request is a bit dimmer. Its words are as easy to read as any. */
+.outlines path.resting { stroke-opacity: .55; }
+.region.resting :is(.shape, .hex) { opacity: .6; }
 .region h2 { position: absolute; z-index: 1; width: max-content; transform: translateX(-50%);display: flex; align-items: baseline; gap: .4rem; margin: 0; font-size: .8rem; line-height: 1.2; color: var(--ink); white-space: nowrap; overflow: hidden; }
 /* The script breaks the name into lines that stand within the outline. */
 .region h2 > a:first-child { display: block; white-space: pre; text-align: center; }
