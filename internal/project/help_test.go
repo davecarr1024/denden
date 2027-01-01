@@ -188,6 +188,7 @@ type board struct {
 	changed   map[string]time.Time
 	trees     map[string][]*taskv1.Task
 	read      []string
+	histories []string
 	submitted []string
 	fail      string
 }
@@ -215,12 +216,18 @@ func (b *board) List(_ context.Context, req *connect.Request[taskv1.ListRequest]
 	slices.SortFunc(names, func(x, y string) int { return cmp.Or(b.changed[y].Compare(b.changed[x]), cmp.Compare(x, y)) })
 	var roots []*taskv1.Task
 	for _, name := range names[:min(len(names), int(req.Msg.Limit))] {
-		roots = append(roots, b.trees[name][0])
+		root := b.trees[name][0]
+		// Unless a test says otherwise, it was made when it last changed.
+		if root.SubmittedAt == nil {
+			root.SubmittedAt = timestamppb.New(b.changed[name])
+		}
+		roots = append(roots, root)
 	}
 	return connect.NewResponse(&taskv1.ListResponse{Tasks: roots}), b.err("list")
 }
 
 func (b *board) History(_ context.Context, req *connect.Request[taskv1.HistoryRequest]) (*connect.Response[taskv1.HistoryResponse], error) {
+	b.histories = append(b.histories, req.Msg.Root)
 	return connect.NewResponse(&taskv1.HistoryResponse{Transitions: []*taskv1.Transition{
 		{At: timestamppb.New(b.changed[req.Msg.Root])},
 	}}), b.err("history")
@@ -409,6 +416,9 @@ func TestEachLandedChangeSaysWhoHelped(t *testing.T) {
 	b.developed(t, old, 8, 11)
 	b.land(t, old, 11)
 	b.changed[old] = landing.Add(-30 * 24 * time.Hour)
+	older := "wish-" + strings.Repeat("p", 26)
+	b.developed(t, older, 8, 11)
+	b.changed[older] = landing.Add(-40 * 24 * time.Hour)
 
 	l := from(t, 1)
 	r := recording(t, f, b, l)
@@ -435,8 +445,9 @@ func TestEachLandedChangeSaysWhoHelped(t *testing.T) {
 			t.Errorf("pull request %d: %s", change.Number, summary(change))
 		}
 	}
-	if slices.Contains(b.read, old) {
-		t.Error("an old request was read")
+	// The first old one ends the list.
+	if slices.Contains(b.read, older) {
+		t.Error("an older request was read")
 	}
 	if source := l.versions[1].Source.Revision; source != sha(12) || records.Through != sha(12) {
 		t.Errorf("source %s, through %s", source, records.Through)
@@ -614,7 +625,7 @@ func TestOneTaskRecordsAtMostFiftyCommits(t *testing.T) {
 	// More requests than are listed at first.
 	for i := range requestPage + 1 {
 		name := fmt.Sprintf("drift-%d", i)
-		b.trees[name], b.changed[name] = []*taskv1.Task{{Id: name}}, landing
+		b.trees[name], b.changed[name] = []*taskv1.Task{{Id: name, Contract: developContract}}, landing
 	}
 	l := from(t, 1)
 	r := recording(t, f, b, l)
@@ -784,6 +795,8 @@ func TestAFailureLeavesTheRecordAsItWas(t *testing.T) {
 		fails(path, errUnavailable, sha(3), 1)
 	}
 	f.fail = ""
+	// Its task shows nothing recent, so that the history is asked for.
+	b.trees["ask-5"][0].SubmittedAt = timestamppb.New(landing.Add(-30 * 24 * time.Hour))
 	for _, name := range []string{"list", "history", "tree"} {
 		b.fail = name
 		fails(name, errUnavailable, sha(3), 1)
@@ -829,6 +842,112 @@ func TestAFailureLeavesTheRecordAsItWas(t *testing.T) {
 	var ended *work.Failure
 	if _, err := r.record(t.Context(), nil, &reviewv1.RecordHelpRequest{Commit: sha(3), Version: 1}); !errors.As(err, &ended) || ended.Reason != taskv1.Reason_REASON_NOT_PERMITTED {
 		t.Errorf("refused: %v", err)
+	}
+}
+
+func TestRequestsOfOtherKindsAreNotAskedAbout(t *testing.T) {
+	t.Parallel()
+	f := newForge()
+	f.add(2, 1)
+	f.pull(2)
+	recorded := func(others int) (*board, *reviewv1.HelpRecords) {
+		t.Helper()
+		b, l := newBoard(), from(t, 1)
+		b.developed(t, wishA, 1, 2)
+		b.land(t, wishA, 2)
+		for i := range others {
+			name := fmt.Sprintf("drift-%d", i)
+			b.trees[name] = []*taskv1.Task{{Id: name, Contract: ReconcileDocuments.Name}}
+			b.changed[name] = landing
+		}
+		if _, err := recording(t, f, b, l).store(t.Context(), sha(2), 1); err != nil {
+			t.Fatal(err)
+		}
+		return b, l.last(t)
+	}
+	_, alone := recorded(0)
+	b, among := recorded(3 * requestPage)
+	if !slices.Equal(b.read, []string{wishA}) || len(b.histories) != 0 {
+		t.Errorf("read %v, histories %v", b.read, b.histories)
+	}
+	if !proto.Equal(alone, among) || summary(among.Changes[0]) != "worded:person wrote:denden landed:denden" {
+		t.Errorf("alone %v, among others %v", alone, among)
+	}
+}
+
+func TestOldRequestsOfOtherKindsEndTheList(t *testing.T) {
+	t.Parallel()
+	f, b := newForge(), newBoard()
+	f.add(2, 1)
+	f.pull(2)
+	b.developed(t, wishA, 1, 2)
+	for i := range 3 * requestPage {
+		name := fmt.Sprintf("drift-%d", i)
+		b.trees[name] = []*taskv1.Task{{Id: name, Contract: ReconcileDocuments.Name}}
+		b.changed[name] = landing.Add(-30 * 24 * time.Hour)
+	}
+	l := from(t, 1)
+	r := recording(t, f, b, l)
+	b.fail = "history"
+	if _, err := r.store(t.Context(), sha(2), 1); !errors.Is(err, errUnavailable) || len(l.versions) != 1 {
+		t.Fatalf("no history: %v", err)
+	}
+	b.fail, b.read, b.histories = "", nil, nil
+	if _, err := r.store(t.Context(), sha(2), 1); err != nil {
+		t.Fatal(err)
+	}
+	// Only the end of the first page is asked about, so no longer list was read.
+	if !slices.Equal(b.read, []string{wishA}) || len(b.histories) != 1 {
+		t.Errorf("read %v, histories %v", b.read, b.histories)
+	}
+}
+
+func TestTheHistoryIsAskedOnlyWhereTheTasksDoNotTell(t *testing.T) {
+	t.Parallel()
+	f := newForge()
+	f.add(2, 1)
+	f.pull(2)
+	long := timestamppb.New(landing.Add(-30 * 24 * time.Hour))
+	for _, shown := range []bool{true, false} {
+		b, l := newBoard(), from(t, 1)
+		b.developed(t, wishA, 1, 2)
+		b.trees[wishA][0].SubmittedAt = long
+		var want []string
+		if shown {
+			b.trees[wishA][0].Attempts = []*taskv1.Attempt{{StartedAt: long, EndedAt: timestamppb.New(landing)}}
+		} else {
+			want = []string{wishA}
+		}
+		if _, err := recording(t, f, b, l).store(t.Context(), sha(2), 1); err != nil {
+			t.Fatal(err)
+		}
+		if got := summary(l.last(t).Changes[0]); !slices.Equal(b.histories, want) || got != "worded:person wrote:denden landed:unknown" {
+			t.Errorf("shown %v: histories %v, %s", shown, b.histories, got)
+		}
+	}
+}
+
+func TestUsedUpTimeIsNotToldAsMissingAccess(t *testing.T) {
+	t.Parallel()
+	f := newForge()
+	f.add(2, 1)
+	r := recording(t, f, newBoard(), from(t, 1))
+	waits := func(ctx context.Context) string {
+		t.Helper()
+		var later *work.Postponement
+		if _, err := r.record(ctx, nil, &reviewv1.RecordHelpRequest{Commit: sha(2), Version: 1}); !errors.As(err, &later) {
+			t.Fatalf("did not wait: %v", err)
+		}
+		return later.WaitingFor
+	}
+	over, cancel := context.WithDeadline(t.Context(), time.Unix(0, 0))
+	defer cancel()
+	if got := waits(over); got != "another attempt, because this one used up its time" {
+		t.Errorf("out of time: %q", got)
+	}
+	f.fail = "/compare/"
+	if got := waits(t.Context()); got != "access to GitHub, tasks and project knowledge" {
+		t.Errorf("a failed call: %q", got)
 	}
 }
 
