@@ -374,10 +374,12 @@ Code: `internal/pages/static/world.js`, `internal/pages/static/world.css`.
   can. Moving is no pulse. Reloading arranges the map anew.
   **The project itself stands in the middle,** where the reader may see the plan: a goal, and a
   branch to a numbered end for each row of the order, tinted where something is under way, and
-  dashed where that is not known. No
-  request lies on it. One that Denden chose from a row starts on that side, with a stem from the
+  dashed where the table that says so cannot be read. A single row that the table lacks is not
+  marked yet. No request lies on it. One that Denden chose from a row starts on that side, with a stem from the
   branch. The goal and each end lead to the map of the plan. With nothing running, the body stays,
-  and why nothing runs stands above it, out of the way while the map is looked at closer. Without the plan the map is as if there were no body.
+  and why nothing runs stands above it, out of the way while the map is looked at closer.
+  Without the plan the map is as if there were no body. A request that has ended and finds no room
+  around the body stands below the window, where it is not seen, until it is gone.
 
 Code: `internal/pages/body.go`, `internal/pages/world.html`, `internal/pages/static/world.js`, `internal/pages/static/world.css`.
 
