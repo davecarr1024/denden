@@ -218,8 +218,12 @@ Code: `internal/pages/short.go`, `internal/pages/world.html`, `internal/pages/st
   For the first task of a request, it first tells of the whole request: the sentence and the
   lines of [How It Went](#how-it-went).
   For any other step that succeeded, it says under the name **what came of it**, from the value
-  that the step returned: a written or repaired change by its title, its first sentences of
-  reasons, its files and lines; a review by how many findings it has and the first three, each
+  that the step returned: a written change by its title, its first sentences of reasons, its
+  files and lines; a repair by the failed check, the conflict with `main` or the findings that it
+  was for and the files that it changed; a change brought up to `main` by the commit and whether its added and
+  removed lines or else a file's mode or the like differ, and either of the two says so where it could not compare; a publication by its commit; a prepared review or a read rule by what it holds
+  ready; a step that handed off by what its last step came to, if that one has words; a review
+  by how many findings it has and the first three, each
   with its weight, file and first sentence; GitHub's check by its verdict and the first failure;
   an assessment, a choice, an answer or a landing with its reason in one sentence; the daily look
   at the design by how many findings it has and the first in one sentence. Of any other
@@ -310,9 +314,17 @@ Code: `internal/pages/live.go`, `internal/pages/static/world.js`.
   does, and one on empty space, Escape, or the link *Show everything* in the corner of a closer
   map goes back to the whole map. The name of a request that was gone to stands clear of that
   link, also when a question moves the link down, and the map comes less close where its lowest
-  step would else leave the window. By keyboard, Enter on the name of a request goes to it. The
-  browser's own magnification works everywhere outside the map, and by its menu or keys also
-  on it.
+  step would else leave the window.
+  **A request that is looked at has its place to itself.** Its name stands above all its steps,
+  and at the top of the window where not all of it fits at full size. Another request whose cell
+  meets what it now covers steps back: it is very pale, its names are not seen, and a tap does
+  not choose its steps. That it is held, waits or is in trouble stays at full strength, though a
+  step of the request that is looked at may cover that word: the line above the map says it
+  too. Nothing of it moves. A name too long for the window is cut, also within its first word.
+  By keyboard, Enter on the name of a request goes to it. The name of one that stepped back is
+  seen while the keyboard is on it, and so is a step or line that has the keyboard or was
+  selected. The browser's own magnification works everywhere outside the map, and by its menu
+  or keys also on it.
   The map goes back to the whole when the request that was gone to ends or leaves, when the
   window's width changes, and after
   2 minutes without a touch, a key, a move of the pointer over the page or a turn of the wheel,
