@@ -1631,7 +1631,7 @@ the change is based on, so no change brings its own, and Denden's writer cannot 
 [Watching](watching.md) and [developing](developing.md) are shown to reviewers and need only
 a rule all the same: they describe what is built and may change with it.
 
-With `"judged": true` under `landing`, which Denden's own standards do not set yet, what needs a model or a person is first put to
+With `"judged": true` under `landing`, what needs a model or a person is first put to
 [a model that did not write it](#a-models-opinion-on-landing), and the owner is asked only if that
 does not clear it. Without it, all of this waits for the owner or as an open pull request. The
 reasons name the step and the effect.
