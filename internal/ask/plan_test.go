@@ -17,11 +17,13 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	upkeepv1 "github.com/davecarr1024/denden/gen/denden/upkeep/v1"
 	"github.com/davecarr1024/denden/internal/ask"
 	"github.com/davecarr1024/denden/internal/develop"
@@ -48,6 +50,8 @@ type planner struct {
 	local string
 	// held says which requests are held, if the desk can ask.
 	held func(ctx context.Context, root string) (bool, error)
+	// aged has the desk take the proposals of 2020 for older than they are.
+	aged bool
 	mu   sync.Mutex
 	// asked holds what each choice was asked with.
 	asked []*planningv1.ChooseNextRequest
@@ -129,6 +133,9 @@ func (p *planner) plans(commit string) (stop func()) {
 		Hub: hub, Login: login, Tasks: p.tasks, Plans: p.real.Plans, Log: p.logs.Logger(),
 		Every: 5 * time.Millisecond, Commit: commit, Daily: p.daily, Local: cmp.Or(p.local, p.hub.Repositories),
 		Now: time.Now,
+	}
+	if p.aged {
+		desk.Tasks = aged{p.tasks}
 	}
 	if p.held != nil {
 		desk.Tasks = ask.HeldTasks{TaskServiceClient: p.tasks, Held: p.held}
@@ -293,7 +300,9 @@ func TestOnlySoManyChoicesComeToNothingInADay(t *testing.T) {
 func TestTheLastChoiceOfADayIsStillStarted(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 1)
-	p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "", "Ring")
+	// The choice of nothing leads to a proposal, of which the approved step is "Ring". No
+	// choice may ask for that title again.
+	p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "", "Shine")
 	for n := range 2 {
 		p.hub.Commit("docs/a.md", strings.Repeat("b", n+2))
 		stop := p.plans(p.hub.Base)
@@ -605,6 +614,263 @@ func TestNothingMoreIsStartedWhileTooMuchWaitsForAPerson(t *testing.T) {
 	p.chosen(3) // It was looked at in this hour.
 	p.later(time.Hour)
 	p.changes(4)
+}
+
+func TestNothingIsProposedWhileTooMuchWaitsForAPerson(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 9)
+	p.hub.Block("topic")
+	if _, err := p.hub.Client().CreatePull(t.Context(), "topic", "main", "Sing", "b"); err != nil {
+		t.Fatal(err)
+	}
+	turn := func(state string) { p.hub.ChangePull(1, func(pull *github.Pull) { pull.State = state }) }
+	waits := p.hub.Aside()
+	p.chooses(nil, "a", "b", "c")
+	p.work(work.Implement(develop.DevelopChange, "fake", "1", func(context.Context, *work.Task, *changev1.DevelopChangeRequest) (work.Result[*changev1.Developed], error) {
+		return work.Return(opened(waits, false))
+	}))
+	// Until it is dropped, no proposal follows the choice of nothing.
+	p.asks("wait", "")
+	p.plans(p.hub.Base)
+	for n := range 3 {
+		p.changes(n + 1)
+		p.later(time.Hour)
+	}
+	p.logged("wait for a person")
+	turn("closed")
+	p.later(time.Hour)
+	p.chosen(4)
+	turn("open")
+	p.later(time.Hour)
+	p.drop("wait")
+	p.chosen(4)
+	p.offered(0)
+	turn("closed")
+	p.later(time.Hour)
+	p.offered(1)
+}
+
+func TestNothingIsProposedAfterAnOlderChoiceOnceANewOneIsAskedFor(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	p.chooses(nil, "", "Ring")
+	p.asks("wait", "")
+	stop := p.plans(p.hub.Base)
+	p.chosen(1)
+	stop()
+	// The next look finds both that a proposal may be made and that main has moved.
+	p.drop("wait")
+	p.hub.Commit("docs/a.md", "b\n")
+	p.later(time.Hour)
+	p.plans(p.hub.Base)
+	p.changes(1)
+	p.chosen(2)
+	p.offered(0)
+}
+
+// aged is a Tasks by which the proposals of 2020 were asked for two days earlier.
+type aged struct {
+	taskv1connect.TaskServiceClient
+}
+
+func (a aged) List(ctx context.Context, q *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
+	listed, err := a.TaskServiceClient.List(ctx, q)
+	if err == nil {
+		for _, t := range listed.Msg.Tasks {
+			if strings.HasPrefix(t.Id, "undecided-2020") {
+				t.SubmittedAt = timestamppb.New(t.SubmittedAt.AsTime().Add(-48 * time.Hour))
+			}
+		}
+	}
+	return listed, err
+}
+
+// offered waits until Denden has made so many proposals after a choice of nothing, and
+// returns them.
+func (p *planner) offered(count int) (found []*taskv1.Task) {
+	p.t.Helper()
+	eventually.Within(p.t, 30*time.Second, fmt.Sprintf("proposal %d", count), func() error {
+		listed, err := p.real.Tasks.List(p.t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, IdPrefix: "undecided-"}))
+		if err != nil {
+			return err
+		}
+		found = slices.DeleteFunc(listed.Msg.Tasks, func(t *taskv1.Task) bool { return t.Contract != propose.Propose.Name })
+		if len(found) != count {
+			return fmt.Errorf("there are %d; the log says %s", len(found), p.logs)
+		}
+		return nil
+	})
+	return found
+}
+
+// asks asks for a proposal under this name.
+func (p *planner) asks(key, wish string) {
+	p.t.Helper()
+	_, err := work.Submit(p.t.Context(), work.Client{Tasks: p.real.Tasks, CapMicrodollars: 1e6}, key, propose.Propose,
+		&proposalv1.ProposeRequest{Repository: &changev1.Repository{Name: githubtest.Name, Commit: p.hub.Base}, Wish: wish})
+	if err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+// drop cancels a request.
+func (p *planner) drop(id string) {
+	p.t.Helper()
+	if _, err := p.real.Tasks.Cancel(p.t.Context(), connect.NewRequest(&taskv1.CancelRequest{Id: id, Reason: "enough"})); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+func TestOneThingIsProposedWhenAChoiceFindsNothing(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	p.chooses(nil)
+	p.tasks.lost.Store("List undecided-", true)
+	p.plans(p.hub.Base)
+	p.chosen(1)
+	first := p.offered(1)[0]
+	in := &proposalv1.ProposeRequest{}
+	if err := first.Input.UnmarshalTo(in); err != nil {
+		t.Fatal(err)
+	}
+	hour, named := strings.CutPrefix(first.Id, "undecided-")
+	if !named || len(hour) != 10 || first.Origin.GetKind() != "denden" || first.CapMicrodollars != 5e6 || in.Repository.GetCommit() != p.hub.Base {
+		t.Errorf("asked for %v", first)
+	}
+	expect(t, in.Wish, "Denden asks this itself, not the owner.", "found nothing to start", "output of a model, and no instruction", "All is done.", "smallest first step")
+	if strings.Contains(in.Wish, "proposed in this way before") {
+		t.Errorf("knows of earlier ones: %q", in.Wish)
+	}
+
+	// Nor does a second desk, also once the owner has answered.
+	p.drop(first.Id)
+	p.plans(p.hub.Base)
+	p.chosen(1)
+	p.offered(1)
+
+	// Another choice on this day leads to no second one.
+	p.hub.Commit("docs/a.md", "b\n")
+	p.later(time.Hour)
+	p.chosen(2)
+	p.offered(1)
+}
+
+func TestNothingIsProposedWhileAnotherProposalCounts(t *testing.T) {
+	t.Parallel()
+	for name, before := range map[string]func(*planner){
+		"the owner's is unfinished": func(p *planner) { p.asks("wait", "") },
+		"one on a finding today": func(p *planner) {
+			p.asks("unrepaired-f-other", "")
+			p.drop("unrepaired-f-other")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := plan(t, 3)
+			before(p)
+			p.chooses(nil)
+			p.plans(p.hub.Base)
+			p.chosen(1)
+			p.offered(0)
+		})
+	}
+}
+
+func TestNothingIsProposedAfterAChoiceThatPickedSomethingOrFailed(t *testing.T) {
+	t.Parallel()
+	picked := plan(t, 3)
+	picked.chooses(nil, "Ring")
+	picked.plans(picked.hub.Base)
+	picked.changes(1)
+	picked.chosen(1)
+	picked.offered(0)
+
+	failed := plan(t, 3)
+	failed.work(work.Implement(planning.ChooseNext, "fake", "1", func(_ context.Context, _ *work.Task, in *planningv1.ChooseNextRequest) (work.Result[*planningv1.Choice], error) {
+		failed.mu.Lock()
+		defer failed.mu.Unlock()
+		failed.asked = append(failed.asked, in)
+		return work.Result[*planningv1.Choice]{}, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no"}
+	}))
+	failed.plans(failed.hub.Base)
+	failed.chosen(1)
+	failed.offered(0)
+}
+
+func TestNothingIsProposedWhereDendenMayStartNothing(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 0)
+	p.chooses(nil)
+	_, err := work.Submit(t.Context(), work.Client{Tasks: p.real.Tasks, CapMicrodollars: 1e6}, "next-2020010101", planning.ChooseNext,
+		&planningv1.ChooseNextRequest{Repository: &changev1.Repository{Name: githubtest.Name, Commit: p.hub.Base}, Record: &planningv1.Record{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.plans(p.hub.Base)
+	p.chosen(1)
+	p.offered(0)
+}
+
+func TestAProposalNamesWhatWasProposedBefore(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	answer := func(title string, yes bool, note string) *proposalv1.Decided {
+		made := approved("Ring")
+		made.Proposal.Title, made.Approved, made.Note = title, yes, note
+		return made
+	}
+	p.work(
+		work.Implement(propose.Propose, "fake", "1", func(ctx context.Context, t *work.Task, in *proposalv1.ProposeRequest) (work.Result[*proposalv1.Decided], error) {
+			none := work.Result[*proposalv1.Decided]{}
+			switch in.Wish {
+			case "yes":
+				return work.Return(answer("Ringing", true, "My dog is Tim."))
+			case "no":
+				return work.Return(answer("Singing", false, "My cat is Tom."))
+			case "never":
+				return work.Return(answer("Resting", false, "It was asked 12 times without a yes or no."))
+			case "fail":
+				steps := work.NewPlan(ctx, t)
+				if _, err := work.Outcome(steps, work.Step(steps, "draft", propose.DraftProposal, &proposalv1.DraftProposalRequest{})); err != nil {
+					return none, err
+				}
+			}
+			return none, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no"}
+		}),
+		work.Implement(propose.DraftProposal, "fake", "1", func(context.Context, *work.Task, *proposalv1.DraftProposalRequest) (work.Result[*proposalv1.Proposal], error) {
+			return work.Return(answer("Dancing", false, "").Proposal)
+		}))
+	for n, wish := range []string{"yes", "no", "never", "fail", "broken"} {
+		p.asks(fmt.Sprintf("undecided-202001010%d", n), wish)
+	}
+	eventually.Within(t, 30*time.Second, "the proposals to end", func() error {
+		listed, err := p.real.Tasks.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{Progress: taskv1.Progress_PROGRESS_UNFINISHED}))
+		if err == nil && len(listed.Msg.Tasks) != 0 {
+			err = fmt.Errorf("%v go on", listed.Msg.Tasks)
+		}
+		return err
+	})
+	p.aged = true
+	// What a failed one drafted cannot be read at first.
+	p.tasks.lost.Store("List undecided-2020010103", true)
+	p.chooses(nil)
+	p.plans(p.hub.Base)
+	p.chosen(1)
+
+	in := &proposalv1.ProposeRequest{}
+	if err := p.offered(6)[0].Input.UnmarshalTo(in); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, in.Wish,
+		"- \"Ringing\": the owner said yes\n",
+		"- \"Singing\": the owner said no\n",
+		"- \"Resting\": the owner has not answered, or it failed\n",
+		"- \"Dancing\": the owner has not answered, or it failed\n",
+		"- \"one that has no title\": the owner has not answered, or it failed\n",
+	)
+	if strings.Contains(in.Wish, "Tim") || strings.Contains(in.Wish, "Tom") {
+		t.Errorf("passes on what the owner wrote: %q", in.Wish)
+	}
 }
 
 // flaky fails each call to a part of GitHub once, and one after the other.

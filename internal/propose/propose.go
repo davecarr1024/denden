@@ -211,6 +211,15 @@ func askAbout(p *work.Plan, next *proposalv1.FollowUpRequest, bound ...work.Bind
 // tellMore is what a wish to be told more says to the model.
 const tellMore = "Tell me more before I decide: explain it further, and say what you left out."
 
+// unanswered begins the note of a proposal that was asked about too often.
+const unanswered = "It was asked "
+
+// Unanswered reports whether a proposal ended because nobody said yes or no to it, which
+// is otherwise like a no.
+func Unanswered(d *proposalv1.Decided) bool {
+	return !d.GetApproved() && strings.HasPrefix(d.GetNote(), unanswered)
+}
+
 // followUp does what a response asks for.
 func followUp(ctx context.Context, t *work.Task, in *proposalv1.FollowUpRequest) (work.Result[*proposalv1.Decided], error) {
 	r, p := in.Response, work.NewPlan(ctx, t)
@@ -223,7 +232,7 @@ func followUp(ctx context.Context, t *work.Task, in *proposalv1.FollowUpRequest)
 		return work.Return(&proposalv1.Decided{Approved: approved, Note: r.Text, Proposal: in.Proposal})
 	}
 	if in.Asked >= maxAsked {
-		return work.Return(&proposalv1.Decided{Proposal: in.Proposal, Note: strings.TrimSpace(fmt.Sprintf("It was asked %d times without a yes or no.\n%s", in.Asked, r.Text))})
+		return work.Return(&proposalv1.Decided{Proposal: in.Proposal, Note: strings.TrimSpace(fmt.Sprintf(unanswered+"%d times without a yes or no.\n%s", in.Asked, r.Text))})
 	}
 	if r.Defer {
 		earlier := in.Earlier
