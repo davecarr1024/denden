@@ -4,6 +4,8 @@ package scheduler_test
 
 import (
 	"crypto/sha256"
+	"strconv"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -78,5 +80,59 @@ func TestATaskWhosePiecesCannotBeReadIsNotReadInPart(t *testing.T) {
 				t.Error("a worker got the task")
 			}
 		})
+	}
+}
+
+// words returns text that does not repeat itself, of the given length.
+func words(length int) string {
+	var text strings.Builder
+	for i := 0; text.Len() < length; i++ {
+		text.WriteString(strconv.Itoa(i*i) + " ")
+	}
+	return text.String()[:length]
+}
+
+func TestLargeValuesAreStoredOnce(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	stored := func() (records, pieces int) {
+		t.Helper()
+		if err := left.pool.QueryRow(t.Context(), `SELECT (SELECT sum(octet_length(record)) FROM tasks),
+			(SELECT coalesce(sum(octet_length(piece)), 0) FROM pieces)`).Scan(&records, &pieces); err != nil {
+			t.Fatal(err)
+		}
+		return records, pieces
+	}
+	long := words(400_000)
+	left.submit("one", tt.Look(long))
+	records, pieces := stored()
+	if records > 20_000 || pieces < 400_000 || pieces > 500_000 {
+		t.Errorf("one input of 400 KB, held as input and filled-in input, made records of %d bytes and pieces of %d", records, pieces)
+	}
+	// Another task whose input holds the first one shares most of it.
+	left.submit("two", tt.Look("before "+long))
+	if _, both := stored(); both-pieces > 100_000 {
+		t.Errorf("a second input that holds the first added %d bytes of pieces", both-pieces)
+	}
+	claimed, err := left.tryClaim("ann", offer(look))
+	if err != nil || !proto.Equal(claimed.Task.CompleteInput, left.get("one").Input) {
+		t.Errorf("a worker did not get the whole input: %v", err)
+	}
+	// A result is kept the same way, and read back whole.
+	left.finish(claimed.Task.Lease(), note(long))
+	if got := left.get("one").Outcome.GetValue(); len(got.GetValue()) < 400_000 {
+		t.Errorf("the result has %d bytes", len(got.GetValue()))
+	}
+}
+
+func TestATaskIsNotStoredWithoutItsPieces(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	if _, err := left.pool.Exec(t.Context(), "DROP TABLE pieces"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := left.trySubmit("one", tt.Look(words(40_000)))
+	if connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Errorf("submit = %v, want that storage is unavailable", err)
 	}
 }
