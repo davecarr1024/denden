@@ -208,6 +208,66 @@ func TestTheNameOfARequestThatIsGoneToStandsClearOfShowEverything(t *testing.T) 
 	}
 }
 
+// stepsBelow is JavaScript for what of the steps of the request ends below the
+// window.
+const stepsBelow = `(() => {
+	const end = Math.min(innerHeight, document.querySelector(".viewport").getBoundingClientRect().bottom);
+	return [...document.querySelectorAll('.region[data-root="lamps"] .point :is(.shape, strong, .sign)')]
+		.filter((n) => n.getBoundingClientRect().width > 2 && n.getBoundingClientRect().bottom > end + 1)
+		.map((n) => n.closest(".point").dataset.task + " ends at " + Math.round(n.getBoundingClientRect().bottom));
+})()`
+
+func TestAQuestionThatArrivesLeavesTheNameOfTheRequestClear(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	lease := s.change("lamps", "MOW MY WHOLE MEADOW, MEND THE WINDMILL, AND WARM MUGS OF COCOA FOR EVERY WORKMAN")
+	for part := range 5 {
+		s.submit(lease, fmt.Sprint("part-", part), tt.Draft(fmt.Sprint("lamp ", part)))
+	}
+	w := watch(t, s.URL+"/world")
+	w.Phone(390, 844)
+	w.Wait(`document.querySelectorAll('.region[data-root="lamps"] .point.placed').length === 6 && ` + rested)
+	w.Tap(w.Middle(`.region[data-root="lamps"] h2 > a:first-child`))
+	w.Wait(`!document.querySelector(".everything").hidden &&
+		!!document.querySelector('.region.near[data-root="lamps"]') && ` + rested)
+	check := func(when string) {
+		t.Helper()
+		if got := browser.Eval[[]string](w.Tab, underTheLink); len(got) > 0 {
+			t.Errorf("%s, the name meets the link: %q", when, got)
+		}
+		if got := browser.Eval[[]string](w.Tab, stepsBelow); len(got) > 0 {
+			t.Errorf("%s, steps are below the window: %q", when, got)
+		}
+	}
+	check("after the tap")
+
+	s.submit(nil, "ask", tt.Review("draft"))
+	w.Wait(`!!document.querySelector("#waits") && !!document.querySelector('.region.near[data-root="lamps"]') && ` + rested)
+	check("with a question that arrived")
+}
+
+func TestTheMapSaysInAFewWordsThatTroubleIsNotKnown(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	s.submit(nil, "job", tt.Look("rail"))
+	stale := func(context.Context) (trouble.Report, error) {
+		return trouble.Report{Looked: time.Now(), Stale: true}, nil
+	}
+	api := pages.API{Tasks: s.tasks, Knowledge: s.items, Views: s.views, Trouble: stale}
+	api.Plans = plans.NewService(dbtest.New(t), slog.New(slog.DiscardHandler))
+	server := httptest.NewServer(pages.Handler(api, "denden", "", nil))
+	t.Cleanup(server.Close)
+	w := watch(t, server.URL+"/world")
+	w.Phone(390, 844)
+	// Seen on the map, and not in the line for what waits.
+	w.Wait(`(() => {
+		const said = document.querySelector(".unsure");
+		if (!said?.checkVisibility() || document.querySelector("#waits")) return false;
+		const box = said.getBoundingClientRect();
+		return box.width > 2 && box.right <= innerWidth && box.height < 30;
+	})()`)
+}
+
 // workAndQuiet serves a world with two requests at work and two of which nothing
 // runs, one quiet and one held. A step also runs of one that waits for the owner
 // and of one in trouble.

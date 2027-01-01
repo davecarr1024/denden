@@ -14,6 +14,8 @@
 <div class="map-layout">
 <section class="map" aria-label="Requests and their tasks">
 <p class="everything" hidden><a href="#everything" data-everything>Show everything</a></p>
+{{if .Unsure}}<p class="unsure" aria-hidden="true">Trouble: not known</p>
+{{end -}}
 <div class="viewport" tabindex="0" role="region" aria-label="Map">
 <div class="canvas">
 <svg class="outlines" aria-hidden="true"></svg>

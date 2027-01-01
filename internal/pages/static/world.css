@@ -305,6 +305,11 @@ html.mapped, .mapped body { height: 100vh; height: 100dvh; overflow: hidden; ove
 .mapped .everything { top: .3rem; }
 .mapped .world:has(#waits) .everything { top: 3.5rem; }
 .mapped .everything a { display: inline-flex; align-items: center; min-height: 44px; }
+/* That trouble is not known is said in the line that is only read aloud here, so
+   this is only seen. */
+.unsure { display: none; }
+.mapped .unsure { display: block; position: absolute; z-index: 1; top: .3rem; right: .9rem; margin: 0; font-size: .75rem; color: var(--quiet); pointer-events: none; }
+.mapped .world:has(#waits) .unsure { top: 3.5rem; }
 .mapped .key { position: absolute; z-index: 3; left: .6rem; bottom: .3rem; max-width: min(34rem, calc(100% - 1.2rem)); max-height: calc(100% - 1rem); display: flex; flex-direction: column; border: 1px solid var(--edge); }
 .mapped .key summary { display: flex; flex: none; align-items: center; min-height: 44px; padding: 0 .8rem; }
 .mapped .legend { min-height: 0; max-height: 60dvh; overflow: auto; overscroll-behavior: contain; }
@@ -378,6 +383,9 @@ html.planned, .planned body { height: 100vh; height: 100dvh; overflow: hidden; o
 .planned body { display: flex; flex-direction: column; max-width: none; margin: 0; padding: 0; }
 .planned header { flex: none; padding-inline: .6rem; }
 .planned main { flex: 1; min-height: 0; position: relative; }
+/* Two fingers are the map's own, as on the world. The row that is open scrolls
+   by itself, and is not held to this. */
+.planned :is(.plan-map, .plan-cells) { touch-action: pan-x pan-y; }
 .planned .plan-map { display: flex; flex-direction: column; height: 100%; padding-bottom: 3.5rem; background: radial-gradient(#d5dace .95px, transparent 1px) 0 0/17px 17px #f8f9ee; }
 /* Still read aloud. */
 .planned .plan-map > h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

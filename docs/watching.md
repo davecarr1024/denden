@@ -159,7 +159,8 @@ name a task, as in `/world?id=…`.
   many requests on the map a task failed, and how many questions wait for a person. Only with
   no such wait, failure or question does it say that all is well. A failure that has left the
   map is not counted. A reading that is loading, old, or incomplete says that instead, and an
-  incomplete one says why.
+  incomplete one says why. Where it is not known whether anything is in trouble, a map that
+  fills the window also says so in a few small words in its upper right corner.
 
 ### Names, Questions And Marks
 
@@ -278,7 +279,9 @@ name a task, as in `/world?id=…`.
   A zoom or a drag goes to no request, but names all tasks of the request
   nearest the middle of the window. A tap or click on a task or a line does what it always
   does, and one on empty space, Escape, or the link *Show everything* in the corner of a closer
-  map goes back to the whole map. By keyboard, Enter on the name of a request goes to it. The
+  map goes back to the whole map. The name of a request that was gone to stands clear of that
+  link, also when a question moves the link down, and the map comes less close where its lowest
+  step would else leave the window. By keyboard, Enter on the name of a request goes to it. The
   browser's own magnification works everywhere outside the map, and by its menu or keys also
   on it.
   The map goes back to the whole when the request that was gone to ends or leaves, when the
@@ -741,11 +744,17 @@ something under way has the outline of a live request, and any other a quieter o
 the window below the header, up to twelve without scrolling. A tap, a click or Enter opens a row
 in a panel, with what it opens for here, and Escape, going back, the close link or a second tap
 closes it. Below the cells stand the revisions that the two tables are from, which on a narrow
-screen give their room to an open panel. Without scripts it is a list of rows that open in place,
-and the words *The plan* here are themselves a link to it. *The plan* in the lower left corner of
-the world, and *The map of the plan* here, lead to it, and *Back to the world* leads back. On a
-narrow screen the link on the world is not there while the inspector is open, which takes that
-corner.
+screen give their room to an open panel. Without scripts it is a list of rows that open in place.
+*The plan* in the lower left corner of the world, and *The map of the plan* here, lead to it, and
+*Back to the world* leads back. On a narrow screen the link on the world is not there while the
+inspector is open, which takes that corner.
+
+**Zooming leads there too.** A pinch or a turn of the wheel that begins on the whole world and
+goes on outwards, by about a zoom by half, leads to the plan, and one inwards on the plan leads
+back. The map becomes a little smaller or larger, and paler, and springs back if the movement
+stops early. A zoom that brings a closer map back to the whole ends there. An open row does not
+zoom, and on a plan that scrolls, only a movement that begins at its top leads back. With less
+motion the map only becomes paler.
 
 ### The Goal
 
