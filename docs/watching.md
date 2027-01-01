@@ -38,6 +38,8 @@ leads by one line to each other page of its tab: *Bootstrap* to *Changes* and th
 
 Without JavaScript the menu and the box still open, and the bar stays.
 
+Code: `internal/pages`, `internal/pages/pages.html`, `internal/pages/static/bar.js`.
+
 <a name="stopping-denden"></a>
 ### Stopping Denden
 
@@ -111,6 +113,8 @@ name a task, as in `/world?id=…`.
   in its place. Closing the tab, or a browser that refuses storage, can still lose it.
   Below the open decisions, [what waits outside Den](#what-waits-outside-den) is listed.
 
+Code: `internal/pages/needs.go`, `internal/pages/decisions.go`, `internal/pages/decisions.html`.
+
 <a name="holding-and-stopping-a-request"></a>
 ## Holding And Stopping A Request
 
@@ -140,6 +144,8 @@ name a task, as in `/world?id=…`.
   wrong, or did not look lately, no cell is marked as in trouble, and the line above the map says,
   in place of all is well, that it is not known whether anything is in trouble.
 
+Code: `internal/pages/steer.go`, `internal/pages/held.go`.
+
 <a name="the-world"></a>
 ## The World
 
@@ -151,6 +157,8 @@ name a task, as in `/world?id=…`.
   an expired lease or a handoff is no end.
   Each shown request is a region, and each of its tasks a shape that differs for each sign,
   with its state in words. One that is held up is hollow. Lines join only what is shown.
+
+Code: `internal/pages/live.go`, `internal/pages/world.html`, `internal/pages/static/world.js`.
 
 <a name="the-maps-window-bar-and-summary"></a>
 ### The Map's Window, Bar And Summary
@@ -170,6 +178,8 @@ name a task, as in `/world?id=…`.
   map is not counted. A reading that is loading, old, or incomplete says that instead, and an
   incomplete one says why. Where it is not known whether anything is in trouble, a map that
   fills the window also says so in a few small words in its upper right corner.
+
+Code: `internal/pages/short.go`, `internal/pages/world.html`, `internal/pages/static/world.js`.
 
 <a name="names-questions-and-marks"></a>
 ### Names, Questions And Marks
@@ -232,6 +242,8 @@ name a task, as in `/world?id=…`.
   be stopped, while a plan of the writers is used up, and where what cannot be read may hide that
   three wait.
 
+Code: `internal/pages/names.go`, `internal/pages/came.go`, `internal/pages/stands.go`, `internal/pages/idle.go`, `internal/pages/static/world.js`.
+
 <a name="knowledge-and-things-outside-denden"></a>
 ### Knowledge And Things Outside Denden
 
@@ -262,6 +274,8 @@ name a task, as in `/world?id=…`.
   place of another.
   Lines that were recorded before appear with it without a pulse.
 
+Code: `internal/pages/known.go`, `internal/pages/things.go`, `internal/pages/static/world.js`.
+
 <a name="lines-and-the-inspector"></a>
 ### Lines And The Inspector
 
@@ -277,6 +291,8 @@ name a task, as in `/world?id=…`.
   or the inspector can lead to one. The inspector then says what it holds up, also what is not
   on the map. When what is selected leaves the map, the inspector is cleared. The legend opens
   from a button in a corner of the map.
+
+Code: `internal/pages/live.go`, `internal/pages/static/world.js`.
 
 <a name="looking-closer"></a>
 ### Looking Closer
@@ -304,6 +320,8 @@ name a task, as in `/world?id=…`.
   taller or shorter, as when a phone's bars slide away or its keyboard closes, leaves the
   map as close as it was. Room that the map does not cover stays empty.
 
+Code: `internal/pages/static/world.js`, `internal/pages/static/world.css`.
+
 <a name="how-the-map-is-arranged"></a>
 ### How The Map Is Arranged
 
@@ -323,6 +341,8 @@ name a task, as in `/world?id=…`.
   after a whole word. Looked at closely, the request has its shapes and outline as at full size.
   The map is arranged again when shapes or its room change. A shape stays near where it was where it
   can. Moving is no pulse. Reloading arranges the map anew.
+
+Code: `internal/pages/static/world.js`, `internal/pages/static/world.css`.
 
 <a name="changes"></a>
 ## Changes
@@ -348,6 +368,8 @@ name a task, as in `/world?id=…`.
     its name. An empty fact is left out, and nothing scrolls sideways. In a wider window the
     list is a table.
 
+Code: `internal/pages/changes.go`, `internal/pages/doing.go`.
+
 <a name="who-works-on-what"></a>
 ## Who Works On What
 
@@ -369,6 +391,8 @@ name a task, as in `/world?id=…`.
   *Every attempt*. After a cut-short reading, *Every worker* gives each number of attempts as
   "at least", and says "none seen running" instead of "nothing". Denden keeps no list of
   workers, so they are worked out from the attempts.
+
+Code: `internal/pages/execution.go`.
 
 <a name="tables-and-a-tasks-page"></a>
 ## Tables And A Task's Page
@@ -392,6 +416,8 @@ name a task, as in `/world?id=…`.
   Here, on the map, and in `denden task`, a task's cost counts as money only the attempts
   that name no plan, and gives for each plan what counts against the cap; a request's total
   against its cap adds up both.
+
+Code: `internal/pages/tables.go`, `internal/pages/tables.html`, `internal/show`.
 
 <a name="signs-waiting-and-old-facts"></a>
 ## Signs, Waiting And Old Facts
@@ -417,6 +443,8 @@ name a task, as in `/world?id=…`.
   light until it has new ones.
 
 What keeps the pages safe is [in the design](design.md#watching).
+
+Code: `internal/pages/sign.go`, `internal/pages/static/live.js`.
 
 <a name="what-holds-work-back"></a>
 ## What Holds Work Back
@@ -512,6 +540,8 @@ and about 15 min from then until main.* Each time is a median.
   helped or the requests of the day are not all read, nothing is said about how long a change
   took.
 
+Code: `internal/pages/pace.go`, `internal/pages/pace.html`, `internal/pages/lost.go`, `internal/pace`.
+
 <a name="how-it-went"></a>
 ## How It Went
 
@@ -549,6 +579,8 @@ named by what it asks.
 lines. A line whose task is on the map selects it there, and any other leads to the page of its
 task. Its lines leave out each wait and time that only the history records, such as how long a
 question waited.
+
+Code: `internal/pages/story.go`, `internal/pages/ending.go`.
 
 <a name="watching-from-a-session"></a>
 ## Watching From A Session
@@ -679,6 +711,8 @@ its own.
 - **Failures.** If the section is missing or in another form, or the documents cannot
   be read within two seconds, one line says so, and the decisions are shown as usual.
 
+Code: `internal/pages/outside.go`.
+
 <a name="how-are-we-doing"></a>
 ## How Are We Doing?
 
@@ -716,6 +750,8 @@ asks for Denden.
 - Without a record, or if one of its versions cannot be read, the page says so and still shows
   the rest.
 
+Code: `internal/pages/helped.go`, `internal/pages/helped.html`.
+
 <a name="principles-of-operation"></a>
 ### Principles Of Operation
 
@@ -727,6 +763,8 @@ An opened line may hold a **judgment by a model**. The page asks no model. It is
 goal is, from the section *Judgment Of The Principles* of `docs/design-reviews.md`: one line in
 italics with the date, and below it a list whose entries begin with each principle in bold. If
 it is missing or in another form, one line says so and the numbers stay.
+
+Code: `internal/pages/principles.go`, `internal/pages/principles.html`.
 
 <a name="what-is-happening-now"></a>
 ### What Is Happening Now
@@ -740,6 +778,8 @@ that changed last are read, so the page says when that may not reach back 24 hou
 to its request in the list of changes, or else to its task's page. A tree or history that cannot
 be read takes away only what it would have said, here and in the list.
 
+Code: `internal/pages/now.go`, `internal/pages/now.html`.
+
 <a name="what-comes-next"></a>
 ### What Comes Next
 
@@ -748,6 +788,8 @@ the goal is, from a checked edition. It holds one numbered list, among any other
 begins with a short title in bold, goes on with the reason, and continues in indented lines. A
 title opens on a tap for its reason. If the section is missing or in another form, the page says
 so, shows nothing of it, and keeps the rest.
+
+Code: `internal/pages/next.go`.
 
 <a name="the-plan"></a>
 ### The Plan
@@ -795,6 +837,8 @@ only becomes paler. A new reading of the world waits while two fingers hold it s
 movement is over and the other page has not come, the map springs back and zooms as before, also
 where a reader has stopped the loading.
 
+Code: `internal/pages/plan.go`, `internal/pages/planmap.go`, `internal/pages/planwork.go`, `internal/pages/static/plan.js`.
+
 <a name="watching-the-goal"></a>
 ### The Goal
 
@@ -808,6 +852,8 @@ nothing from outside Den.
   of it.
 - If the documents are not synced, cannot be read within a second, or hold a roadmap over
   256 KiB, the section says so, and the list of changes is still shown.
+
+Code: `internal/pages/goals.go`, `internal/pages/goals.html`.
 
 <a name="who-helped"></a>
 ### Who Helped
@@ -868,6 +914,8 @@ failed requests are in the list of changes only.
     together, of any project, with the number of requests that had such attempts. *At least*
     means that a count is missing, and *not known* that nothing was counted. A count of zero
     is taken as missing.
+
+Code: `internal/pages/improved.go`.
 
 <a name="what-denden-learned-lately"></a>
 ## What Denden Learned Lately
@@ -950,6 +998,8 @@ record and is passed over.
 The table of all items is below, folded under *The stored record*. All of this waits a second in
 all for what it reads besides that table's items.
 
+Code: `internal/pages/learned.go`, `internal/pages/recurring.go`.
+
 <a name="watching-lessons-from-repairs"></a>
 ## Lessons From Repairs
 
@@ -990,6 +1040,8 @@ requests cannot be read, it gives no numbers. If Knowledge cannot be reached, th
 so and the rest of the page shows. A reader gets the counts, shares, states and item names,
 and no file paths, test names or words of requests. For them a file that is gone is not told.
 
+Code: `internal/pages/lessons.go`, `internal/pages/lessons.html`.
+
 <a name="phone-alerts"></a>
 ## Phone Alerts
 
@@ -1027,6 +1079,8 @@ passkey: that needs JavaScript.
   - A decision that was already alerted is normally not sent again to a device that stays
     enrolled.
     Look at *For you* for what still waits.
+
+Code: `internal/pages/static/alerts.js`, `internal/push`.
 
 <a name="trying-a-test-alert-on-a-phone"></a>
 ### Trying A Test Alert On A Phone
@@ -1083,3 +1137,5 @@ you opened stays open while the page reads itself again. A case that has a card 
 no fold. A phone with [alerts](#phone-alerts) on shows *Something is wrong in Den* once
 for each case [that you can act on](design.md#noticing-trouble). It is the alert of the case's
 card under **For you**, where you answer it. Press **Give me a card** on such a case that has none.
+
+Code: `internal/pages/trouble.go`, `internal/trouble`.

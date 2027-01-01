@@ -90,7 +90,9 @@ Check the claims about today against the code. A test checks that links lead som
 [watching](docs/watching.md), [decisions](docs/decisions.md), [roadmap](docs/roadmap.md) and
 [standing](docs/standing.md) has a name that stays,** on a line right above its heading. A link
 uses the name. Whoever words the heading anew or moves the section keeps the name, and a new
-section gets a new one, which no other section of any document has.
+section gets a new one, which no other section of any document has. Where a section of the design,
+developing or watching says how code behaves, its last line names that code, as in "Code:
+`internal/task`.", because a review is shown the sections that name what its change touches.
 
 ## Safety
 
