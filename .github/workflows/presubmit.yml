@@ -8,7 +8,7 @@ name: presubmit
 # run starts without one.
 on:
   push:
-    branches: ["presubmit/**"]
+    branches: ["claude/trial-check-cache"]
 
 permissions:
   contents: read
@@ -27,6 +27,17 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache: false
+      - id: go
+        run: echo "build=$(go env GOCACHE)" >>"$GITHUB_OUTPUT"; echo "modules=$(go env GOMODCACHE)" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.modules }}
+            ~/.cache/golangci-lint
+          key: check-test-${{ github.sha }}
+          restore-keys: check-test-
       # A test compares the published contract versions with those on main.
       - run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
       - run: scripts/test.sh ${{ matrix.part }}
@@ -44,6 +55,17 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache: false
+      - id: go
+        run: echo "build=$(go env GOCACHE)" >>"$GITHUB_OUTPUT"; echo "modules=$(go env GOMODCACHE)" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.modules }}
+            ~/.cache/golangci-lint
+          key: check-cluster-${{ github.sha }}
+          restore-keys: check-cluster-
       - run: scripts/install-tools.sh
       - run: scripts/lint.sh
       - run: scripts/cluster-test.sh others
@@ -65,6 +87,9 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache: false
+      - run: |
+          time docker build --quiet --target build . ; time docker build --quiet . ; time docker build --quiet --target generators .; time docker build --quiet --target claude .; time docker build --quiet --target codex .; time docker build --quiet --target publisher .
       - run: scripts/cluster-test.sh ${{ matrix.part }}
 
   coverage:

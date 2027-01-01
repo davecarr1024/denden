@@ -1,0 +1,36 @@
+name: fill
+
+on:
+  push:
+    branches: ["claude/trial-check-cache"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fill
+  cancel-in-progress: true
+
+jobs:
+  fill:
+    strategy:
+      matrix:
+        part: [test, cluster]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: scripts/fill-cache.sh ${{ matrix.part }}
+      - id: go
+        run: echo "build=$(go env GOCACHE)" >>"$GITHUB_OUTPUT"; echo "modules=$(go env GOMODCACHE)" >>"$GITHUB_OUTPUT"; du -sh $(go env GOCACHE) $(go env GOMODCACHE) ~/.cache/golangci-lint || true
+      - uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.modules }}
+            ~/.cache/golangci-lint
+          key: check-${{ matrix.part }}-${{ github.sha }}
