@@ -143,8 +143,8 @@ first, and nobody waits for my opinion on what is not [mine to decide](../AGENTS
 | Lane | Now | Next |
 | --- | --- | --- |
 | Order and documents | The main points and the day's decisions in the documents, and why Denden stands still if it does | One request at a time for what Denden does not pick |
-| The world and the pages | The [body of a project](world.md#zoomed-out-to-projects) with its branches (#641). The smooth zoom out to it is on `main` (#626) | The panel of a branch, and one branch with its pieces, then the word *job* |
-| Planning | Watching what Denden picks: seven picks until 20:41 UTC on 1 January, of which none has landed without a session yet. A trial that judges the seven pieces of [updates without a gap](roadmap.md#den-stays-reachable), and on which nobody acts yet ([why](v2.md#what-a-project-is)) | The Git work of a choice out of the loop that starts everything, then #535 |
+| The world and the pages | One branch of the [project's body](world.md#zoomed-out-to-projects) with its pieces. The smooth zoom (#626) and the body with its branches (#651) are on `main` | Titles at the branches, then the page of the plan goes, then the word *job* |
+| Planning | Watching what Denden picks: eight picks until the evening of 1 January, of which none has landed without a session yet. A trial that judges the seven pieces of [updates without a gap](roadmap.md#den-stays-reachable), and on which nobody acts yet ([why](v2.md#what-a-project-is)) | The Git work of a choice out of the loop that starts everything, then #535 |
 | Invariants | One policy of [recovery](design.md#outages) for all workers (#613), on `main` since the evening of 1 January: a service that is away no longer ends a task within seconds | Whether tasks outlast the next outage |
 | Who may act | The server checks at each write to Knowledge that the calling task may do it (#612). A model's opinion on what may land is built (#633) and in use (#635) | The same check for GitHub |
 | Self-repair | A failure that came with the running release is repaired sooner (#617). On `main` since the evening of 1 January, and a pick says what will show that it worked (#637) | Denden's own picks say what will show that they work |
@@ -175,7 +175,6 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 
 | Where | What it is |
 | --- | --- |
-| #228, draft | Replaced by #633. Can be closed |
 | #233, draft | One program works out what the project's rules ask of a change. No review yet |
 | #155, branch `claude/project-thread-nkd03b` | Pieces of Knowledge and reviews of invariants, for row 7. Not to land as it is |
 | #8 | Mockups of the world, for reference. Never lands |
