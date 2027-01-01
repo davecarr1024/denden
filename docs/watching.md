@@ -130,8 +130,8 @@ name a task, as in `/world?id=…`.
   you while a question of it does. It is in trouble while an open case of Trouble names one of
   its tasks, and the inspector of each of its tasks then begins with the title of the case. With
   both, the cell says *Waits for you* and the inspector says both. If Denden cannot read what is
-  wrong, or did not look lately, no cell is marked as in trouble, and the world does not say that
-  all is well.
+  wrong, or did not look lately, no cell is marked as in trouble, and the line above the map says,
+  in place of all is well, that it is not known whether anything is in trouble.
 
 ## The World
 

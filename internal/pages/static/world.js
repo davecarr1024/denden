@@ -1526,9 +1526,11 @@ function look(scale, x, y, root, zoomed) {
   // The things around a request, and its outline, may reach past the arrangement.
   const {left, right, top, bottom} = reached();
   x = within(x, viewport.scrollLeft, seen.width, left, right);
-  y = within(y, viewport.scrollTop, seen.height, top, bottom);
+  // What was moved down to clear the link back may stay so.
+  const {lower = 0} = view;
+  y = within(y, viewport.scrollTop + lower, seen.height - lower, top, bottom);
   // Only a request that was gone to is followed. Names need no more than to be near.
-  closeIn({scale, x, y, root, near: root ?? nearest(scale, x, y, seen)}, zoomed);
+  closeIn({scale, x, y, root, near: root ?? nearest(scale, x, y, seen), lower}, zoomed);
 }
 
 // Back to the whole map, which then follows the live work again.
@@ -1600,6 +1602,13 @@ function visit(root, tapped) {
     [x, y] = [middle(own.map(point => point.x)), middle(own.map(point => point.y))];
   }
   look(scale, viewport.scrollLeft + seen.width / 2 - x * scale, viewport.scrollTop + seen.height / 2 - y * scale, root);
+  // The link back lies over a corner of the map. A name that it would lie on stands below it.
+  const link = document.querySelector(".everything a")?.getBoundingClientRect();
+  const name = regions.find(region => region.root === root).region.querySelector("h2 > a").getBoundingClientRect();
+  if (link && name.left < link.right && link.left < name.right && name.top < link.bottom && link.top < name.bottom) {
+    const lower = link.bottom + 4 - name.top;
+    closeIn({...view, y: view.y + lower, lower});
+  }
   if (tapped) reveal(tapped);
   // A map that is not made larger is no longer scrolled.
   glide(scale === 1 ? `translate(0px, ${-before}px) ${from === "none" ? "" : from}` : from);
@@ -1942,7 +1951,8 @@ function draw(live) {
       const leads = a => a.getAttribute("href") === had.getAttribute("href");
       const says = a => leads(a) && a.textContent === had.textContent;
       const again = is => made.filter(is)[shown.filter(is).indexOf(had)];
-      (again(says) ?? again(leads))?.focus({preventScroll: true});
+      // A link that is gone leaves the keyboard on the one that closes the inspector.
+      (again(says) ?? again(leads) ?? inspector().querySelector('[data-panel="close"]')).focus({preventScroll: true});
     }
     if (button) inspect.querySelector(`.steer button[value="${button}"]`)?.focus({preventScroll: true});
     localize();
