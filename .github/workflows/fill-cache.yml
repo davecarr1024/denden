@@ -2,9 +2,9 @@ name: fill cache
 
 # Compiles on main what the check compiles, and runs no test, so that a check has to
 # compile only what its commit changes. It decides nothing: whatever is on main has
-# already passed. Only main may store this, because a check must not build on what an
-# unread patch left behind. GitHub keeps to that by itself: a run reads the caches of its
-# own branch and of main, and stores only for its own branch.
+# already passed. Checks store nothing. GitHub would let one store only for its
+# own branch, which a single commit uses, so a patch that nobody has read can at most
+# affect its own check.
 on:
   push:
     branches: [main]
@@ -12,10 +12,11 @@ on:
 permissions:
   contents: read
 
-# Only the newest commit is worth storing.
+# The one that runs is finished, or landings in quick succession would store nothing. Of
+# those that wait, GitHub keeps only the newest.
 concurrency:
   group: fill-cache
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   fill:
