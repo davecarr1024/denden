@@ -52,7 +52,7 @@ UTC. How it works is in the document that it links to.
 | Denden's signals about itself are input that it can interpret and act on, and not only alerts for me. That is how it watches and heals itself. Only the warning about the plans is under way, and the rest is [a direction](ideas.md#measurements-that-start-work). | 2026-12-30 |
 | Den is never restarted by the clock. A restart needs a reason. | 2026-12-30 |
 | Several instances of Den and rolling updates matter for its availability. | 2026-12-30 |
-| How many changes a day Denden picks by itself is left to who develops it. It becomes three, each for at most 16 dollars of plan use. | 2026-12-31 |
+| How many changes a day Denden picks by itself is left to who develops it. It became three, and then twelve, so that it has work whenever a writer is free. Each counts at most 16 dollars of plan use. | 2026-12-31 |
 | Once an update leaves no gap, releases are no longer collected into batches: each change that lands is released by itself, as continuous delivery. | 2026-12-30 |
 | Knowledge drives the system. Tasks express what it wants, with the conditions, and the scheduler picks the best way to do them. [How](v2.md#from-knowledge-to-work) | 2026-12-29 |
 | Writing, reviewing, judging risk, and other work of models can move between models, as far as the scheduler can tell. [How](v2.md#any-model-can-do-any-work) | 2026-12-29 |
