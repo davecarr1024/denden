@@ -521,8 +521,8 @@ separate contracts. Both offer `AvailableProjectDefects` too, but by
   seven days over the time until it resets, counted as at least an hour and at
   most seven days, in whole numbers. So a week is used up as it ends. Of several
   windows so named, the one that ranks the plan lowest counts. A plan that
-  is running out in any window, or whose `weekly` window has reset or has no
-  reset time, or that has none, ranks by the window with the least. One that is
+  is running out in any window, or that has no `weekly` window with a reset
+  still to come, ranks by the window with the least. One that is
   running out ranks below every plan with room. The share of the window that had
   passed at the reading is `share`, and the pace is
   `(used + 0.2 * stop / 2) / (share + 0.2)`, so that little use early in a window

@@ -64,7 +64,7 @@ UTC. How it works is in the document that it links to.
 | Denden gets three more invariants, to keep its architecture aligned. What can pass by itself makes work wait and never ends it. What Denden says of its work follows from what is recorded, and what is missing is said. The core does not know what an application is for. Reviews judge the first two, on about ten changes without holding anything up, and I decide after that whether they block. A test keeps the third. [How](design.md#rules-on-trial) | 2026-12-31 |
 | Workers are small, atomic, and interchangeable. The execution plane and the processor plane stay apart. | 2026-12-29 |
 | When a plan is used up, work falls back to another way instead of stopping. Definitions of tasks and the scheduler hold that logic, and never a worker. | 2026-12-29 |
-| Claude and Codex are interchangeable. The scheduler sees how much of each plan is left, and picks Codex as long as it has far more. | 2026-12-29 |
+| Claude and Codex are interchangeable. The scheduler sees how much of each plan is left, and first uses the plan whose unused allowance is lost soonest, so that each is used up as it resets. | 2026-12-30 |
 | Nothing dead is built on the way to the goal, and nothing throwaway. | 2026-12-29 |
 | Knowledge is small pieces with rich links between them, each with versions of its own, such as the parts of a design. That allows reuse of what has not changed, and work side by side, such as one reviewer for each invariant. Tasks are built the same way. | 2026-12-29 |
 | Fetching knowledge is one processor, with parameters for what and how much around it. Preparing it for whoever consumes it is another. | 2026-12-28 |

@@ -82,6 +82,9 @@ func TestLeftRanksPlansWithRoomAboveUsedUpOnes(t *testing.T) {
 		"far":         {window(0, 30*24*time.Hour)},
 		"no-time":     {{Name: "weekly", UsedPercent: 10}},
 		"only-5-hour": {short(0, 0)},
+		"live-5-hour": {short(10, time.Hour+time.Minute)},
+		// Only the window named "weekly" scales the rank.
+		"other-weekly": {soon, {Name: "Fable weekly", UsedPercent: 0, ResetsAt: timestamppb.New(at.Add(7 * 24 * time.Hour))}},
 	} {
 		_, err := service.ReportReading(t.Context(), connect.NewRequest(&planv1.ReportReadingRequest{Reading: &planv1.Reading{
 			Plan: plan, ReadAt: timestamppb.New(at), StopPercent: 80, Windows: windows,
@@ -105,6 +108,7 @@ func TestLeftRanksPlansWithRoomAboveUsedUpOnes(t *testing.T) {
 		"soon": 1798, "later": 1114, "busy-hours": 1798, "short-out": 852,
 		"far": 1040, "no-time": 1070, "only-5-hour": 1080,
 		"soon-first": 1114, "later-first": 1114,
+		"live-5-hour": 1066, "other-weekly": 1798,
 	}
 	if !maps.Equal(got, want) {
 		t.Errorf("left = %v, want %v", got, want)

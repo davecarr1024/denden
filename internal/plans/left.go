@@ -29,7 +29,7 @@ func AtReset(window *planv1.Window, stopPercent int32, readAt, now time.Time) (l
 	case "5-hour":
 		length = 5 * time.Hour
 	case "weekly":
-		length = 7 * 24 * time.Hour
+		length = week
 	}
 	left = stopPercent - window.UsedPercent
 	if length == 0 || window.ResetsAt == nil {
@@ -63,6 +63,9 @@ func Recent(ctx context.Context, tx pgx.Tx, now time.Time) ([]*planv1.Reading, e
 	return readings, nil
 }
 
+// week is the length of a weekly window.
+const week = 7 * 24 * time.Hour
+
 // Left returns, for each plan with a recent reading, a number that ranks it for
 // routing. A plan with a window that is used up gets 0. Any other gets 1000
 // plus what AtReset gives for the window that has the least. But if no window
@@ -78,7 +81,6 @@ func Left(ctx context.Context, tx pgx.Tx, now time.Time) (map[string]int32, erro
 	left := map[string]int32{}
 	for _, r := range readings {
 		least, usedUp := r.StopPercent, false
-		const week = 7 * 24 * time.Hour
 		weekly := int32(math.MaxInt32) // Stays so without a weekly reset to come.
 		for _, w := range r.Windows {
 			expected, _ := AtReset(w, r.StopPercent, r.ReadAt.AsTime(), now)
