@@ -217,10 +217,6 @@ a new trial too.
 <a name="requests-that-are-ready"></a>
 ## Requests That Are Ready
 
-Written and not sent:
-
-- [The daily review asks whether the documents keep up](requests/documents.txt)
-
 Since #582 Denden starts nothing of its own while all plans are used up or heading to run out. The world does not name that wait yet,
 so it can show a next start that does not come.
 
