@@ -376,6 +376,11 @@ name a task, as in `/world?id=…`.
 - **Signs.** A running attempt is lit while its lease holds by the database's clock. A
   parent that handed off is not lit, but its child may be. A question pulses until it is
   answered, unless the system asks for less motion. Every sign also has words.
+- **At work or quiet.** On the map, the outline of a request of which a task runs is stronger and
+  breathes, slowly and not all in step. A request of which nothing runs stands still, with a
+  dimmer outline and shapes and its title as it was. One that waits for you, is in trouble, is
+  held or has ended is not dimmed in this way. Nothing breathes while the facts are old or the
+  page is hidden, or if the system asks for less motion.
 - **Reasons for waiting:** a value from another task, unfinished children, a person, a
   postponement and its end, a price above what is left of the cap, or a contract version
   that this server lacks. A *plan wait* lists the affected plans and their
