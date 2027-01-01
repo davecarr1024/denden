@@ -433,6 +433,17 @@ func (t *Task) Get(ctx context.Context, id string) (*taskv1.Task, error) {
 	return task, err
 }
 
+// List returns a root task and all below it, as they are now, such as to see
+// what a request has cost. It asks once. An implementation that returns the
+// error of a server that is away has its task wait, as after any outage.
+func (t *Task) List(ctx context.Context, root string) ([]*taskv1.Task, error) {
+	response, err := t.worker.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Root: root}))
+	if err != nil {
+		return nil, err
+	}
+	return response.Msg.Tasks, nil
+}
+
 func (t *Task) await(ctx context.Context, id string) (*taskv1.Task, error) {
 	if _, err := childKey(t.ID, id); err != nil {
 		return nil, err
