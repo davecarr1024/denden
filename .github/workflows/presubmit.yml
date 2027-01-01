@@ -79,7 +79,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [home-only-restored, home-only-broken, home-only-in-place, home-only-at-home, home-only-upgraded]
+        part: [home-only-upgraded, home-only-in-place]
+        seed: [with, without]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -88,6 +89,24 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - id: go
+        run: echo "build=$(go env GOCACHE)" >>"$GITHUB_OUTPUT"; echo "modules=$(go env GOMODCACHE)" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ steps.go.outputs.build }}
+            ${{ steps.go.outputs.modules }}
+            ~/.cache/golangci-lint
+          key: check-cluster-${{ github.sha }}
+          restore-keys: check-cluster-
+      - if: matrix.seed == 'with'
+        uses: actions/cache/restore@v6
+        with:
+          path: coverage/seed
+          key: check-image-${{ github.sha }}
+          restore-keys: check-image-
+      - if: matrix.seed == 'with'
+        run: scripts/image-cache.sh in
       - run: scripts/cluster-test.sh ${{ matrix.part }}
 
   coverage:

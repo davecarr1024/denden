@@ -142,7 +142,11 @@ func try(dir string, env []string, name string, args ...string) (string, error) 
 	command.Dir, command.Env = dir, append(os.Environ(), env...)
 	out := &bytes.Buffer{}
 	command.Stdout, command.Stderr = out, out
+	began := time.Now()
 	err := command.Run()
+	if took := time.Since(began); took > time.Second {
+		fmt.Printf("TOOK %5.1f %s %.100q\n", took.Seconds(), filepath.Base(filepath.Dir(dir)), append([]string{name}, args...))
+	}
 	return out.String(), err
 }
 

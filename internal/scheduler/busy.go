@@ -93,6 +93,6 @@ func counted(t *taskv1.Task, plan string) int {
 }
 
 // trialOfTheCheck changes this package, as a request might.
-const trialOfTheCheck = "f"
+const trialOfTheCheck = "g"
 
 var _ = trialOfTheCheck

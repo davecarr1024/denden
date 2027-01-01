@@ -57,6 +57,6 @@ production="$(scripts/production-packages.sh | paste -sd,)"
 # Coverage is judged once, over all tests, so the partial figures are removed.
 DENDEN_TEST_DATABASE_URL="postgres://postgres:denden@$(docker port "$database" 5432/tcp)/postgres?sslmode=disable" \
   DENDEN_TEST_BROWSER_URL="$browser_url" \
-  go test -race -tags integration -count=1 -covermode=atomic \
+  go test -parallel 8 -race -tags integration -count=1 -covermode=atomic \
   -coverpkg="$production" "${tested[@]}" \
   -args -test.gocoverdir="$cover" | sed 's/\tcoverage: .*//'
