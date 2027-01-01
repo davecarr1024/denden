@@ -1,6 +1,7 @@
-// Package upkeep asks whether what landed still fits the design. It changes nothing. The
-// desk that takes requests from GitHub asks once a day, if enough has landed, and nothing
-// acts on the answer yet.
+// Package upkeep asks whether what landed still fits the design, and whether the pieces of
+// the plan are there. It changes nothing. The desk that takes requests from GitHub asks the
+// first once a day, if enough has landed. Nothing asks the second yet, and nothing acts on
+// either answer.
 package upkeep
 
 import (

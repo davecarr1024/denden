@@ -2020,6 +2020,32 @@ shown, and the smallest repair. Nothing wrong is a good result.
 
 Code: `internal/upkeep`, `internal/ask`.
 
+<a name="asking-whether-the-pieces-are-there"></a>
+### Asking Whether The Pieces Of The Plan Are There
+
+A job that succeeded does not say that the [piece of the plan](roadmap.md#updates-without-a-gap) it
+was meant for is there, so a task can judge that from evidence. **Nothing starts it yet, and nothing
+acts on its answer.**
+
+`CheckPieces` takes a repository and a full commit ID on `main`; whoever asks sees to that. A program
+reads `docs/roadmap.md` at that commit. A section with a line that begins with `Kind:` is a piece,
+a development goal or an operational goal. Its evidence is each of its `Seen:` lines, and each
+section of a document that its `Done when:` or `Holds while:` line links to. A link that leads to
+no section is left out. The words and the evidence of one piece have at most 60 KB; what does not fit
+is left out whole and its source named. No piece, more than 12, a piece without a name, of another
+kind or without the one line that fits its kind, or a document of more than 1 MB fails the task for good.
+
+A model of either provider then judges each piece on its own. A development goal is not started,
+partly there or done, an operational goal holds or does not, and either may be unknown. The verdict
+says why. Unless it is not started or unknown, it has a source that was shown and a quote of at most
+300 bytes that stands there, apart from white space. Unless it is done or holds, it names what is
+missing. The model is told to judge only what was shown: a description shows that something was built
+or decided, not that it was seen to work. What was gathered names no commit and no time, so a
+verdict is [reused](#views) while neither the words nor the evidence of its piece change. So it
+says what they showed, and nothing about the time since.
+
+Code: `internal/upkeep`.
+
 <a name="decisions"></a>
 ### Decisions
 
