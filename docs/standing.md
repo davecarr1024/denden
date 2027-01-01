@@ -146,7 +146,7 @@ first, and nobody waits for my opinion on what is not [mine to decide](../AGENTS
 | Who may act | The server checks at each write to Knowledge that the calling task may do it. Needs my yes | The same for GitHub |
 | Self-repair | A failure that came with the running release is repaired sooner | Denden's own picks say what will show that they work |
 | Speed and observability | Whether the shorter check (#592) and the shorter reviews (#568) save what they should | The daily look at the design |
-| Claude and Codex | Whether #530 and #539 changed which plan works, and how often a review is repeated only because `main` moved | A proposal for that, if it pays |
+| Claude and Codex | Whether #530 and #539 changed which plan works, and how many writes Codex still hands back | One real request for a page written by Codex, compared with Claude |
 | Reading, and landing | One session reads and another lands | |
 
 <a name="not-for-denden-to-pick"></a>
