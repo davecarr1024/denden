@@ -517,7 +517,7 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 			rounds: 2, reviews: 1, head: "d1", open: "wrong", shown: "wrong", repairFailed: "change/next/round failed: ",
 		},
 		"what breaks on a newer main is repaired with the findings in view": {
-			team: &team{good: "d1 c3", newer: moving("", "c2"), review: in("d1", all[1]), fix: func(diff string) string {
+			team: &team{good: "d1 c3", newer: moving("c2"), review: in("d1", all[1]), fix: func(diff string) string {
 				if diff == "c2" {
 					return "c3"
 				}
@@ -601,21 +601,18 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 		head, base             string
 		rounds, fixes, reviews int32
 	}{
-		"before the review":           {&team{good: "d1 c1", newer: moving("c1")}, "c1", first, 1, 0, 1},
-		"after the review":            {&team{good: "d1 c2", newer: moving("", "c2")}, "c2", second, 1, 0, 2},
-		"twice":                       {&team{good: "d1 c1 c2 c3", newer: moving("c1", "c2", "c3")}, "c2", second, 1, 0, 1},
+		"after a clean review":        {&team{good: "d1 c1", newer: moving("c1")}, "c1", first, 1, 0, 2},
+		"twice":                       {&team{good: "d1 c1 c2 c3", newer: moving("c1", "c2", "c3")}, "c2", second, 1, 0, 3},
 		"but not if it does not fit":  {&team{good: "d1", newer: conflict}, "d1", base, 1, 0, 1},
-		"but not if it is blocked":    {&team{good: "d1 c1", newer: moving("c1", "", "c2"), fix: func(string) string { return "c1" }, review: blocked}, "c1", first, 2, 1, 1},
+		"but not if it is blocked":    {&team{good: "d1 c1", newer: moving("c1", "c2"), fix: func(string) string { return "c1" }, review: blocked}, "c1", first, 2, 1, 2},
 		"a repair before its check":   {&team{good: "c1", newer: moving("c1")}, "c1", first, 2, 1, 1},
-		"in no round of its own":      {&team{good: "d1 c4", newer: moving("", "", "c4"), review: longer}, "c4", full("b3"), 3, 2, 2},
-		"which is not counted":        {&team{good: "c1 c2 c3", newer: moving("c1", "c2", "c3")}, "c3", full("b3"), 2, 1, 1},
+		"in no round of its own":      {&team{good: "d1 c4", newer: moving("", "c4"), review: longer}, "c4", full("b2"), 3, 2, 2},
+		"which is not counted":        {&team{good: "c1 c2 c3", newer: moving("c1", "c2", "c3")}, "c3", full("b3"), 2, 1, 3},
 		"but not if that conflicts":   {&team{good: "d2", newer: conflict}, "d2", base, 2, 1, 1},
-		"and repaired if that breaks": {&team{good: "d1 c3", newer: moving("c1"), fix: func(string) string { return "c3" }}, "c3", first, 2, 1, 1},
+		"and repaired if that breaks": {&team{good: "d1 c3", newer: moving("c1"), fix: func(string) string { return "c3" }}, "c3", first, 2, 1, 2},
 		"and back if that fails":      {&team{good: "d1", newer: moving("c1"), fix: func(old string) string { return old }}, "d1", base, 2, 1, 1},
-		"or fails after the review":   {&team{good: "d1", newer: moving("", "c2"), fix: func(old string) string { return old }}, "d1", base, 2, 1, 1},
 		"and back if nobody fixes it": {&team{good: "d1", newer: moving("c1"), fix: func(string) string { return "" }}, "d1", base, 1, 1, 1},
-		"nor after the review":        {&team{good: "d1", newer: moving("", "c2"), fix: func(string) string { return "" }}, "d1", base, 1, 1, 1},
-		"and repaired after a review": {&team{good: "d1 c1 c3", newer: moving("c1"), fix: func(string) string { return "c3" }, review: blocked}, "c3", first, 2, 1, 2},
+		"and repaired after a review": {&team{good: "d1 c1 c3", newer: moving("c1"), fix: func(string) string { return "c3" }, review: blocked}, "c3", first, 2, 1, 3},
 	} {
 		t.Run(name, func(t *testing.T) {
 			simulate(t, func(t *testing.T, o *worktest.Office) {
@@ -639,9 +636,9 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 }
 
 func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
-	// Two rounds, with a review of each and four looks at main submit
+	// Two rounds, with a review of each and two looks at main submit
 	// this many tasks after the first.
-	const afterFirst = 24
+	const afterFirst = 22
 	for n := range afterFirst {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			simulate(t, func(t *testing.T, o *worktest.Office) {

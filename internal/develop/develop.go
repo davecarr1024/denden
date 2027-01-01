@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -31,7 +32,7 @@ import (
 )
 
 const (
-	version = "v16"
+	version = "v17"
 
 	defaultRounds = 5
 	// formerRounds is what a request that names none had by default when
@@ -41,6 +42,9 @@ const (
 	// furtherSince is the number of the first version that may repair a head after
 	// the second review, and has one judged that a repair left unchanged.
 	furtherSince = 16
+	// reviewFirstSince is the number of the first version that reviews a head that
+	// passed before it brings it up to main.
+	reviewFirstSince = 17
 	// MaxRounds is how many rounds fit into a tree of tasks, which each round
 	// makes two levels deeper, and each update one. The review of the last head adds
 	// two more. A question to the owner is asked only if it fits as well, but repairs
@@ -153,14 +157,16 @@ func withRounds(ctx context.Context, t *work.Task, in *changev1.DevelopChangeReq
 	return in, nil
 }
 
-// begunBefore reports whether a version older than the numbered one has attempted
-// the task. It may have submitted steps that an attempt has to repeat unchanged.
-func begunBefore(ctx context.Context, t *work.Task, number int) (bool, error) {
+// begunBy returns the number of the oldest version that has attempted the task. It
+// may have submitted steps that an attempt has to repeat unchanged.
+func begunBy(ctx context.Context, t *work.Task) (int, error) {
 	own, err := t.Get(ctx, t.ID)
-	return slices.ContainsFunc(own.GetAttempts(), func(a *taskv1.Attempt) bool {
+	oldest := math.MaxInt
+	for _, a := range own.GetAttempts() {
 		n, _ := strconv.Atoi(strings.TrimPrefix(a.ImplementationVersion, "v"))
-		return n < number
-	}), err
+		oldest = min(oldest, n)
+	}
+	return oldest, err
 }
 
 // Lessons is where the rounds find what earlier repairs teach. Without it
@@ -381,17 +387,20 @@ func valid(in *changev1.DevelopChangeRequest) error {
 // decides the same.
 func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (work.Result[*changev1.Developed], error) {
 	none := work.Result[*changev1.Developed]{}
-	// older keeps a step to what it may have submitted before an upgrade. Only one
-	// that follows a review can differ.
-	older := false
-	if in.Develop.GetLastReviewed() != nil {
-		var err error
-		if older, err = begunBefore(ctx, t, furtherSince); err != nil {
+	passed := in.Checked.GetResult() == changev1.Checked_RESULT_PASSED
+	// older and upFirst keep a step to what it may have submitted before an upgrade.
+	// older can matter only after a review, and upFirst, which brings a head up to
+	// main before its review, only for a head that passed.
+	older, upFirst := false, false
+	if passed || in.Develop.GetLastReviewed() != nil {
+		oldest, err := begunBy(ctx, t)
+		if err != nil {
 			return none, err
 		}
+		older = in.Develop.GetLastReviewed() != nil && oldest < furtherSince
+		upFirst = oldest < reviewFirstSince
 	}
 	end := &changev1.Developed{Checked: in.Checked, Rounds: in.Develop.GetFinishedRounds() + 1, RepairFailed: in.GetRepairFailed()}
-	passed := in.Checked.GetResult() == changev1.Checked_RESULT_PASSED
 	// A head can pass after it failed, such as if its check was run again. Then
 	// nobody has reviewed it, although the fixer changed nothing.
 	last := in.Develop.GetLastChecked()
@@ -414,8 +423,8 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 			return work.HandOff(next, err)
 		}
 	}
-	// look is the key under which main is looked at for a head that passed. After a
-	// second check it has to be looked at anew.
+	// look is the key under which main is looked at before a review. After a second
+	// check it has to be looked at anew.
 	look := "update"
 	// A check can fail by chance. If neither the fixer nor a newer main changes the
 	// head, it is checked once more, and this step goes on from that verdict. A step
@@ -430,13 +439,17 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		unchanged = !passed
 	}
 	if passed && !unchanged && !in.Develop.GetWithoutReview() {
-		// A review of a head that main has left behind would be wasted.
 		var err error
-		if behind, err = keepUp(p, look, in, reviewed, end); err != nil {
-			return none, err
-		}
-		if behind.GetPullRequest() != nil {
-			return work.Return(behind)
+		// A repair that the review asks for is brought up by onNewest, so a check of a
+		// newer head before the review would be wasted. Only after a second check is
+		// the head brought up first.
+		if upFirst || look == "update-passed" {
+			if behind, err = keepUp(p, look, in, reviewed, end); err != nil {
+				return none, err
+			}
+			if behind.GetPullRequest() != nil {
+				return work.Return(behind)
+			}
 		}
 		if reviewed, assessed, err = reviewHead(ctx, t, in); err != nil {
 			return none, err

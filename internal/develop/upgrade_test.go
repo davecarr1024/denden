@@ -92,6 +92,40 @@ func TestAStepThatTheVersionBeforeAttemptedDecidesAsItDid(t *testing.T) {
 	}
 }
 
+// The version before may have submitted its update already, so the head is brought
+// up before its review, as that version did.
+func TestAStepThatTheVersionBeforeAttemptedBringsItsHeadUpFirst(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		in := afterAReview("d1")
+		in.Develop = &changev1.DevelopChangeRequest{Request: request()}
+		attempted := make(chan struct{}, 1)
+		before := o.Worker("before", work.Implement(develop.NextStep, "plan", "v16",
+			func(context.Context, *work.Task, *changev1.NextStepRequest) (work.Result[*changev1.Developed], error) {
+				attempted <- struct{}{}
+				return work.Result[*changev1.Developed]{}, &work.Postponement{Delay: time.Second, WaitingFor: "the upgrade"}
+			})).Start()
+		asked := submitStep(t, o, in)
+		<-attempted
+		before.Stop()
+		before.Wait()
+
+		s := &team{good: "d1 c1", newer: moving("c1")}
+		o.Worker("after", s.implementations()...).Start()
+		got, err := worktest.Await(o, asked)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.GetPullRequest().GetHead().GetRepository().GetCommit() != full("c1") || s.reviews.Load() != 1 {
+			t.Errorf("it ended with %v after %d reviews, want c1 after 1", got, s.reviews.Load())
+		}
+		o.Task("change/update") // It fails the test if there is no such task.
+		_, err = o.Tasks.TaskServiceClient.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "change/review"}))
+		if connect.CodeOf(err) != connect.CodeNotFound {
+			t.Errorf("the head that main had left behind was reviewed: %v", err)
+		}
+	})
+}
+
 func TestAStepThatCannotReadItsAttemptsIsAttemptedAgain(t *testing.T) {
 	simulate(t, func(t *testing.T, o *worktest.Office) {
 		s := &team{good: "d1 d2 d3", review: longInD2}

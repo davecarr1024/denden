@@ -1,12 +1,16 @@
 package develop_test
 
 import (
+	"context"
 	"errors"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
 	"github.com/davecarr1024/denden/internal/work"
@@ -71,11 +75,95 @@ func TestAFailedHeadWithBothUpdatesUsedStops(t *testing.T) {
 	})
 }
 
+// Main moves while the first head is checked. That head is reviewed as it is, and
+// only a head that no repair follows is brought up.
+func TestAHeadThatPassedIsReviewedBeforeItIsBroughtUp(t *testing.T) {
+	blocked := func(diff string) ([]*reviewv1.Finding, error) {
+		if diff == "d1" {
+			return []*reviewv1.Finding{finding(reviewv1.Rank_RANK_BLOCKING, "wrong")}, nil
+		}
+		return nil, nil
+	}
+	for name, test := range map[string]struct {
+		team   *team
+		head   string
+		rounds int32
+		// opened is the step that opens the pull request, and update is the look at
+		// main that the first step asks for, if it does.
+		opened, update string
+	}{
+		// The repair is brought up before its check, so d1 is the only other head that
+		// is checked.
+		"the review asks for a repair": {
+			team: &team{good: "d1 c1", newer: moving("c1"), review: blocked},
+			head: "c1", rounds: 2, opened: "change/next/round/next",
+		},
+		// The new head is checked and reviewed before it is opened.
+		"the review finds nothing": {
+			team: &team{good: "d1 c1", newer: moving("c1")},
+			head: "c1", rounds: 1, opened: "change/next/next", update: "change/next/update-reviewed",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			simulate(t, func(t *testing.T, o *worktest.Office) {
+				var checks atomic.Int32
+				s := test.team
+				s.check = func(context.Context) error { checks.Add(1); return nil }
+				o.Worker("w", s.implementations()...).Start()
+				got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				head := got.GetPullRequest().GetHead()
+				if head.GetRepository().GetCommit() != full(test.head) || head.GetBase() != full("b1") || got.Rounds != test.rounds {
+					t.Errorf("it ended with %v, want %s on b1 after %d rounds", got, test.head, test.rounds)
+				}
+				if checks.Load() != 2 || s.reviews.Load() != 2 || got.Reviewed.GetReview() != test.opened+"/review" {
+					t.Errorf("there were %d checks and %d reviews, and %q was opened with, want 2, 2, and that of %s",
+						checks.Load(), s.reviews.Load(), got.Reviewed.GetReview(), test.opened)
+				}
+				for _, id := range []string{"change/next/update", "change/next/update-reviewed"} {
+					_, err := o.Tasks.TaskServiceClient.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: id}))
+					if (id == test.update) != (err == nil) {
+						t.Errorf("looking up %s gave %v", id, err)
+					}
+				}
+			})
+		})
+	}
+}
+
+// A second review after an update counts as the second, not as a later one: what
+// should be fixed is repaired once more. The third review only tells it.
+func TestASecondReviewAfterAnUpdateMayStillAskForARepair(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		s := &team{good: "d1 c1 c2", newer: moving("c1"), review: func(diff string) ([]*reviewv1.Finding, error) {
+			if diff == "d1" {
+				return nil, nil
+			}
+			return []*reviewv1.Finding{finding(reviewv1.Rank_RANK_SHOULD_FIX, "long")}, nil
+		}}
+		o.Worker("w", s.implementations()...).Start()
+		got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		head := got.GetPullRequest().GetHead()
+		if head.GetRepository().GetCommit() != full("c2") || got.Rounds != 2 || problems(got.Reviewed.GetFindings()) != "long" {
+			t.Errorf("it ended with %v, want c2 after 2 rounds with its finding told", got)
+		}
+		if s.fixes.Load() != 1 || s.reviews.Load() != 3 {
+			t.Errorf("there were %d fixes and %d reviews, want 1 and 3", s.fixes.Load(), s.reviews.Load())
+		}
+	})
+}
+
 // Both counted updates follow the sixth round, as deep as a tree gets. Main
-// stays put until the last repair.
+// stays put until the last repair. The review has a task of its own look for
+// defects, which is the deepest task: 15 levels below the request.
 func TestTheMostRoundsAndBothUpdatesFitInATree(t *testing.T) {
 	simulate(t, func(t *testing.T, o *worktest.Office) {
-		s := &team{good: "d6 c1 c2", newer: moving("", "", "", "", "", "c1", "c2")}
+		s := &team{good: "d6 c1 c2", newer: moving("", "", "", "", "", "c1", "c2"), defects: "o/r"}
 		o.Worker("w", s.implementations()...).Start()
 		got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request(), MaxRounds: 6}))
 		if err != nil {
@@ -88,6 +176,11 @@ func TestTheMostRoundsAndBothUpdatesFitInATree(t *testing.T) {
 		if s.writes.Load() != 1 || s.fixes.Load() != 5 {
 			t.Errorf("there were %d writes and %d fixes, want 1 and 5", s.writes.Load(), s.fixes.Load())
 		}
+		deepest := "change/next" + strings.Repeat("/round/next", 5) + "/next/next/review/defects"
+		if got.Reviewed.GetReview()+"/defects" != deepest {
+			t.Errorf("the last review is %s, want that above %s", got.Reviewed.GetReview(), deepest)
+		}
+		o.Task(deepest) // It fails the test if there is no such task.
 	})
 }
 

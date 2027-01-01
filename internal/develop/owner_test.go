@@ -52,17 +52,17 @@ func TestWhatIsLeftToTheOwnerGoesOnWithTheirAnswer(t *testing.T) {
 			approved: "change/next/answered/answered/answered/answered/answered/answered/answered/answered/approve",
 		},
 		"no, and main has moved meanwhile": {
-			newer: moving("", "", "c3"), answers: []*decisionv1.Approval{no}, head: "d1", approved: "change/next/approve", reviews: 1,
+			newer: moving("", "c3"), answers: []*decisionv1.Approval{no}, head: "d1", approved: "change/next/approve", reviews: 1,
 		},
 		"yes, and main has moved a third time": {
-			first: "change/next/next/next/approve", newer: moving("c1", "c2", "c4"), answers: []*decisionv1.Approval{nil}, head: "c4", approved: "change/next/next/next/approve", reviews: 2,
+			first: "change/next/next/next/approve", newer: moving("c1", "c2", "c4"), answers: []*decisionv1.Approval{nil}, head: "c4", approved: "change/next/next/next/approve", reviews: 4,
 		},
 		"yes, and yes again for a main that changes what it permits": {
-			first: "change/next/approve", then: "change/next/answered/next/next/approve", newer: moving("", "", "c3"), askAgain: true,
+			first: "change/next/approve", then: "change/next/answered/next/next/approve", newer: moving("", "c3"), askAgain: true,
 			answers: []*decisionv1.Approval{nil, nil}, head: "c3", approved: "change/next/answered/next/next/approve", reviews: 2,
 		},
 		"yes, and main has moved meanwhile": {
-			newer: moving("", "", "c3"), answers: []*decisionv1.Approval{nil}, head: "c3", approved: "change/next/approve", reviews: 2,
+			newer: moving("", "c3"), answers: []*decisionv1.Approval{nil}, head: "c3", approved: "change/next/approve", reviews: 2,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -156,7 +156,7 @@ func TestARequestCancelledAfterTheYesDoesNotLand(t *testing.T) {
 func TestAFailedRepairIsReportedAfterTheOwnersAnswer(t *testing.T) {
 	for asks, newer := range map[string]func(*changev1.Patch) (*changev1.Patch, error){
 		"change/next/approve":      nil,
-		"change/next/next/approve": moving("", "c2"), // Main moved after the repair.
+		"change/next/next/approve": moving("c2"), // Main moved after the repair.
 	} {
 		t.Run(asks, func(t *testing.T) {
 			simulate(t, func(t *testing.T, o *worktest.Office) {
