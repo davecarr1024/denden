@@ -87,7 +87,7 @@ something new is opened. Each row delivers something that runs on Den.
 | 2. My five requests | [These](#my-five-requests), built by Denden in the [repeatable loop](#a-repeatable-development-loop). As they need it, [the writer finds what it is missing](#claude-and-codex-are-interchangeable), first for changes, then for repairs, reviews and proposals. Record [what each attempt used](v2.md#learning-which-offer-to-take), how full each plan was over time, how long Den was away at a release, and how long ready work waited. Then Denden can [say that it does not know](#saying-that-it-does-not-know). | Count the five in order, also those that fail. Take one request from the box to the running Den without a session wording anything. Trace a real refusal through replacement, checks and settlement. |
 | 3. My stop | I can stop Denden from my phone, as below. | With a worker running and another task queued, and once with both plans used up. |
 | 4. States that are wrong | Detect them by [rules](ideas.md#measurements-that-start-work), and tell me: work that is stuck, a program that hangs, a release that does not do what it should. Start a hung program again a limited number of times. Have something outside the machine, at no new cost, notice when Den is silent. | Stop a worker, hang one, and break a release on purpose. Each is noticed and told. |
-| 5. Updates without a gap | First Den holds new work back by itself while a release that changes contracts waits, and still accepts it. Then [release only what changed](#den-stays-reachable), then upgrade the server without a stop. From then on each change that lands is released by itself, and none waits for a batch. Each kind of worker gets a secret of its own. Keep a [backup away from the machine](v2.md#backup-away-from-the-machine). | Replace one worker while another works. Send answers all through an upgrade. Restore the backup. |
+| 5. [Updates without a gap](#updates-without-a-gap) | First Den holds new work back by itself while a release that changes contracts waits, and still accepts it. Then [release only what changed](#den-stays-reachable), then upgrade the server without a stop. From then on each change that lands is released by itself, and none waits for a batch. Each kind of worker gets a secret of its own. Keep a [backup away from the machine](v2.md#backup-away-from-the-machine). | Replace one worker while another works. Send answers all through an upgrade. Restore the backup. |
 | 6. Planning | Denden chooses a small request from this list, checks that it is not done or under way, and follows it to its end. [Retrospectives](#finishing-a-milestone) write rules for alerts. An alert leads to its cause and a repair. [Upkeep](#upkeep) runs, and [measurements](ideas.md#measurements-that-start-work) start work. | Crash after submitting a child. Resume once. Repair or explain a failed request without a session rewriting it. Detect a finished request and one already under way without starting either again. |
 | 7. One owner for each kind of state | A test that each table has one owner. Then [Knowledge](bootstrap-knowledge.md) in linked pieces, with reviews of invariants, design and goal, and with invariants and settings kept apart as [state of the project](v2.md#who-owns-what). Then Knowledge as a [service of its own](v2.md#where-this-leads). | Switch Knowledge off: other work goes on, reviews too, and what needs Knowledge waits instead of failing. Restore on a fresh installation. Let a task [ask for a new invariant](v2.md#when-a-task-wants-more-than-it-may), and see it reviewed and in force, or refused. |
 
@@ -474,6 +474,88 @@ in one of them. In this order:
    today](design.md#the-owners-approval).
 4. **A short stop remains** for a change to the data that both versions cannot use. The page
    says that Den is being upgraded, instead of only failing, and nothing that I typed is lost.
+
+<a name="updates-without-a-gap"></a>
+### Updates Without A Gap
+
+These are the pieces of row 5 of [the order](#the-order), each with what would show that it is there. That a
+job for one of them succeeded does not say so. A check is to judge that from evidence, and nobody writes
+here that a piece is done. This branch is the trial: nothing acts on what the check says yet.
+
+- **Kind:** a *development goal* is finished one day and says when it is done. An *operational goal* holds or
+  stops holding, and says while what it holds.
+- **Serves** names the goal that the piece belongs to. The rest links to what describes it.
+- **Seen** is an observation with its date, and no verdict.
+- A name stays when the words change. A piece that is dropped stays here, with the date and the reason.
+
+<a name="worker-secrets"></a>
+#### A Secret For Each Kind Of Worker
+
+Kind: development goal.
+
+Done when: each [kind of worker](design.md#the-workers-secrets) on Den shows a secret of its own, and the server refuses it a task of another kind.
+
+Serves: [updates without a gap](#updates-without-a-gap).
+
+<a name="pages-stay-up"></a>
+#### Pages Stay Up
+
+Kind: operational goal.
+
+Holds while: no update keeps Den's pages away for more than a few seconds, and no answer that I send during one is lost. The aim is [no gap at all](#den-stays-reachable).
+
+Serves: [updates without a gap](#updates-without-a-gap).
+
+Seen: on 31 December 2026 the first update in place kept the pages away for about four seconds.
+
+<a name="knowledge-copied-away"></a>
+#### Knowledge Is Copied Away From The Machine
+
+Kind: operational goal.
+
+Holds while: the [private repository](hosting.md) has a copy of Knowledge that is at most two days old, and the last monthly try to [restore](design.md#den-and-backup) from there succeeded.
+
+Serves: [updates without a gap](#updates-without-a-gap).
+
+Seen: on 31 December 2026 the first copy arrived.
+
+<a name="contracts-only-add"></a>
+#### A New Version Finishes Older Work
+
+Kind: development goal.
+
+Done when: a program with a version of a contract that [only adds something](design.md#versions-that-only-add) has finished a task on Den that was begun under the older version.
+
+Serves: [updates without a gap](#updates-without-a-gap).
+
+Seen: on 31 December 2026 such a version went out while five requests went on, and all ended well. The old version still finished its own tasks then.
+
+<a name="new-work-waits"></a>
+#### New Work Waits For A Release
+
+Kind: development goal.
+
+Done when: while a release waits for older work, Den takes a new request, says that it waits, lets the release go first, and then does the request. After a time limit Den goes on without the release and says so. Both have been seen on Den.
+
+Serves: [updates without a gap](#updates-without-a-gap).
+
+<a name="only-what-changed"></a>
+#### Only What Changed Is Released
+
+Kind: development goal.
+
+Done when: what [the order of steps](#den-stays-reachable) asks as proof of its second point has been seen on Den: a worker is replaced while another works and a page stays open, one that does not fit is refused, and one that does not start is taken back alone.
+
+Serves: [updates without a gap](#updates-without-a-gap).
+
+<a name="second-server"></a>
+#### A Second Server Takes Over
+
+Kind: development goal.
+
+Done when: what [the order of steps](#den-stays-reachable) asks as proof of its third point has been seen on Den: answers sent all through an upgrade are each recorded once, no page fails, and a new version that does not get ready changes nothing.
+
+Serves: [updates without a gap](#updates-without-a-gap).
 
 <a name="the-first-five-landings"></a>
 ### The First Five Landings
