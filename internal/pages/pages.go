@@ -648,12 +648,12 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 		}
 	}
 	if id == root {
-		// The story is still told if the holds cannot be read, with held time as waiting.
 		holds, err := p.Holdings.read(ctx)
-		if err != nil {
-			p.log.ErrorContext(ctx, "which requests are held could not be read", "code", connect.CodeOf(err))
-		}
 		content.Went = howItWent(whole, content.Events, holdSpans(holds[whole.ID]))
+		if err != nil { // The story is still told, with held time as waiting.
+			p.log.ErrorContext(ctx, "which requests are held could not be read", "code", connect.CodeOf(err))
+			content.Went.Result += " Whether a wait was a hold is not known now."
+		}
 		content.Went.Result += p.later(ctx, whole)
 	}
 	return page{Title: shown.Key + ": " + shown.Sign.Words, ReadAt: listed.ReadAt, Name: "task", Content: content}, nil
