@@ -130,7 +130,7 @@ cover, today none. Denden cannot change that file.
    whole pull request: every commit since `main` with its message, and the full
    difference from the merge base to the staged tree. Both give a verdict on each rule of
    `.denden/invariants.json` as it is on `main`: pass, fail or unknown, with a line that shows
-   it. The pull request lists the verdicts. A rule under `trial` holds nothing up. **Reviewers of a change that
+   it. The pull request lists the verdicts. A break of one under `rules` counts as its `rank` says. **Reviewers of a change that
    Denden wrote only read it,** and the request for the review says so. A reviewer whose
    quota is used up is recorded as *skipped*, never as completed, and is not asked again
    to get around the limit.

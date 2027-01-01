@@ -59,9 +59,9 @@ func submitDefects(ctx context.Context, t *work.Task, in *reviewv1.ReviewChangeR
 }
 
 // projectVersion is that of the search for defects under the project's rules. v2 also
-// tries out rules, v3 puts the task after the material, and v4 shows of the long documents
-// only the sections that concern the change.
-const projectVersion = "v4"
+// tries out rules, v3 puts the task after the material, v4 shows of the long documents
+// only the sections that concern the change, and v5 ranks a break by its rule.
+const projectVersion = "v5"
 
 // upgradeDelay is how long ReadInvariant waits for a newer program before it looks again.
 const upgradeDelay = 30 * time.Second
@@ -107,28 +107,29 @@ func invariantQuestion(rule *reviewv1.ProjectInvariant) string {
 		"Give unknown only if the change bears on the invariant and you cannot tell, and explain what is missing. Keep reporting all other defects."
 }
 
-// trialQuestion asks about rules that are not in force yet, in the same call.
-func trialQuestion(trials []project.Trial) string {
-	if len(trials) == 0 {
+// rulesQuestion asks about the project's other rules, in the same call.
+func rulesQuestion(rules []project.Rule) string {
+	if len(rules) == 0 {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\n\nThese rules are on trial, and no change is held up for them. If the change breaks one, add a finding " +
-		"of rank minor whose problem begins with the mark of the rule, exactly as it stands here, and then shows the break. " +
-		"If the same thing is also a defect by itself, report that as another finding, without the mark and with its own rank. " +
+	b.WriteString("\n\nThe project has these rules too. If the change breaks one, add a finding whose problem begins with " +
+		"the mark of the rule, exactly as it stands here, and then shows the break with a case that can really happen. " +
+		"Its rank is set by the rule, whatever you give. Report the same thing again without the mark only if it has to " +
+		"block the change by itself. What the documents already say on purpose at the base is no break. " +
 		"Say nothing about a rule that the change keeps or does not concern.")
-	for _, one := range trials {
+	for _, one := range rules {
 		b.WriteString("\n" + one.Mark + " " + one.Statement + " " + one.Test)
 	}
 	return b.String()
 }
 
-// onTrial makes findings about rules on trial minor, whatever rank the model gave, so
-// that they can neither stop a landing nor start a repair.
-func onTrial(found *reviewv1.Findings) {
+// rankByRule gives each finding that a rule is broken the rank of the rule, whatever the
+// model gave.
+func rankByRule(found *reviewv1.Findings) {
 	for _, f := range found.Findings {
-		if project.OnTrial(f.Problem) {
-			f.Rank = reviewv1.Rank_RANK_MINOR
+		if rank, ok := project.Ruled(f.Problem); ok {
+			f.Rank = rank
 		}
 	}
 }

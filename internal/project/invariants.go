@@ -24,6 +24,8 @@ type invariant struct {
 	Version   int32  `json:"version"`
 	Statement string `json:"statement"`
 	Test      string `json:"test"`
+	// Rank is that of each finding that a rule is broken. Only a rule has one.
+	Rank string `json:"rank"`
 }
 
 // reviews is how many reviews the project wants of a change, and how many it needs to land
@@ -36,8 +38,8 @@ type reviews struct {
 type configuration struct {
 	Reviews    reviews     `json:"reviews"`
 	Invariants []invariant `json:"invariants"`
-	// Trial are rules that reviews try out. A break of one is noted and holds nothing up.
-	Trial []invariant `json:"trial"`
+	// Rules are asked about beside the invariant. A break of one is a finding.
+	Rules []invariant `json:"rules"`
 }
 
 // The settings come from the commit that this program was built from, so a proposed change
@@ -54,6 +56,12 @@ func must(c configuration, err error) configuration {
 		panic(err)
 	}
 	return c
+}
+
+// ranks are what a break of a rule may count as. A minor one holds nothing up, which is how
+// a rule is tried out.
+var ranks = map[string]reviewv1.Rank{
+	"minor": reviewv1.Rank_RANK_MINOR, "should fix": reviewv1.Rank_RANK_SHOULD_FIX, "blocking": reviewv1.Rank_RANK_BLOCKING,
 }
 
 // Reviews returns how many reviews of a change a repository wants and needs. Without a
@@ -75,8 +83,11 @@ func parse(text string) (configuration, error) {
 	if len(file.Invariants) != 1 || file.Invariants[0].Name != atomicWorkers {
 		return configuration{}, errors.New("reviews know one invariant, " + atomicWorkers)
 	}
+	if file.Invariants[0].Rank != "" || slices.ContainsFunc(file.Rules, func(r invariant) bool { return ranks[r.Rank] == 0 }) {
+		return configuration{}, errors.New("a rule needs a known rank, and the invariant has none")
+	}
 	names := map[string]bool{}
-	for _, one := range slices.Concat(file.Invariants, file.Trial) {
+	for _, one := range slices.Concat(file.Invariants, file.Rules) {
 		if one.Version < 1 || strings.TrimSpace(one.Name) == "" || strings.TrimSpace(one.Statement) == "" || strings.TrimSpace(one.Test) == "" {
 			return configuration{}, errors.New("an invariant needs a name, a version, a statement and a test")
 		}
@@ -106,31 +117,42 @@ func Definition() *reviewv1.ProjectInvariant {
 	return &reviewv1.ProjectInvariant{Statement: rule.Statement, Test: rule.Test}
 }
 
-// onTrial begins the mark of every rule on trial.
-const onTrial = "[on trial: "
+// ruled begins the mark of every rule.
+const ruled = "[rule: "
 
-// OnTrial reports whether a finding is about a rule on trial, by the mark that begins it.
-// A model may put a space or Markdown before the mark.
-func OnTrial(problem string) bool {
-	return strings.HasPrefix(strings.TrimLeft(problem, " \t\r\n*_`#>-"), onTrial)
+// Ruled returns the rank of a finding that a rule is broken, by the mark that begins it,
+// whatever rank the model gave. It is false for any other finding. A model may put a space
+// or Markdown before the mark.
+func Ruled(problem string) (reviewv1.Rank, bool) {
+	marked, found := strings.CutPrefix(strings.TrimLeft(problem, " \t\r\n*_`#>-"), ruled)
+	if !found {
+		return 0, false
+	}
+	name, _, _ := strings.Cut(marked, "@")
+	for _, one := range configured.Rules {
+		if one.Name == name {
+			return ranks[one.Rank], true
+		}
+	}
+	return reviewv1.Rank_RANK_MINOR, true // The model made the name up.
 }
 
-// Trial is a rule that reviews try out before it is in force.
-type Trial struct {
+// Rule is what reviews ask about beside the invariant.
+type Rule struct {
 	// Mark begins each finding about the rule, and names its version.
 	Mark, Statement, Test string
 }
 
-// Trials returns the rules that a repository's reviews try out.
-func Trials(name string) []Trial {
+// Rules returns the rules that a repository's reviews ask about.
+func Rules(name string) []Rule {
 	if !strings.EqualFold(name, repository) {
 		return nil
 	}
-	var on []Trial
-	for _, one := range configured.Trial {
-		on = append(on, Trial{fmt.Sprintf("%s%s@%d]", onTrial, one.Name, one.Version), one.Statement, one.Test})
+	var all []Rule
+	for _, one := range configured.Rules {
+		all = append(all, Rule{fmt.Sprintf("%s%s@%d]", ruled, one.Name, one.Version), one.Statement, one.Test})
 	}
-	return on
+	return all
 }
 
 // Newer reports whether a version of the invariant is one that only a later program knows.

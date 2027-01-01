@@ -60,7 +60,7 @@ Then judge the change against each rule of .denden/invariants.json as that file 
 the base, not as the change leaves it. For each rule give its name, pass, fail or
 unknown, and a line of the changed code that shows it. A rule that the change has no
 bearing on passes. A fail or unknown of a rule under "invariants" is a blocking
-finding. One under "trial" is noted, holds nothing up, and does not count for READY.
+finding. A fail of a rule under "rules" is a finding of the rank that the rule has.
 
 For each finding give a severity (blocking, should fix, or minor), the file and
 line, a concrete failing scenario, and a specific fix. Do not report style that
