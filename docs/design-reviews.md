@@ -15,10 +15,15 @@ One that is done or refuted leaves this page.
    the design or the riskiest changes of the day are wrong. It gets the files, and not what the
    session thinks.
 4. **Ask the [principles of operation](#principles-of-operation)** of each design that is new or changed.
-5. Check each finding against `main`. Many are wrong or already known.
-6. Send at most three on, write down the rest here, and tell me in a few lines what needs me.
+5. **Compare the documents** with the decisions of the day and with `main`: does a sentence contradict a newer
+   decision, does [where things stand](standing.md) still call something open that has landed, and does
+   [the guide](../AGENTS.md) miss what a session had to be told twice? Repair it in the same hour. A change of the
+   documents alone does not count as one of the three findings.
+6. Check each finding against `main`. Many are wrong or already known.
+7. Send at most three on, write down the rest here, and tell me in a few lines what needs me.
 
-It is skipped when fewer than about ten changes have landed since the last one.
+It is skipped when fewer than about ten changes have landed since the last one, except for step 5. Denden can take
+that step over in a [small part](requests/documents.txt): which documents contradict each other, or what landed.
 
 ## Principles Of Operation
 
