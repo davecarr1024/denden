@@ -1,5 +1,5 @@
 package scheduler
 
-const trialOfTheCheck = "a"
+const trialOfTheCheck = "b"
 
 var _ = trialOfTheCheck
