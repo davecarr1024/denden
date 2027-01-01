@@ -2566,7 +2566,7 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\xa2\xbb\x18\x06\b\x05\x1a\x02\x01\x04\x12e\n" +
 	"\vKeepLessons\x12$.denden.change.v1.KeepLessonsRequest\x1a%.denden.change.v1.KeepLessonsResponse\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x03\x12^\n" +
 	"\fAssessChange\x12%.denden.change.v1.AssessChangeRequest\x1a\x1c.denden.change.v1.Assessment\"\t\xa2\xbb\x18\x05\b\x02\x1a\x01\x01\x12Z\n" +
-	"\vJudgeChange\x12$.denden.change.v1.JudgeChangeRequest\x1a\x1a.denden.change.v1.Judgment\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12b\n" +
+	"\vJudgeChange\x12$.denden.change.v1.JudgeChangeRequest\x1a\x1a.denden.change.v1.Judgment\"\t\xa2\xbb\x18\x05\b\x02\x1a\x01\x02\x12b\n" +
 	"\rExplainChange\x12&.denden.change.v1.ExplainChangeRequest\x1a\x1e.denden.change.v1.Consequences\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12Q\n" +
 	"\bAskOwner\x12!.denden.change.v1.AskOwnerRequest\x1a\x17.denden.change.v1.Asked\"\t\xa2\xbb\x18\x05\b\x03\x1a\x01\x01\x12X\n" +
 	"\bAnswered\x12!.denden.change.v1.AnsweredRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\x06\x1a\x04\x01\x02\x04\x05\x12X\n" +

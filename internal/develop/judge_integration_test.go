@@ -31,7 +31,7 @@ func (frank) MaxMicrodollars() int64 { return 5 }
 func (frank) Ask(_ context.Context, _, schema string) (model.Answer, error) {
 	said := `{"findings":[]}`
 	if strings.Contains(schema, `"unsure"`) {
-		said = `{"reason":"It does what was asked.","answer":"yes"}`
+		said = `{"reason":"It does what was asked.","loosens":"no","costs":"no","lasts":"no"}`
 	}
 	return model.Answer{Output: []byte(said), Usage: &taskv1.Usage{Microdollars: 5}}, nil
 }
@@ -74,7 +74,7 @@ func TestTheProviderThatOnlyBeganAChangeMayJudgeIt(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			hub := githubtest.New(t, map[string]string{
-				".denden/project.json": `{"landing":{"by":"denden"},"approval":[{"effect":"it shows","step":"model","files":["internal/pages/"]}]}`,
+				".denden/project.json": `{"landing":{"by":"denden","judged":true},"approval":[{"effect":"it shows","step":"model","files":["internal/pages/"]}]}`,
 				file:                   "Notifications\n",
 			})
 			hub.LetIn()
@@ -125,8 +125,8 @@ func TestTheProviderThatOnlyBeganAChangeMayJudgeIt(t *testing.T) {
 			o.Worker("codex", append(review.Implementations(codexes, codex.PlanName, review.Repositories{Local: hub.Repositories}), judge.By(codexes, codex.PlanName))...).Start()
 			o.Worker("claude", review.Second(claude, "claude-plan"), review.Simplifications(claude, "claude-plan").Registered(), judge.By(claude, "claude-plan")).Start()
 			end, err := worktest.Await(o, h)
-			if err != nil || end.GetLanding().GetCommit() != "" {
-				t.Fatalf("got %v, %v, want a pull request that waits", end, err)
+			if err != nil || end.GetLanding().GetCommit() == "" {
+				t.Fatalf("got %v, %v, want a change that landed by the judgment", end, err)
 			}
 			judged := o.Task("phone/next/judge")
 			if len(judged.Unlike) != 1 || judged.Unlike[0] != "phone/"+test.written || len(judged.Attempts) != 1 || judged.Attempts[0].Implementation != test.judge {

@@ -155,10 +155,6 @@ waits for a reading by Codex.*
   by default the ends of messages. In 37 answers on 1 January no new run read more than the 2,560 tokens
   that every run may share. Nothing was measured live on purpose. Look again when Codex lets the key be set.
 - **Only tests use it:** `Edit` in `internal/workspace`.
-- **Before a model's yes lands changes (#228):** `judged` in `internal/publish` compares the input as it was
-  submitted, while the rest of landing compares the complete one. And two functions named `provider` read
-  who made something in two ways, from the last attempt and from the one that succeeded.
-  No fault was shown today. One way would do.
 - **The rule of `JudgeChange` became stricter without a new version.** What was stored under the old rule stays, and
   may break what its version promises. A stricter rule needs a new version.
 - **A review of more than 768 KiB fails,** so none of Denden's own reviews has read #201 in one piece.

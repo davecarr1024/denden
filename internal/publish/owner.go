@@ -132,15 +132,20 @@ func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskO
 	defer func() { err = errors.Join(err, made.files.Close()) }()
 	standards, needs, reasons, standardsErr := p.standards(ctx, made, in.Patch)
 	land := &changev1.LandChangeRequest{Patch: in.Patch, Review: in.Review, SecondOpinion: in.SecondOpinion}
-	forPerson := slices.ContainsFunc(needs, func(need approval.Need) bool { return need.Step >= approval.Person })
-	if standardsErr != nil || len(reasons) > 0 || !forPerson || !signable(standards, made) {
+	if standardsErr != nil || len(reasons) > 0 || !signable(standards, made) {
 		return ask, standardsErr
 	}
 	undeveloped, developedErr := p.undeveloped(ctx, t, made, land)
 	unreviewed, reviewedErr := p.unreviewed(ctx, t, made, land)
 	first, second, opinionsErr := p.opinions(ctx, t, made, land)
-	if err := errors.Join(developedErr, reviewedErr, opinionsErr); err != nil {
+	judged, judgedErr := p.judgment(ctx, t, in.Patch, needs, first, second)
+	if err := errors.Join(developedErr, reviewedErr, opinionsErr, judgedErr); err != nil {
 		return ask, err
+	}
+	// What a model may approve comes to the owner only if one found a reason for that.
+	forPerson := slices.ContainsFunc(needs, func(need approval.Need) bool { return need.Step >= approval.Person })
+	if !forPerson && (judged == nil || judged.said.Answer == changev1.Judgment_ANSWER_YES) {
+		return ask, nil
 	}
 	missing := slices.Concat(undeveloped, unreviewed)
 	if len(missing) == 0 && stuck != nil {
@@ -164,6 +169,10 @@ func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskO
 	}
 	brief := p.briefOf(in, made, said, by, first, second)
 	brief.Sections = append(brief.Sections, ask.permits)
+	if judged != nil {
+		why := &decisionv1.Section{Heading: "Why you are asked", Text: provider(judged.task) + " read it for this: " + judged.said.Reason}
+		brief.Sections = slices.Insert(brief.Sections, 0, why)
+	}
 	ask.question = &decisionv1.ApproveRequest{
 		Brief:      brief,
 		Subject:    Subject(task.Root(t.ID), in.Patch),

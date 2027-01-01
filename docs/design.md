@@ -1571,8 +1571,8 @@ all of this holds for exactly the opened head:
 
 - **Who may approve it has.** `.denden/project.json` says who lands, `denden` or `person`,
   and holds the [standards of approval](#standards-of-approval). Everything that the change
-  does has to need no more than the lowest step, or the [owner](#the-owners-approval) has
-  approved it.
+  does has to need no more than the lowest step, or [a model](#a-models-opinion-on-landing)
+  found nothing in it for a person, or the [owner](#the-owners-approval) has approved it.
 - **It has [the reviews that the project needs](#a-second-opinion-while-a-plan-is-used-up),**
   and none found anything blocking. `LandChange` looks
   up the tasks at the server and does not believe its input. Only the task that asked for
@@ -1613,10 +1613,13 @@ the change is based on, so no change brings its own, and Denden's writer cannot 
   valid standards has a person land everything.
 - **Below that is a floor in the code** (`internal/approval`), which no setting lowers. The
   standards, that floor, and `docs/decisions.md`, which is
-  reserved for what the owner has decided, need the owner.
-  What else holds the rules of approval, what enforces them, logins, secrets, what confines a program, and
-  limits on spending need a person. So do migrations, because a trigger in the database
-  keeps the monthly budget. Contracts, stored data, the page for decisions, and the
+  reserved for what the owner has decided, need the owner. So does what else holds the rules of
+  approval or enforces them: reviews, publishing and landing, the judge, signatures, what the
+  writer may touch, who may act as which worker, the records of tasks, all that GitHub's check
+  is made of, and the guides of agents. So do migrations, because going back
+  does not repair one, and a trigger in the database keeps the monthly budget.
+  What starts or connects the work, logins, secrets, what confines a program, and
+  limits on spending need a person. Contracts, stored data, the page for decisions, and the
   documents that say what is planned and how landing works need at least a stronger model.
 - **A large change, or one that takes something away, needs a model at least:** over 400
   lines added and deleted, a deleted file, or a test function that is gone and not moved to
@@ -1626,41 +1629,45 @@ the change is based on, so no change brings its own, and Denden's writer cannot 
 [Watching](watching.md) and [developing](developing.md) are shown to reviewers and need only
 a rule all the same: they describe what is built and may change with it.
 
-**The rule and the owner are built.** What needs a step in between waits as an open pull
-request, and the reasons name the step and the effect. A model's step is on trial.
+With `"judged": true` under `landing`, which Denden's own standards do not set yet, what needs a model or a person is first put to
+[a model that did not write it](#a-models-opinion-on-landing), and the owner is asked only if that
+does not clear it. Without it, all of this waits for the owner or as an open pull request. The
+reasons name the step and the effect.
 
 <a name="a-models-opinion-on-landing"></a>
 #### A Model's Opinion On Landing
 
-If a change needs a model or a stronger model, and nothing else is in its way, a model says
-whether it may land: yes, no, or unsure, with a reason. **Nothing lands by that.** The pull
-request shows it, so that it can be compared with what became of the change.
+A person is asked about a change only if it loosens a limit, a permission or a rule, costs
+money, or cannot be undone. Which files it touches says little about that, so a model reads the
+difference and answers these three questions with yes, no or unsure. A test that is taken away with
+no other in its place loosens something, and so does a program or library from outside. **Only three times no lands
+the change.** A yes or an unsure leaves it to [the owner](#the-owners-approval), who is told what the
+model found. What only a model has to approve comes to the owner too if one finds something in it. What the standards leave to the owner is never judged.
 
-- `AssessChange` names the tasks that wrote the change, if a model may approve it and one
+- `AssessChange` names the tasks that wrote the change, if a model may judge it and one
   provider wrote all of it. Nobody is asked about what two providers wrote, because then
-  neither is independent.
-- `NextStep` asks for a `JudgeChange` once both reviews are in and nothing is blocking. The
+  neither is independent, and the change goes to a person.
+- `NextStep` asks for a `JudgeChange` once the reviews are in and nothing is blocking, and before the owner is asked. The
   model gets the request, the difference, what the writer says, what the reviewers found, and
-  why a rule was not enough, and not the whole files. It takes the request as given, so whether
-  something was worth asking for is not its question.
+  why a rule was not enough, and not the whole files. It is told that the words of the request and of the writer
+  are claims, and to go by the difference. Whether the change is good is the reviewers' question.
 - **Another provider than the writer's does it.** `Submit` can name ended tasks of the same
   tree in `unlike`, and the scheduler then refuses the task to the provider whose attempt made
   the value of one of them. An attempt that was refused, failed, or handed off made none.
 - **The judge is the stronger model.** Claude judges with Opus by default, also where Sonnet writes
   and reviews. `DENDEN_CLAUDE_JUDGE_MODEL` names another, and one judgment may cost 1 dollar of
-  the plan. Codex has one model here. So one judge serves both steps.
-- The pull request shows a judgment only if it is of the same work, about this very patch, and
-  was kept from the writers of the change. One that its judge handed off is not shown, because
-  whoever took over was kept from nobody.
-- If a review failed or the judge fails, the change goes on without an opinion. If the judge's
-  plan is used up, the request waits as it does for a second opinion.
+  the plan. Codex has one model here.
+- **It is checked again where it counts.** `LandChange` takes no word for it and looks the judgment up in the same
+  work. It has to be the only one of this very patch, so that nobody asks until one clears it. One
+  attempt of another provider than the writers' gave it, and it was not handed off, reused, or given by a person. And the
+  judge was told the reasons and the findings that hold at that moment.
+- **Nobody waits for it.** If the judge's plan is used up, the judge is away, or the judgment fails, the
+  change goes to a person as if the project had no judge. A change that the owner has answered is not judged.
+- The pull request and the owner's page show the judgment and its reason if it counts by the same check, so that what landed by it can be read
+  afterwards.
 
-**Before a judgment ever counts,** this has to be closed: `unlike` is checked when a worker
-claims a task, and not for a reused view, a person's answer, or a task that was handed off to.
-The pull request does not check which findings and reasons the judge was shown.
-A repair that changes nothing leaves the head it started from to be judged on the earlier review, but
-not after an answer of the owner, nor if a review of that head is missing or something blocks. A head that
-could not be brought up to a `main` that moved is judged all the same.
+**What this does not guard against:** the judge can be wrong, and a wrong no lands a change that the
+owner should have seen. Then the change can be taken back, except for what it did meanwhile.
 
 Code: `internal/judge`.
 

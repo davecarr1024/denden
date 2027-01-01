@@ -2,9 +2,11 @@ package judge_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
@@ -51,13 +53,18 @@ func change(diff string) *changev1.JudgeChangeRequest {
 
 func TestAModelIsShownAllThatItJudges(t *testing.T) {
 	t.Parallel()
-	for said, want := range map[string]changev1.Judgment_Answer{
-		"yes": changev1.Judgment_ANSWER_YES, "no": changev1.Judgment_ANSWER_NO, "unsure": changev1.Judgment_ANSWER_UNSURE,
+	for answers, want := range map[[3]string]*changev1.Judgment{
+		{"no", "no", "no"}:       {Answer: changev1.Judgment_ANSWER_YES, Reason: "so"},
+		{"yes", "no", "no"}:      {Answer: changev1.Judgment_ANSWER_NO, Reason: "It loosens a limit, a permission or a rule. so"},
+		{"no", "yes", "unsure"}:  {Answer: changev1.Judgment_ANSWER_NO, Reason: "It costs money. It cannot be told whether it cannot be undone. so"},
+		{"no", "no", "yes"}:      {Answer: changev1.Judgment_ANSWER_NO, Reason: "It cannot be undone. so"},
+		{"no", "unsure", "no"}:   {Answer: changev1.Judgment_ANSWER_UNSURE, Reason: "It cannot be told whether it costs money. so"},
+		{"no", "no", "probably"}: {Answer: changev1.Judgment_ANSWER_UNSURE, Reason: "It cannot be told whether it cannot be undone. so"},
 	} {
 		var asked string
-		got, err := judged(t, says{answer: `{"reason": " so ", "answer": "` + said + `"}`, asked: &asked}, change("+a line"))
-		if err != nil || got.Answer != want || got.Reason != "so" {
-			t.Errorf("%s: got %v, %v", said, got, err)
+		got, err := judged(t, says{answer: fmt.Sprintf(`{"reason": " so ", "loosens": %q, "costs": %q, "lasts": %q}`, answers[0], answers[1], answers[2]), asked: &asked}, change("+a line"))
+		if err != nil || !proto.Equal(got, want) {
+			t.Errorf("%s: got %v, %v, want %v", answers, got, err, want)
 		}
 		_, data, _ := strings.Cut(asked, "\n---\n")
 		for _, part := range []string{"it deletes a.md", "add a line", "Add it", "It adds one.", "- should fix, b.md: odd", "+a line"} {
@@ -71,7 +78,7 @@ func TestAModelIsShownAllThatItJudges(t *testing.T) {
 	// Such a rule never stops a landing, so what is found about it is as if it were not there.
 	in.Findings[0].Problem = "[rule: known-is-said@1] It says too much."
 	long := strings.Repeat("ü", 1500)
-	got, err := judged(t, says{answer: `{"reason": "x` + long + `", "answer": "no"}`, asked: &asked}, in)
+	got, err := judged(t, says{answer: `{"reason": "x` + long + `", "loosens": "no", "costs": "no", "lasts": "no"}`, asked: &asked}, in)
 	if err != nil || len(got.Reason) != 1999 || !strings.Contains(asked, "found\n\nNothing.\n") || strings.Contains(asked, "known-is-said") {
 		t.Errorf("got a reason of %d bytes, %v, for %s", len(got.GetReason()), err, asked)
 	}
@@ -99,10 +106,10 @@ func TestWhatIsNoJudgmentIsNotReturned(t *testing.T) {
 		diff string
 		want string
 	}{
-		"no reason":      {says{answer: `{"reason": " ", "answer": "yes"}`}, "+a", "gave no reason"},
-		"another answer": {says{answer: `{"reason": "so", "answer": "maybe"}`}, "+a", "a judgment needs an answer"},
-		"a failure":      {says{answer: `{}`, err: gone}, "+a", "gone"},
-		"too large":      {says{}, strings.Repeat("+a\n", 100<<10), "too large to be judged"},
+		"no reason":   {says{answer: `{"reason": " ", "loosens": "no", "costs": "no", "lasts": "no"}`}, "+a", "gave no reason"},
+		"a failure":   {says{answer: `{}`, err: gone}, "+a", "gone"},
+		"a used plan": {says{answer: `{}`, err: &work.Postponement{WaitingFor: "its plan"}}, "+a", "fake/judge was out, waiting for its plan"},
+		"too large":   {says{}, strings.Repeat("+a\n", 100<<10), "too large to be judged"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

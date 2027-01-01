@@ -47,7 +47,7 @@ func TestInvariantRequiredToLand(t *testing.T) {
 	}
 	done := func(name string, input, value proto.Message, provider string) *taskv1.Task {
 		return &taskv1.Task{State: taskv1.State_STATE_SUCCEEDED, Contract: name, Input: pack(input),
-			Attempts: []*taskv1.Attempt{{Implementation: provider}},
+			Attempts: []*taskv1.Attempt{{Implementation: provider, State: taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED}},
 			Outcome:  &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: pack(value)}}}
 	}
 	tasks := map[string]*taskv1.Task{
@@ -138,7 +138,7 @@ func TestAsManyReviewsAsTheProjectNeeds(t *testing.T) {
 			change := &reviewv1.Change{Repository: test.repository, Base: "a", Head: "b"}
 			done := func(id, contract string, input, value proto.Message, provider string) *taskv1.Task {
 				return &taskv1.Task{Id: id, State: taskv1.State_STATE_SUCCEEDED, Contract: contract, Input: pack(input),
-					Attempts: []*taskv1.Attempt{{Implementation: provider}},
+					Attempts: []*taskv1.Attempt{{Implementation: provider, State: taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED}},
 					Outcome:  &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: pack(value)}}}
 			}
 			tasks := map[string]*taskv1.Task{}

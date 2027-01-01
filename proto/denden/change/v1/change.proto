@@ -155,12 +155,14 @@ service ChangeService {
       effects: [EFFECT_READ_NETWORK]
     };
   }
-  // JudgeChange has a model say whether a change may land. It is an opinion: nothing
-  // lands by it. Whoever asks leaves the task to a provider that wrote none of it.
+  // JudgeChange has a model say whether a change may land without a person. Whoever asks
+  // leaves the task to a provider that wrote none of it.
+  // Version 2 says yes only if the change loosens no limit, permission or rule, costs no
+  // money and can be undone, and no longer judges whether the change is good.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc JudgeChange(JudgeChangeRequest) returns (Judgment) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [EFFECT_SPEND_MONEY]
     };
   }

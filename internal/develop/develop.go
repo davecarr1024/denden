@@ -32,7 +32,7 @@ import (
 )
 
 const (
-	version = "v16"
+	version = "v17"
 
 	defaultRounds = 5
 	// formerRounds is what a request that names none had by default when
@@ -42,6 +42,9 @@ const (
 	// furtherSince is the number of the first version that may repair a head after
 	// the second review, and has one judged that a repair left unchanged.
 	furtherSince = 16
+	// judgedSince is the number of the first version that has a change judged before the
+	// owner is asked about it.
+	judgedSince = 17
 	// MaxRounds is how many rounds fit into a tree of tasks, which each round
 	// makes two levels deeper, and each update one. The review of the last head adds
 	// two more. A question to the owner is asked only if it fits as well, but repairs
@@ -471,6 +474,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		end.Rounds = max(end.Rounds, later.GetRounds())
 	}
 
+	judgment := ""
 	switch {
 	case passed:
 		// What is still blocked waits for a person. A new head would only have it
@@ -485,7 +489,14 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 			}
 			// The answer that this step goes on from was about this very head.
 			answered := unchanged && in.Develop.GetApproved() != ""
-			if behind == nil && !answered && !in.WithoutQuestion && strings.Count(t.ID, "/")+roomToAsk <= task.MaxDepth {
+			cleared := false
+			if behind == nil && in.Develop.GetApproved() == "" && !in.WithoutQuestion {
+				var err error
+				if judgment, cleared, err = judged(ctx, t, p, in, assessed, reviewed); err != nil {
+					return none, err
+				}
+			}
+			if behind == nil && !answered && !cleared && !in.WithoutQuestion && strings.Count(t.ID, "/")+roomToAsk <= task.MaxDepth {
 				asked, err := askOwner(p, in, reviewed, end)
 				if err != nil || asked.ID != "" {
 					return work.HandOff(asked, err)
@@ -494,21 +505,6 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		}
 		if behind != nil {
 			end.RepairFailed, end.Rounds = behind.RepairFailed, max(end.Rounds, behind.Rounds)
-		}
-		judgment := ""
-		if good && behind == nil && len(reviewed.GetSkipped()) == 0 {
-			var err error
-			// A repair that changed nothing leaves a head that is not reviewed again, so
-			// it is assessed here. With a question to the owner it stays as it was.
-			if unchanged && !older && in.Develop.GetApproved() == "" && !in.WithoutQuestion && !in.Develop.GetWithoutReview() {
-				assessed, err = work.Outcome(p, work.Step(p, "assess", publish.AssessChange, &changev1.AssessChangeRequest{Patch: in.Patch}))
-			}
-			if len(assessed.GetWriters()) > 0 {
-				judgment, err = judged(p, in.Patch, assessed, reviewed)
-			}
-			if err != nil && !failed(err) {
-				return none, err
-			}
 		}
 		opened := work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{
 			Patch: in.Patch, Checked: in.Checked, Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(), Judgment: judgment,
@@ -551,21 +547,46 @@ func checkAgain(p *work.Plan, in *changev1.NextStepRequest) (*changev1.NextStepR
 	return in, nil
 }
 
-// judged has a model that wrote none of a change say whether it may land. It returns the task
-// that did. Without an answer the change goes on as before.
-func judged(p *work.Plan, patch *changev1.Patch, assessed *changev1.Assessment, reviewed *changev1.Reviewed) (string, error) {
+// judged has a model that wrote none of a change say whether it may land without a person,
+// if the project's standards let it. It returns the task that did, and whether that is a yes.
+// Without an answer the change goes on to a person.
+func judged(ctx context.Context, t *work.Task, p *work.Plan, in *changev1.NextStepRequest, assessed *changev1.Assessment, reviewed *changev1.Reviewed) (id string, yes bool, err error) {
+	if in.Develop.GetWithoutReview() {
+		return "", false, nil
+	}
+	if older, err := begunBefore(ctx, t, judgedSince); err != nil || older {
+		// That version asked the owner first, and named a judgment that it had in the pull request.
+		before, lookErr := t.Get(ctx, t.ID+"/judge")
+		if connect.CodeOf(lookErr) != connect.CodeNotFound {
+			err = errors.Join(err, lookErr)
+		}
+		if before.GetState() == taskv1.State_STATE_SUCCEEDED {
+			id = before.Id
+		}
+		return id, false, err
+	}
+	if assessed == nil {
+		// A repair that changed nothing leaves a head that is not reviewed again, so it is
+		// assessed here.
+		assessed, err = work.Outcome(p, work.Step(p, "assess", publish.AssessChange, &changev1.AssessChangeRequest{Patch: in.Patch}))
+	}
 	var others []work.Binding
-	for _, id := range assessed.Writers {
+	for _, id := range assessed.GetWriters() {
 		others = append(others, work.Unlike(id))
 	}
-	asked := work.Step(p, "judge", judge.JudgeChange, &changev1.JudgeChangeRequest{
-		Patch: patch, Reasons: assessed.Reasons, Findings: reviewed.GetFindings(),
-	}, others...)
-	_, err := work.Outcome(p, asked)
-	if failed(err) {
-		return "", nil
+	if err == nil && len(others) > 0 {
+		asked := work.Step(p, "judge", judge.JudgeChange, &changev1.JudgeChangeRequest{
+			Patch: in.Patch, Reasons: assessed.Reasons, Findings: reviewed.GetFindings(),
+		}, others...)
+		var said *changev1.Judgment
+		if said, err = work.Outcome(p, asked); err == nil {
+			return asked.ID, said.Answer == changev1.Judgment_ANSWER_YES, nil
+		}
 	}
-	return asked.ID, err
+	if failed(err) {
+		err = nil
+	}
+	return "", false, err
 }
 
 // askOwner asks the project's owner whether a head may land, if that is theirs to say. It
