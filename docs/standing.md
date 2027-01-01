@@ -21,10 +21,11 @@ on each day with work. A decision of mine counts as kept only once it is in this
 <a name="how-work-goes"></a>
 ## How Work Goes
 
-- **Ask Denden first.** A request is a [comment on a pull request](design.md#asking-on-github), so
-  far on #134, or a text in the box in Den. `/denden status` lists what is unfinished and what ended in the last
-  day, and `/denden task ID` shows one request with its costs. Both answers are public, so never
-  ask for a request that I sent from the box: its name begins with `wish-`.
+- **Ask Denden first.** A request is a [comment on a pull request](design.md#asking-on-github), now
+  on #643, or a text in the box in Den. GitHub takes 2,500 comments on one pull request, which #134 reached on January
+  1, so go on at another one before that; Denden reads them all. `/denden status` lists what is unfinished and what
+  ended in the last day, and `/denden task ID` shows one request with its costs. Both answers are public, so never ask
+  for a request that I sent from the box: its name begins with `wish-`.
 - **All sessions together keep at most one request under way.** Look at `/denden status` first. Denden picks up to twelve
   changes a day itself, but only while at most one other goes on, so a full queue keeps it from choosing. Leave to it
   what the plan or its findings already hold. My own requests go first. If it stands still although it could choose,
