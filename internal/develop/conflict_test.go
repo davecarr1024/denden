@@ -66,7 +66,8 @@ func TestAConflictIsRepairedAndLands(t *testing.T) {
 				if got.Landing.GetCommit() != full("c1") || got.GetPullRequest().GetHead().GetBase() != full("b9") || got.Rounds != test.rounds {
 					t.Errorf("it ended with %v, want c1 landed from b9 after %d rounds", got, test.rounds)
 				}
-				if s.fixes.Load() != test.fixes || s.reviews.Load() != 1 || s.opens.Load() != 1 {
+				// The head is reviewed before the conflict shows, and so is its repair.
+				if s.fixes.Load() != test.fixes || s.reviews.Load() != 2 || s.opens.Load() != 1 {
 					t.Errorf("there were %d fixes, %d reviews, and %d pull requests", s.fixes.Load(), s.reviews.Load(), s.opens.Load())
 				}
 				fix := &changev1.FixChangeRequest{}
