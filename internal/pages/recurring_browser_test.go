@@ -6,11 +6,33 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/testkit/browser"
 )
+
+func TestWhatBreaksMostOftenLeadsToItsLessonByTouch(t *testing.T) {
+	t.Parallel()
+	// A long name without a space must not widen the page.
+	lessons := []keptLesson{
+		learnedTimes("internal/x/x.go", 3, time.Hour),
+		learnedTimes("internal/x/"+strings.Repeat("long", 40)+".go", 2, time.Hour),
+	}
+	server := httptest.NewServer(lessonPages(lessonAPI(changeBook{}, lessonShelf{lessons: lessons})))
+	t.Cleanup(server.Close)
+	tab := browser.Open(t, server.URL+"/knowledge")
+	tab.Phone(390, 844)
+	tab.Wait(`(() => { const part = document.querySelector("#recurring");
+		return !!part && part.querySelector("li").checkVisibility() && part.innerText.includes("learned 3 times") &&
+			document.documentElement.scrollWidth <= window.innerWidth })()`)
+	const link = `#recurring li a`
+	browser.Eval[bool](tab, `(document.querySelector('`+link+`').scrollIntoView({block: "center"}), true)`)
+	tab.Tap(tab.Middle(link))
+	tab.Arrives("/item")
+	tab.Wait(`location.search.includes("version=3")`)
+}
 
 func TestWhatKeepsGoingWrongLeadsOnByTouch(t *testing.T) {
 	t.Parallel()
