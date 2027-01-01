@@ -856,8 +856,11 @@ fixes its own failures.
 **What remains here.** The contract list, generation from named
 `proto/` inputs, step 9 and a round for a finding ranked *should fix* are
 built. Follow [the order](#the-order) for writer selection and landing.
-Test the cap stop in step 5 with the new lookup path. Measure the check
-in step 8 alongside each change.
+End a request at once, and say so, if what is left of its cap cannot pay for the next round or
+review, and test that with the lookup path of step 5 too. [Today](developing.md) it waits, as the
+paragraph *Not yet* there says: a quarter of an hour, and an hour more if Codex has handed the
+round back. Denden picked the test alone on 1 January, and its writer rightly changed nothing,
+because the code does not do this yet. Measure the check in step 8 alongside each change.
 
 For example, run the same check with different limits on concurrent
 jobs. Preserve failures, queue time and the time spent repeating work.

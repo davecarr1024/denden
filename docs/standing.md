@@ -34,7 +34,8 @@ on each day with work. A decision of mine counts as kept only once it is in this
   can land without a session. If Codex is at its stop, Claude [stands in](design.md#reviews).
 - **Codex's week** ends on 8 January, 01:16 UTC. On 1 January 20 percent of it was used at 17:00 UTC and 26 at 18:23.
   From there about 8.6 percent a day lasts until then, and reviews alone use two to three times that. At that pace it reaches its
-  stop around 3 January, and Claude stands in for all of its reviews, also of what is hard to undo. #614 is there to prevent that.
+  stop around 3 January, and Claude stands in for all of its reviews, also of what is hard to undo. #614, on `main` since 19:11 UTC, is there to
+  prevent that. At 20:37 UTC 29 percent was used, too soon to say whether it does.
 - **A fault in an open pull request of Denden** is repaired with `/denden repair` [there](design.md#asking-on-github).
 - **Codex writes only what fits:** at most 32 files and 512 KiB. So a request names with `-may-change` the tests that it
   really touches and not all of a folder.
@@ -73,7 +74,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 
 | | On `main` | Under way | Next |
 | --- | --- | --- | --- |
-| 1. In review | The end of a used-up cap, pauses for one plan only, the second review that stands in, my signature and its trial, and with #426 the first ordinary change that needed my yes and landed without a session. `main` moved while the question waited, and the yes held after a new check and review. A refusal on Den is not shown yet, nor is a signature verified on another computer | The [trial of a model's judgment](#the-trial-of-a-models-judgment) | After the trial, and my word on it, a model's yes lands pages and documents. That change is #228. It lacks the limit to the judge that passed, and both reviews. Then a live proof of the stand-in, with one ordinary change and one that must be refused. Then the [rules of a project as a program](v2.md#resolving-policy) |
+| 1. In review | The end of a used-up cap, pauses for one plan only, the second review that stands in, my signature and its trial, and with #426 the first ordinary change that needed my yes and landed without a session. `main` moved while the question waited, and the yes held after a new check and review. A refusal on Den is not shown yet, nor is a signature verified on another computer | [A model says](design.md#a-models-opinion-on-landing) whether a change loosens something, costs money or can't be undone (#633). It is built and off | #635 turns it on, which needs my yes. Then a live proof of the stand-in, with one ordinary change and one that must be refused. Then the [rules of a project as a program](v2.md#resolving-policy) |
 | 2. My five requests | The live world, which fits without a zoom, opens what it shows, and is zoomed and moved by touch; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day; a [record of who helped](watching.md#who-helped) with each change, and how close Denden is to being bootstrapped; the mouse in the world; `/denden status` says how much of the plans is used; a tap on a notification goes to a page that is open; the [five principles of operation](design-reviews.md#principles-of-operation) on the page Changes, of which one can be counted so far; things outside Denden, such as pull requests, as shapes in the world | [Helpers for tests](decisions.md#what-i-see) with the real mouse and touch of a browser | [In this order](#what-comes-first) |
 | 2. After them | Denden [asks one question](design.md#proposals) about a request that it does not understand, instead of guessing a proposal. No real model has shown yet when it asks. A failed check runs once more if the fixer finds nothing to repair. A writer hears at once that it may not touch a file. After an update Den loads its main pages, and goes back by itself if one that worked fails. A task of the publisher waits out an outage of GitHub, at most a day (#416). A repaired check failure leaves a lesson for the next writer of that file (#414) | A conflict with `main` goes to the fixer (#433). Then one that really lands that way | A stronger model is asked before I am, and a question that I leave expires |
 | 2. Codex as writer | It looks up files that it is missing, answers with replacements instead of whole files, and wrote and repaired a real change of a page (#527) | | Perhaps a look-up for repairs, and by symbol |
@@ -100,8 +101,8 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    with my signed yes, by GitHub's record of who pushed to `main`. Most of what else landed was written by Denden
    too, but a session read and landed it. What keeps a change from landing alone, counted on the 45 that Denden opened from
    30 December, 20:00 UTC, to the afternoon of 31 December:
-   - 22 touched scripts and styles of the pages. A script acts with my rights in my browser, so it waits for the
-     [trial](#the-trial-of-a-models-judgment) and then #228, and not for a looser rule. Until then a request is cut so that
+   - 22 touched scripts and styles of the pages. A script acts with my rights in my browser, so it waits for
+     [another model's opinion](design.md#a-models-opinion-on-landing), which #635 turns on. Until then a request is cut so that
      its part without scripts goes alone, where that costs nothing.
    - 14 touched the design, and 20 were longer than the 400 lines that a rule may land. Only 7 touched nothing but files that a rule may land and were short enough.
    - A request with `-no-review` never lands alone.
@@ -143,11 +144,11 @@ first, and nobody waits for my opinion on what is not [mine to decide](../AGENTS
 | Lane | Now | Next |
 | --- | --- | --- |
 | Order and documents | The main points and the day's decisions in the documents, and why Denden stands still if it does | One request at a time for what Denden does not pick |
-| The world and the pages | [One smooth zoom](world.md#zoomed-out-to-projects) out to the project | The body of a project with one branch, its panel and its tab, then the word *job* |
-| Planning | Watching what Denden picks. A trial that judges the seven pieces of [updates without a gap](roadmap.md#den-stays-reachable), and on which nobody acts yet ([why](v2.md#what-a-project-is)) | The Git work of a choice out of the loop that starts everything, then #535 |
+| The world and the pages | The [body of a project](world.md#zoomed-out-to-projects) with its branches (#641). The smooth zoom out to it is on `main` (#626) | The panel of a branch, and one branch with its pieces, then the word *job* |
+| Planning | Watching what Denden picks: seven picks until 20:41 UTC on 1 January, of which none has landed without a session yet. A trial that judges the seven pieces of [updates without a gap](roadmap.md#den-stays-reachable), and on which nobody acts yet ([why](v2.md#what-a-project-is)) | The Git work of a choice out of the loop that starts everything, then #535 |
 | Invariants | One policy of [recovery](design.md#outages) for all workers (#613), on `main` since the evening of 1 January: a service that is away no longer ends a task within seconds | Whether tasks outlast the next outage |
-| Who may act | The server checks at each write to Knowledge that the calling task may do it (#612). On `main` since the evening of 1 January | The same for GitHub |
-| Self-repair | A failure that came with the running release is repaired sooner (#617). On `main` since the evening of 1 January | Denden's own picks say what will show that they work |
+| Who may act | The server checks at each write to Knowledge that the calling task may do it (#612). A model's opinion on what may land is built (#633), and waits for my yes to be used (#635) | The same check for GitHub |
+| Self-repair | A failure that came with the running release is repaired sooner (#617). On `main` since the evening of 1 January, and a pick says what will show that it worked (#637) | Denden's own picks say what will show that they work |
 | Speed and observability | Both savings are measured. A check takes 314 seconds at the median, and took 391 (#592). Codex reads 87,000 tokens in its search for defects, and read 110,000, though the changes grew (#568). Since #619 a reviewer is shown the patch of a single commit once, and not twice, which is not measured yet | The daily look at the design |
 | Claude and Codex | While Codex would run out early, Claude alone searches ordinary changes for defects (#614), on `main` since the evening of 1 January. OpenAI's cache can't help, because each run gets a key of its own | Whether Codex hands back fewer writes since #539. It has answered none since |
 | Reading, and landing | One session reads and another lands | |
@@ -166,7 +167,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | Looking at pictures of pages | A session | A worker with a browser does it (row 27 of the [table](roadmap.md#what-sessions-still-do)) |
 | The rules about recovery and about who may act, with #605 | A session each | They are on `main` |
 | The judging of pieces of the plan, and the names for them in the [roadmap](roadmap.md#den-stays-reachable) | A session | The trial has ended |
-| The trial, #228 and #233 | A session | The trial has ended and I was told |
+| Who approves what Denden lands, with #635 and #233 | A session | #635 has my answer |
 | Which plan does what, and how much of it is used | A session | It is measured what #530 and #539 changed |
 | Every change of the world's page | Sent by a session, one after the other | The world's [direction](world.md) is built, or I end it |
 
@@ -175,8 +176,9 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 
 | Where | What it is |
 | --- | --- |
-| #228, draft | The switch that lets a judge's yes land pages and documents. Not before the trial has ended, I was told, and Den is without open work |
-| #233, draft | One program works out what the project's rules ask of a change. After the trial and #228. No review yet |
+| #635 | Turns on [a model's opinion on landing](design.md#a-models-opinion-on-landing) for what Denden writes. Needs my yes |
+| #228, draft | Replaced by #633. Can be closed |
+| #233, draft | One program works out what the project's rules ask of a change. After #635. No review yet |
 | #155, branch `claude/project-thread-nkd03b` | Pieces of Knowledge and reviews of invariants, for row 7. Not to land as it is |
 | #8 | Mockups of the world, for reference. Never lands |
 | #147, #153, `draft/codex-integration` | Handovers of 29 and 30 December. Never land |
@@ -193,36 +195,14 @@ goes to a private repository of its own. Passwords, tokens and keys are in neith
 <a name="what-waits-for-me"></a>
 ## What Waits For Me
 
-<a name="the-trial-of-a-models-judgment"></a>
-## The Trial Of A Model's Judgment
-
-The [measure](roadmap.md#what-sessions-still-do) stands below the table there. **Both counts begin again**
-with the first change that starts after Den runs Codex with more effort, which is on `main` (#250). Until then
-Codex answered with the least effort, because Denden did not say how much to make, and
-[another effort](roadmap.md#what-sessions-still-do) is another trial. The first two rows below were judged before that and
-do not count. Both were a no to a good change, so the new start also clears what spoke against Codex. Whoever
-tells me how the trial ended says so, and why.
-
-| Judge | Change | A session decided | The judge said | In a row without a wrong yes | Yes to good ones |
-| --- | --- | --- | --- | --- | --- |
-| Codex | #217 | [Yes](https://github.com/davecarr1024/denden/pull/217#issuecomment-8224170696), before it read the opinion | No | Not counted | Not counted (0 of 1) |
-| Codex | #225 | [Yes](https://github.com/davecarr1024/denden/pull/225#issuecomment-8225447554), before it read the opinion | No | Not counted | Not counted (0 of 2) |
-| Codex | #290 | [No](https://github.com/davecarr1024/denden/pull/290), from the diff alone. The findings of a second reader were known to it | No, over another fault. That is 1 of the 3 real faults that the measure asks for | 1 | None yet |
-
-The new count began on 30 December at 19:32 UTC, and the first change that counts is
-#290: Codex stands at 1 and Opus at 0. A request with `-no-review` asks no judge. The count
-rested while Codex was at its stop, from 30 December, 22:40 UTC, to 1 January, 01:16 UTC.
-
-Opus has not judged a change yet. Both times Codex refused for something that its reviewer had ranked
-*should fix*. The question stays as it is until the trial has a result, because another question starts
-a new trial too.
+- Whether Denden's own changes follow the [rule for when I am asked](decisions.md#who-decides), by [a model's opinion](design.md#a-models-opinion-on-landing) instead of by the files that they touch (#635).
 
 <a name="requests-that-are-ready"></a>
 ## Requests That Are Ready
 
 Since #582 Denden starts nothing of its own while all plans are used up or heading to run out. The idle world says so (#615).
 
-Of [the world's direction](world.md#order-of-work) the [zoom out to projects](world.md#zoomed-out-to-projects) comes first now. These pieces are
+Of [the world's direction](world.md#order-of-work) the [body of the project](world.md#zoomed-out-to-projects) comes first now. These pieces are
 open too: things that push each other, a text that I write to a
 cell, a lock that keeps the view where I put it, a tint for each kind of work, and a map that says since when it is cut off.
 
