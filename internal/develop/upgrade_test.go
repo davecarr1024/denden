@@ -119,7 +119,7 @@ func TestAStepKeepsTheJudgmentOfTheVersionBefore(t *testing.T) {
 		before := o.Worker("before", work.Implement(develop.NextStep, "plan", "v16",
 			func(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (work.Result[*changev1.Developed], error) {
 				p := work.NewPlan(ctx, t)
-				if _, err := work.Outcome(p, work.Step(p, "judge", judge.JudgeChange, &changev1.JudgeChangeRequest{Patch: in.Patch})); err != nil {
+				if _, err := work.Outcome(p, work.Step(p, "judge", judge.JudgeChange, &changev1.JudgeChangeRequest{Patch: in.Patch, Reasons: []string{"it shows"}})); err != nil {
 					return work.Result[*changev1.Developed]{}, err
 				}
 				attempted <- struct{}{}
