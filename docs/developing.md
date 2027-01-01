@@ -169,6 +169,7 @@ It fails as *budget exhausted* [once the cap can no longer pay for it](design.md
 A head that passed waits until then, and goes on to its pull request. Cancelling the request
 meanwhile gives it up; cancelling only the round or the review that waits has it opened.
 
+<a name="looking-at-a-page"></a>
 ## Looking At A Page
 
 Tests say what a page holds, not how it looks. The first look of this kind, at the page that
@@ -182,6 +183,7 @@ stops Denden, found its current tab out of sight on a phone and no picture befor
    everything open that a reader can open.
 4. Compare it with a page beside it: tabs, name, box, times, and the space between things.
 
+<a name="rehearsing-the-second-writer"></a>
 ## Rehearsing The Second Writer
 
 Run `make test` with Docker and the [development tools](../AGENTS.md#checks).
@@ -203,6 +205,7 @@ use a subscription nor resume the live phone request.
 See [server configuration and rollback](design.md#choosing-an-implementation)
 before trying this with live subscriptions.
 
+<a name="lessons-from-repairs"></a>
 ## Lessons From Repairs
 
 The [design](design.md#knowledge) says what a lesson is and who gets one. Keeping and
@@ -216,6 +219,7 @@ To see which lessons a writer had, read `lessons` in the input of its `WriteChan
 below the tests of a package. If the end of a log no longer has it, only a patch with a
 single file that is no test teaches a lesson.
 
+<a name="pictures-of-the-pages"></a>
 ## Pictures Of The Pages
 
 `TestTheWorldCanBePicturedInEachOfItsStates` draws the world view while Den is busy, quiet, empty, cut off,
@@ -229,6 +233,7 @@ mkdir -p /tmp/pictures && DENDEN_TEST_PICTURES=/tmp/pictures make test
 All that they show is made up. Never take such a picture of the real Den, because
 [whoever looks at them](design-reviews.md#looking-at-pages) finds them in a public place.
 
+<a name="using-a-page-in-a-test"></a>
 ## Using A Page In A Test
 
 A click, a wheel or a finger in a test has to go through the browser. An event that a script sends in the page

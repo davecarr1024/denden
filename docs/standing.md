@@ -7,9 +7,10 @@ last retrospective. Everything lasting has its own page and is only linked.
 *Brought up to date on 1 January 2027, 05:10 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
+<a name="read-first"></a>
 ## Read First
 
-1. [The goal and its measure](roadmap.md#the-goal): Denden is bootstrapped when it works dependably
+1. [The goal and its measure](roadmap.md#roadmap-the-goal): Denden is bootstrapped when it works dependably
    with me and without a development agent. The mark is seven days with five releases, and
    [counted all the time](roadmap.md#days-without-a-session).
 2. [What I decided](decisions.md), with what is not confirmed and what is only an idea.
@@ -17,6 +18,7 @@ on each day with work. A decision of mine counts as kept only once it is in this
 4. [What sessions still do](roadmap.md#what-sessions-still-do): each row is a missing feature.
 5. [What runs](design.md), [what is proposed](v2.md), and [how Den is run](hosting.md).
 
+<a name="how-work-goes"></a>
 ## How Work Goes
 
 - **Ask Denden first.** A request is a [comment on a pull request](design.md#asking-on-github), so
@@ -60,6 +62,7 @@ on each day with work. A decision of mine counts as kept only once it is in this
   in Denden, and not finished by hand.
 - **Only I answer a proposal or a decision,** in Den.
 
+<a name="where-each-piece-stands"></a>
 ## Where Each Piece Stands
 
 The numbers are those of [the order](roadmap.md#the-order).
@@ -76,6 +79,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | 6. Planning | Proposals and their steps. [Choosing what comes next](design.md#choosing-what-comes-next), three changes a day. Programs that find what became dearer or slower (#465), and why changes were left to somebody else (#461). A task that asks the nine questions of [alignment](design-reviews.md) about what landed (#471). The choice uses what the first two find (#479), and the third is asked once a day (#497), but nothing acts on its answer yet | A pick that lands without a session. The first, on 31 December, was right, but a test on `main` failed by chance, so a session repaired that and landed it (#346). The second, the box that says from which page a request was sent (#458), met a fault in the scheduler that was on `main` already, so a session repaired that (#457) and landed both. It never picks what somebody is on, what a proposal or a decision waits for, or what has to change a guarded folder | [In this order](#sketch-of-the-planner) |
 | 7. One owner for each kind of state | A test that each table has one owner, a drill without Knowledge, and a test that the core uses no application (#447) | Two [rules on trial](design.md#rules-on-trial) in reviews: what passes by itself does not end work, and nothing says more than is known. After about ten changes I decide whether each one blocks. #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
 
+<a name="what-comes-first"></a>
 ### What Comes First
 
 The goal is that Denden is bootstrapped, and I want to be held to it. Each new idea is asked whether it
@@ -133,6 +137,7 @@ during a release; the plans and their warnings; tests with a real browser; the t
 table; a private copy of Knowledge; reading ordinary changes; and landing. Whoever needs a file that another
 holds asks there first.
 
+<a name="not-for-denden-to-pick"></a>
 ### Not For Denden To Pick
 
 Until the date or the end that each line names, somebody is on these. Beside them Denden never picks by
@@ -151,6 +156,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | How fast the plans are used, how fast development moves, and what holds it up, in a small first version | A session | It is on `main` |
 | Every change of the world's page | Sent by a session, one after the other | The world's [direction](world.md) is built, or I end it |
 
+<a name="pull-requests-and-branches-that-are-not-on-main"></a>
 ### Pull Requests And Branches That Are Not On Main
 
 | Where | What it is |
@@ -165,14 +171,17 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | #151, `draft/codex-source`, `draft/codex-compact` | Replaced by #182 and #200. Can be closed |
 | `wip/…` and other branches of 27 December | From before the move to the cloud. Read one before building the same, and take nothing over unread |
 
+<a name="what-is-not-here"></a>
 ## What Is Not Here
 
 Private notes exist, and I know where. They hold what cannot be public, such as addresses, budgets,
 open security gaps, and what I said in my own words. The [copy of Knowledge](hosting.md#keep-knowledge-off-the-machine)
 goes to a private repository of its own. Passwords, tokens and keys are in neither place.
 
+<a name="what-waits-for-me"></a>
 ## What Waits For Me
 
+<a name="the-trial-of-a-models-judgment"></a>
 ## The Trial Of A Model's Judgment
 
 The [measure](roadmap.md#what-sessions-still-do) stands below the table there. **Both counts begin again**
@@ -196,6 +205,7 @@ Opus has not judged a change yet. Both times Codex refused for something that it
 *should fix*. The question stays as it is until the trial has a result, because another question starts
 a new trial too.
 
+<a name="requests-that-are-ready"></a>
 ## Requests That Are Ready
 
 Written and not sent, because they change the same files as a pull request that is open:
@@ -206,6 +216,7 @@ Written and not sent, because they change the same files as a pull request that 
 Of [the world's direction](world.md#order-of-work) three pieces are open: cells that breathe, which Denden is writing, things that
 push each other, and a text that I write to a cell.
 
+<a name="knowledge-in-pieces"></a>
 ## Knowledge In Pieces
 
 For row 7. What #155 has right: one item for each section of a document, linked, with a new version
@@ -213,18 +224,17 @@ only for what changed, and no model; and a review that judges one statement each
 quotes its evidence, and records where it ended. It stores invariants as Knowledge, and that has to
 change, because they are [state of the project](v2.md#who-owns-what). The order:
 
-1. Small repairs of the drill and of the test of owners. Check both connection pools against the
-   limit of the database.
-2. A part of the project that holds invariants and settings, read from `main`. The invariant about
-   workers moves there first, because reviews use it.
-3. The pieces of the documents, without the rules. First settle whether each section gets
-   [a name that stays](v2.md#pieces-from-documents).
-4. The review of the project, with what starts it. First one trial with a real model, for quality
+1. A review is shown only the sections of the long documents that concern its change, by their
+   [names that stay](v2.md#pieces-from-documents). The documents are about half of what Codex reads for a review.
+   Then the same for the choice of work and for writers.
+2. The pieces of the documents in Knowledge, without the rules, once something needs their versions.
+3. The review of the project, with what starts it. First one trial with a real model, for quality
    and cost, at about 11 to 17 answers a review.
-5. Refusing writes to Knowledge that nothing settled.
-6. Retrospectives, from the records of the requests.
-7. Knowledge as a service of its own.
+4. Refusing writes to Knowledge that nothing settled.
+5. Retrospectives, from the records of the requests.
+6. Knowledge as a service of its own.
 
+<a name="findings-put-off"></a>
 ## Findings Put Off
 
 None of them blocks anything. Each goes into the next change that touches its place, or Denden picks one,
@@ -241,6 +251,7 @@ if it changes neither `scripts/` nor a guarded folder:
   when a writer asks for it, and not when a task names it.
 - #200 and #201 were too large together for one review by Codex, so only their parts were read.
 
+<a name="sketch-of-the-planner"></a>
 ## Sketch Of The Planner
 
 The [first slice](design.md#choosing-what-comes-next) picks one piece of the plan, words it and
@@ -264,6 +275,7 @@ row fail, and a change of its own that waits for my answer keeps its next one fr
 starting. A repair that it chose less than a day ago starts even if somebody has repaired the
 fault since.
 
+<a name="notes-for-the-next-retrospective"></a>
 ## Notes For The Next Retrospective
 
 Since [the last one](retrospective-first-landings.md), in the order in which they happened:

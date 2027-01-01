@@ -15,7 +15,7 @@ import (
 )
 
 // named lists the documents whose sections all have a name that stays.
-var named = []string{"docs/design.md"}
+var named = []string{"docs/decisions.md", "docs/design.md", "docs/developing.md", "docs/roadmap.md", "docs/standing.md", "docs/watching.md"}
 
 var (
 	headingLine = regexp.MustCompile(`^#{1,6}\s+(.+?)\s*#*$`)

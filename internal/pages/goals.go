@@ -84,12 +84,15 @@ func sectionOf(lines []string, name string, whole bool) ([]string, bool) {
 			level = depth
 			continue
 		}
-		if level > 0 {
+		// The name of the section that comes next is not for the page.
+		if level > 0 && (fenced || !sectionName.MatchString(line)) {
 			found = append(found, line)
 		}
 	}
 	return found, level > 0
 }
+
+var sectionName = regexp.MustCompile(`^<a name="[^"]+"></a>\s*$`)
 
 // fences reports whether a line starts or ends an example.
 func fences(line string) bool {

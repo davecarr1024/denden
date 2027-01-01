@@ -6,7 +6,7 @@ another. The history leaves both sustained operation and recovery of project
 knowledge unverified.
 
 This is a worked example of an incremental retrospective for
-[the goal](roadmap.md#the-goal). It covers selected claims. The
+[the goal](roadmap.md#roadmap-the-goal). It covers selected claims. The
 [document sync](knowledge-sync.md) can carry this page as one document.
 The review procedure below is a proposal. It has no authority to approve
 a change or mark a milestone complete.

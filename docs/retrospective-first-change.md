@@ -97,7 +97,7 @@ In this order, because each step makes the later ones cheaper or possible:
    request needs it.
 
 **Counting to five:** #35 is the first change that nobody but Denden edited. It does not
-count toward the five changes of [the goal](roadmap.md#the-goal), because sessions reviewed
+count toward the five changes of [the goal](roadmap.md#roadmap-the-goal), because sessions reviewed
 and landed it.
 
 **Still open, and mine to decide:** whether Denden may then land ordinary changes without

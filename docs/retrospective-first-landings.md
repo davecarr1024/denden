@@ -11,7 +11,7 @@ and the notes of the sessions.
 
 ## Is Denden Bootstrapped?
 
-**Not yet.** Five in a row is the number that [the goal](roadmap.md#the-goal) names, but the
+**Not yet.** Five in a row is the number that [the goal](roadmap.md#roadmap-the-goal) names, but the
 goal asks for more than a number:
 
 | The goal asks that | Shown |
@@ -112,7 +112,7 @@ progress. So a finding that is only minor is no reason for a request of its own.
 
 ## What Changes
 
-The [roadmap](roadmap.md#the-goal) says how far the goal is and holds
+The [roadmap](roadmap.md#roadmap-the-goal) says how far the goal is and holds
 [the order](roadmap.md#milestone-2-write-check-fix) of what comes next. New in it, each
 because of something above:
 

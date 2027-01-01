@@ -135,8 +135,10 @@ func TestWhatWaitsOutsideIsSaidInOneLine(t *testing.T) {
 
 func TestNothingToDoOutsideShowsNothing(t *testing.T) {
 	t.Parallel()
-	if body := outsidePage(t, standingOf(t, "## What Waits For Me\n\n## The Trial\n"))(); strings.Contains(body, "outside Den") {
-		t.Errorf("want nothing of what waits outside:\n%s", body)
+	for _, name := range []string{"", "<a name=\"the-trial\"></a>\n"} {
+		if body := outsidePage(t, standingOf(t, "## What Waits For Me\n\n"+name+"## The Trial\n"))(); strings.Contains(body, "outside Den") {
+			t.Errorf("want nothing of what waits outside:\n%s", body)
+		}
 	}
 }
 

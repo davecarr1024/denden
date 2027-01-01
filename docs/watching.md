@@ -3,8 +3,10 @@
 The server also serves web pages, in light colors, which are a client of the public API.
 Whatever glows or moves on them stands for something recorded.
 
+<a name="on-every-page"></a>
 ## On Every Page
 
+<a name="the-bar-and-the-tabs"></a>
 ### The Bar And The Tabs
 
 **On a phone,** which is a window up to 49.99rem wide or up to 30rem high, the top of every
@@ -36,6 +38,7 @@ leads by one line to each other page of its tab: *Bootstrap* to *Changes* and th
 
 Without JavaScript the menu and the box still open, and the bar stays.
 
+<a name="stopping-denden"></a>
 ### Stopping Denden
 
 **In the lower right corner** of every page but the one that stops Denden, a small control says
@@ -45,6 +48,7 @@ JavaScript, and on **Who did what**, which may not ask, it is a link to the page
 only the owner starts Denden again. For who may only read, it says the same and is always that
 link.
 
+<a name="asking-for-something"></a>
 ### Asking For Something
 
 **A request** can be written at the top of every page, and Denden makes a
@@ -69,6 +73,7 @@ taken. A browser that refuses storage, or closing the tab, loses them. The page 
 Denden and **Who did what** have the box too, but they neither show nor keep what the tab holds. A server that does
 not know which commit it was built from shows no box.
 
+<a name="the-first-page-and-the-overview"></a>
 ## The First Page And The Overview
 
 **The first page,** at `/`, is the world, described below, and the name in the header leads
@@ -82,6 +87,7 @@ name a task, as in `/world?id=…`.
   that ended last. A count of knowledge items or stored views that cannot be had in time reads
   *not available*.
 
+<a name="for-you"></a>
 ## For You
 
 - **For you** lists the questions that wait for a person, the oldest first. One with a
@@ -105,6 +111,7 @@ name a task, as in `/world?id=…`.
   in its place. Closing the tab, or a browser that refuses storage, can still lose it.
   Below the open decisions, [what waits outside Den](#what-waits-outside-den) is listed.
 
+<a name="holding-and-stopping-a-request"></a>
 ## Holding And Stopping A Request
 
 - **Acting on one request.** The inspector of a task of an unfinished request has, for whoever
@@ -133,6 +140,7 @@ name a task, as in `/world?id=…`.
   wrong, or did not look lately, no cell is marked as in trouble, and the line above the map says,
   in place of all is well, that it is not known whether anything is in trouble.
 
+<a name="the-world"></a>
 ## The World
 
 - **The world** draws what is live among the requests of the overview as a map. A request
@@ -144,6 +152,7 @@ name a task, as in `/world?id=…`.
   Each shown request is a region, and each of its tasks a shape that differs for each sign,
   with its state in words. One that is held up is hollow. Lines join only what is shown.
 
+<a name="the-maps-window-bar-and-summary"></a>
 ### The Map's Window, Bar And Summary
 
   **The map fills the window** while it is shown and scripts are on, and the
@@ -162,6 +171,7 @@ name a task, as in `/world?id=…`.
   incomplete one says why. Where it is not known whether anything is in trouble, a map that
   fills the window also says so in a few small words in its upper right corner.
 
+<a name="names-questions-and-marks"></a>
 ### Names, Questions And Marks
 
   **Names are words.** A request is named by the title of its change once one is written, else
@@ -222,6 +232,7 @@ name a task, as in `/world?id=…`.
   be stopped, while a plan of the writers is used up, and where what cannot be read may hide that
   three wait.
 
+<a name="knowledge-and-things-outside-denden"></a>
 ### Knowledge And Things Outside Denden
 
   A knowledge version has a shape too, once in each request, if it is among the first 20
@@ -251,6 +262,7 @@ name a task, as in `/world?id=…`.
   place of another.
   Lines that were recorded before appear with it without a pulse.
 
+<a name="lines-and-the-inspector"></a>
 ### Lines And The Inspector
 
   Lines differ for a submitted child, an input from a sibling, a handoff, a reused
@@ -266,6 +278,7 @@ name a task, as in `/world?id=…`.
   on the map. When what is selected leaves the map, the inspector is cleared. The legend opens
   from a button in a corner of the map.
 
+<a name="looking-closer"></a>
 ### Looking Closer
 
   **Looking closer** is by touch or mouse. Two fingers zoom around the point between them,
@@ -291,6 +304,7 @@ name a task, as in `/world?id=…`.
   taller or shorter, as when a phone's bars slide away or its keyboard closes, leaves the
   map as close as it was. Room that the map does not cover stays empty.
 
+<a name="how-the-map-is-arranged"></a>
 ### How The Map Is Arranged
 
   The map arranges itself so that all of it is in the window without any zoom by the reader.
@@ -310,6 +324,7 @@ name a task, as in `/world?id=…`.
   The map is arranged again when shapes or its room change. A shape stays near where it was where it
   can. Moving is no pulse. Reloading arranges the map anew.
 
+<a name="changes"></a>
 ## Changes
 
 - **The changes** are the requests for a change among the 200 requests that changed last:
@@ -333,6 +348,7 @@ name a task, as in `/world?id=…`.
     its name. An empty fact is left out, and nothing scrolls sideways. In a wider window the
     list is a table.
 
+<a name="who-works-on-what"></a>
 ## Who Works On What
 
 - **Who works on what.** *Execution* begins with a line for each step that runs: the worker,
@@ -354,6 +370,7 @@ name a task, as in `/world?id=…`.
   "at least", and says "none seen running" instead of "nothing". Denden keeps no list of
   workers, so they are worked out from the attempts.
 
+<a name="tables-and-a-tasks-page"></a>
 ## Tables And A Task's Page
 
 - **A table for each part.** *Tasks* has the state and reason of each task. *Knowledge* has the
@@ -376,6 +393,7 @@ name a task, as in `/world?id=…`.
   that name no plan, and gives for each plan what counts against the cap; a request's total
   against its cap adds up both.
 
+<a name="signs-waiting-and-old-facts"></a>
 ## Signs, Waiting And Old Facts
 
 - **Signs.** A running attempt is lit while its lease holds by the database's clock. A
@@ -532,11 +550,12 @@ lines. A line whose task is on the map selects it there, and any other leads to 
 task. Its lines leave out each wait and time that only the history records, such as how long a
 question waited.
 
+<a name="watching-from-a-session"></a>
 ## Watching From A Session
 
 A development session can follow the requests of Den from a terminal, and
 [cancel one](#cancelling-from-a-watch) on purpose. `denden watch` only
-reads the [public API](#watching-denden), of the server that the other commands use
+reads the [public API](design.md#task-api), of the server that the other commands use
 (`DENDEN_SERVER_URL`, or Den). It starts no worker, calls no model, changes nothing on the
 server, and runs no longer than its terminal does.
 
@@ -593,6 +612,7 @@ newer line never means that it is complete.
 **Inspect** the task that a line names with `denden task ID`, and `denden questions` for what
 waits for a person. They show inputs, outcomes and explanations, which the log does not hold.
 
+<a name="cancelling-from-a-watch"></a>
 ### Cancelling From A Watch
 
 `denden watch-cancel ROOT STATE CATEGORY` records a deliberate cancellation beside what was
@@ -638,6 +658,7 @@ need it. `umask 077` does not change a file that exists. A crash or a full disk 
 or part of one. It is no audit record, because anyone who can write the file can change it;
 Den's history of the task is the record.
 
+<a name="what-waits-outside-den"></a>
 ## What Waits Outside Den
 
 *For you* also shows, below the open decisions, what only the owner can do and does outside
@@ -658,6 +679,7 @@ its own.
 - **Failures.** If the section is missing or in another form, or the documents cannot
   be read within two seconds, one line says so, and the decisions are shown as usual.
 
+<a name="how-are-we-doing"></a>
 ## How Are We Doing?
 
 The tab *Bootstrap*, which links to *Changes* and to the overview, is a read-only view of the
@@ -673,6 +695,7 @@ unused or short of where Denden stops by then, or *just enough*, unless that is 
 reading is too old to choose by. A window that has reached the percent where Denden stops says
 *used up until then* instead. The page is not shown if the plans cannot be read.
 
+<a name="the-picture-and-the-count"></a>
 ### The Picture And The Count
 
 The picture has the rows **Worded**, **Written** and **Landed**, over 14 days up to the latest
@@ -693,6 +716,7 @@ asks for Denden.
 - Without a record, or if one of its versions cannot be read, the page says so and still shows
   the rest.
 
+<a name="principles-of-operation"></a>
 ### Principles Of Operation
 
 The five stand below the record, in the order of the
@@ -704,6 +728,7 @@ goal is, from the section *Judgment Of The Principles* of `docs/design-reviews.m
 italics with the date, and below it a list whose entries begin with each principle in bold. If
 it is missing or in another form, one line says so and the numbers stay.
 
+<a name="what-is-happening-now"></a>
 ### What Is Happening Now
 
 Each open request has a line with what it asks of you, what runs, or why it waits. Those that
@@ -715,6 +740,7 @@ that changed last are read, so the page says when that may not reach back 24 hou
 to its request in the list of changes, or else to its task's page. A tree or history that cannot
 be read takes away only what it would have said, here and in the list.
 
+<a name="what-comes-next"></a>
 ### What Comes Next
 
 *What comes next, and why* is read from the section *What Comes First* of `docs/standing.md`, as
@@ -723,6 +749,7 @@ begins with a short title in bold, goes on with the reason, and continues in ind
 title opens on a tap for its reason. If the section is missing or in another form, the page says
 so, shows nothing of it, and keeps the rest.
 
+<a name="the-plan"></a>
 ### The Plan
 
 *The plan*, folded above *What is happening now*, unfolds at a tap anywhere on its line. It
@@ -768,6 +795,7 @@ only becomes paler. A new reading of the world waits while two fingers hold it s
 movement is over and the other page has not come, the map springs back and zooms as before, also
 where a reader has stopped the loading.
 
+<a name="watching-the-goal"></a>
 ### The Goal
 
 It is read from `docs/roadmap.md` in the synced project documents: *The Goal*, up to its first
@@ -781,6 +809,7 @@ nothing from outside Den.
 - If the documents are not synced, cannot be read within a second, or hold a roadmap over
   256 KiB, the section says so, and the list of changes is still shown.
 
+<a name="who-helped"></a>
 ### Who Helped
 
 Denden records who helped with each change on `main`, to show how much of its work it does
@@ -813,6 +842,7 @@ without a development agent, [on the tab *Bootstrap*](#how-are-we-doing). Every 
 A record is not judged again. The fake GitHub of the tests stands in for the real one, so
 how GitHub lists and marks what was merged has not been tried there.
 
+<a name="what-improved"></a>
 ## What Improved
 
 Below the goals, *Changes* lists what Denden wrote for its own project and ended with a pull
@@ -839,6 +869,7 @@ failed requests are in the list of changes only.
     means that a count is missing, and *not known* that nothing was counted. A count of zero
     is taken as missing.
 
+<a name="what-denden-learned-lately"></a>
 ## What Denden Learned Lately
 
 *Knowledge* begins with what the stored versions of the project documents show as new, each
@@ -891,14 +922,14 @@ version that waits to be compared is kept in memory, so it is not read again mea
 sees none of these lines.
 
 **Lessons** from single repairs are not among these lines. Below them the page says how many are
-kept, or that none is yet, and links to the [list on Bootstrap](#lessons-from-repairs). It is
+kept, or that none is yet, and links to the [list on Bootstrap](#watching-lessons-from-repairs). It is
 not recorded which work used a version of the documents.
 
 **What keeps going wrong** follows. It begins with **what breaks most often**: at most five
 lessons learned more than once, the most often first, each with its file, tests, how often and
 when last, and a link to its item. Without one, it says how many were learned once. A lesson not
 learned again for 90 days is left out. One whose file is gone may still be named or counted here,
-since only the requests tell that, and they are counted on [Bootstrap](#lessons-from-repairs), which
+since only the requests tell that, and they are counted on [Bootstrap](#watching-lessons-from-repairs), which
 also says whether repairs became rarer.
 
 **What the latest choice was told** is below. Each choice of next work is told what failed the same way in
@@ -919,6 +950,7 @@ record and is passed over.
 The table of all items is below, folded under *The stored record*. All of this waits a second in
 all for what it reads besides that table's items.
 
+<a name="watching-lessons-from-repairs"></a>
 ## Lessons From Repairs
 
 *Bootstrap* folds under one line, below *Weekly pace*, what was learned from repaired check
@@ -957,9 +989,10 @@ requests cannot be read, it gives no numbers. If Knowledge cannot be reached, th
 so and the rest of the page shows. A reader gets the counts, shares, states and item names,
 and no file paths, test names or words of requests. For them a file that is gone is not told.
 
+<a name="phone-alerts"></a>
 ## Phone Alerts
 
-[For you](#watching-denden) can have this device alerted when a decision is ready. It takes
+For you can have this device alerted when a decision is ready. It takes
 Chrome on Android, and Den under its public name over `https`, with
 [private access](hosting.md) connected. [How alerts work](design.md#alerts) is in the design.
 The list and the answers need neither alerts nor JavaScript, except a yes that needs your
@@ -994,6 +1027,7 @@ passkey: that needs JavaScript.
     enrolled.
     Look at *For you* for what still waits.
 
+<a name="trying-a-test-alert-on-a-phone"></a>
 ### Trying A Test Alert On A Phone
 
 To see whether alerts reach a phone, without waiting for a decision: connect private access,
@@ -1001,6 +1035,7 @@ open *For you* in Chrome, enable alerts, tap *Send test alert*, and leave Chrome
 the test alert, and tap it: it should close and open nothing. This has not been recorded as
 tried on a real phone, and it does not replace the trial below.
 
+<a name="acceptance-on-a-phone"></a>
 ### Acceptance On A Phone
 
 This trial is by hand. On a real Android phone, in Chrome:
@@ -1021,6 +1056,7 @@ Record the date, the phone's Android and Chrome versions, and what was seen.
 | --- | --- | --- |
 | 2026-12-29 | A proposal was ready at 11:41:28 UTC. The alert was on the phone in the minute from 11:43, said only *Den needs a decision*, and had no answer buttons. Chrome adds *Unsubscribe* itself. The page of that decision was open in the same minute, with no answer on the part that was seen | The versions of Android and Chrome, whether other Den tabs were closed, when Den sent the alert and when it arrived, and what opened the page |
 
+<a name="trouble"></a>
 ## Trouble
 
 **For you has what is wrong and needs you,** between what waits for an answer and what is to
