@@ -112,13 +112,18 @@ It can change the files that the request, its permissions, or the patch name, an
 ones, but not change a document that it was shown only as a guide. It cannot delete or rename.
 
 A change to a file is its complete new contents, or a list of pieces to replace, so that a
-long file need not be written out again. Each old piece must be in the file exactly once,
+long file need not be written out again. The writer is told to make each old piece a few
+whole lines, and never a single common line such as a closing brace. Each must be in the file exactly once,
 after the pieces before it. If one is not, the attempt is deferred and nothing is changed.
 The patch that results is judged as any other.
 
 A first write that lacks files of the commit may ask for up to 8 of them, once. It hands
 off to a second write that is shown them as well and cannot ask again, under the same cap.
-Files that are not there, would not fit, or are among the guides, defer the attempt as before. A repair cannot
+Names that cannot be shown are left out: files that are not there, are under `gen/`, are among
+the guides, were shown already, would not fit or hold something like a credential, and any past
+the 8th that can be. The others are taken in the order named, and at most 32 named files are read.
+If one cannot be read for a passing reason, the attempt fails and may be tried again. If none can be shown, the attempt is deferred, and what it waits
+for names the files that were asked for, unless a name holds something like a credential. A repair cannot
 ask. The writer is told that guides cannot be asked for. A later attempt of the first write that
 finds the second one checks the version of its contract, and refuses one that this program does
 not take, without asking a model. The first write then waits, for a program that does.

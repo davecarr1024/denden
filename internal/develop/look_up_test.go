@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -81,7 +83,142 @@ func TestAWriterWaitsWhereWhatItAsksForCannotBeShown(t *testing.T) {
 			if !strings.Contains(reason, "I need the page.") || len(a.questions) != 1 {
 				t.Errorf("after %d questions it waits for %q", len(a.questions), reason)
 			}
+			var names []string
+			if err := json.Unmarshal([]byte(need), &names); err != nil {
+				t.Fatal(err)
+			}
+			told := "the files it asked for could not be shown"
+			if len(names) == 0 {
+				if strings.Contains(reason, told) {
+					t.Errorf("it names files where none were asked for: %q", reason)
+				}
+			} else if !strings.Contains(reason, told+": "+strings.Join(names, ", ")) {
+				t.Errorf("it waits for %q", reason)
+			}
 		})
+	}
+}
+
+func TestAWaitDoesNotNameWhatHoldsTheLogin(t *testing.T) {
+	t.Parallel()
+	hub := githubtest.New(t, map[string]string{"docs/old.md": "old\n"})
+	req := namedRequest(hub.Base)
+	req.Repository.Name = githubtest.Name
+	w := develop.Writer{Answerer: &asker{need: `["docs/my-login.md"]`}, LocalRepositories: hub.Repositories, Login: "my-login"}
+
+	reason := waiting(t, w, req, 25)
+	if !strings.Contains(reason, "could not be shown") || strings.Contains(reason, "my-login") {
+		t.Errorf("it waits for %q", reason)
+	}
+}
+
+func TestAWriterIsShownThoseOfTheFilesThatCanBe(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		"docs/old.md": "old\n", "docs/page.js": "old script\n", "README.md": "guide\n",
+		"docs/huge.md": strings.Repeat("a", 511<<10), "gen/made.go": "package gen\n",
+	}
+	need := []string{"docs/none.md", "README.md", "gen/made.go", "docs/old.md", "docs/huge.md", "docs/page.js", "docs/page.js"}
+	// With the page these are one more than may be asked for.
+	for i := range 8 {
+		name := "docs/more" + strconv.Itoa(i) + ".md"
+		files[name], need = "x\n", append(need, name)
+	}
+	hub := githubtest.New(t, files)
+	req := namedRequest(hub.Base)
+	req.Repository.Name = githubtest.Name
+	list, err := json.Marshal(need)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &asker{need: string(list)}
+
+	_, patch, err := run(t, develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}, develop.WriteChange,
+		&changev1.WriteChangeRequest{Request: req})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(patch.Diff, "+new script\n") || len(a.questions) != 2 {
+		t.Fatalf("after %d questions, patch = %s", len(a.questions), patch.Diff)
+	}
+	if !strings.Contains(a.questions[1], `"docs/more6.md":"x\n"`) || strings.Contains(a.questions[1], `"docs/more7.md":"x\n"`) {
+		t.Errorf("the second question does not show the first 8 that can be: %s", a.questions[1])
+	}
+}
+
+// Neither a file that may not be part of a question, nor one that the guides
+// leave no room for, keeps the others from being shown.
+func TestAWriterIsNotShownWhatTheSecondQuestionCannotHold(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ held, content, guide string }{
+		"the login":               {"docs/held.md", "token = my-login\n", "guide\n"},
+		"more than is read":       {"docs/held.md", strings.Repeat("a", 512<<10+1), "guide\n"},
+		"no room beside a guide":  {"docs/held.md", strings.Repeat("a", 250<<10), strings.Repeat("b", 300<<10)},
+		"no room for the writing": {"docs/held.md", strings.Repeat("\n", 150<<10), strings.Repeat("b", 300<<10)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			hub := githubtest.New(t, map[string]string{
+				"docs/old.md": "old\n", "docs/page.js": "old script\n", "docs/design.md": c.guide, c.held: c.content,
+			})
+			req := namedRequest(hub.Base)
+			req.Repository.Name = githubtest.Name
+			a := &asker{need: `["` + c.held + `","docs/page.js"]`}
+			w := develop.Writer{Answerer: a, LocalRepositories: hub.Repositories, Login: "my-login"}
+
+			_, patch, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: req})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(patch.Diff, "+new script\n") || len(a.questions) != 2 {
+				t.Fatalf("after %d questions, patch = %s", len(a.questions), patch.Diff)
+			}
+			if strings.Contains(a.questions[1], `"`+c.held+`":`) {
+				t.Error("the second question shows what it cannot hold")
+			}
+		})
+	}
+}
+
+// breaker takes the repository of the workspace away while it is first asked.
+type breaker struct {
+	asker
+	t    *testing.T
+	temp string
+}
+
+func (b *breaker) Ask(ctx context.Context, question, schema string) (model.Answer, error) {
+	if len(b.questions) == 0 {
+		found, err := filepath.Glob(filepath.Join(b.temp, "denden-workspace-*", "repo.git"))
+		if err != nil || len(found) != 1 {
+			b.t.Errorf("found %q: %v", found, err)
+		}
+		for _, dir := range found {
+			if err := os.RemoveAll(dir); err != nil {
+				b.t.Error(err)
+			}
+		}
+	}
+	return b.asker.Ask(ctx, question, schema)
+}
+
+// It is not parallel, because it says where the workspaces are made.
+func TestAFileThatCannotBeReadIsTriedAgain(t *testing.T) {
+	hub := githubtest.New(t, map[string]string{"docs/old.md": "old\n", "docs/page.js": "old script\n"})
+	req := namedRequest(hub.Base)
+	req.Repository.Name = githubtest.Name
+	temp := t.TempDir()
+	t.Setenv("TMPDIR", temp)
+	b := &breaker{asker: asker{need: `["docs/page.js"]`}, t: t, temp: temp}
+
+	_, patch, err := run(t, develop.Writer{Answerer: b, LocalRepositories: hub.Repositories}, develop.WriteChange,
+		&changev1.WriteChangeRequest{Request: req})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The attempt that could not read fails, and the next one asks again.
+	if !strings.Contains(patch.Diff, "+new script\n") || len(b.questions) != 3 {
+		t.Errorf("after %d questions, patch = %s", len(b.questions), patch.Diff)
 	}
 }
 

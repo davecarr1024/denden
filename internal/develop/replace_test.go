@@ -29,6 +29,9 @@ func TestAnAnswerReplacesPiecesOfAFile(t *testing.T) {
 	if !strings.Contains(patch.Diff, " one\n-two\n-three\n+deux\n+trois\n") {
 		t.Errorf("patch = %s", patch.Diff)
 	}
+	if !strings.Contains(a.question, "such as a closing") {
+		t.Errorf("the question does not say what an old piece should be: %s", a.question)
+	}
 }
 
 func TestAPieceThatIsNotThereJustOnceChangesNothing(t *testing.T) {
