@@ -200,6 +200,16 @@ name a task, as in `/world?id=…`.
   *Nothing running* is said only by a fresh and complete reading with no request that goes
   on or ended within 60 seconds. The map says that it may be incomplete where the ten requests
   that ended last, the only ones read, may not reach back 60 seconds, or a history cannot be read.
+  **Why nothing runs** stands below it then, so that idle never looks like stuck: what ended
+  last, with what came of it and how long ago; why nothing follows, which is that Denden is
+  stopped, else that a plan of the writers is used up and when it resets, else that nobody has
+  asked for anything; how many changes Denden started by itself in 24 hours, whether its last
+  choice picked something, and when it may start the next; and, to whoever can send a request,
+  that work begins at the box at the top of the page. What cannot be read is left out, and if it
+  cannot be read whether Denden is stopped, no reason is given. That three of its changes wait
+  for a person is said by what the last choice was told was open, and by which changes left for
+  a person are newer than it. When it may start the next is left out while Denden is or may be
+  stopped, and where what cannot be read may hide that three wait.
 
 ### Knowledge And Things Outside Denden
 
