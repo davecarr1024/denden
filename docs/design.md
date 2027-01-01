@@ -1251,6 +1251,10 @@ and hands off to the last.
    alone, so two answers of one provider never count as two.
 3. `CombineFindings` puts both lists together and leaves out nothing.
 
+Each review question starts with the same sentence and the shared rule files so a provider can
+reuse that prefix from its cache. The final instructions quote a border made from the hash of
+all preceding material to identify where the material ends and the review task begins.
+
 **Project invariants.** The rules that every change is reviewed against are configuration of
 the project, in `.denden/invariants.json`. A program carries that file from the commit it was
 built from, and does not start if the file does not hold what reviews use. So a proposed

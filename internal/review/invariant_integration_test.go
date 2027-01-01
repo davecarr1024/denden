@@ -80,7 +80,11 @@ func TestInvariantReviewIgnoresTheProposedRule(t *testing.T) {
 		if !json.Valid([]byte(schema)) {
 			t.Fatalf("invalid schema: %s", schema)
 		}
-		trusted, data, _ := strings.Cut(prompt, "\n---\n")
+		end := strings.LastIndex(prompt, "\n--- end of material ")
+		if end < 0 {
+			t.Fatalf("the material has no end: %s", prompt)
+		}
+		data, trusted := prompt[:end], prompt[end:]
 		if strings.Contains(trusted, "Find defects:") {
 			asked++
 			if !strings.Contains(trusted, project.Definition().Statement) ||
