@@ -26,6 +26,7 @@ import (
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
+	"github.com/davecarr1024/denden/internal/upkeep"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
@@ -73,7 +74,8 @@ func (p *planner) repairs(logs map[string]string, lands bool) {
 		}))
 }
 
-// ended waits until every request has ended, but for proposals.
+// ended waits until every request has ended, but for proposals and for checks of the
+// pieces, which nobody here answers.
 func (p *planner) ended() {
 	p.t.Helper()
 	eventually.Within(p.t, 30*time.Second, "the requests to end", func() error {
@@ -82,7 +84,7 @@ func (p *planner) ended() {
 			return err
 		}
 		for _, one := range listed.Msg.Tasks {
-			if one.Contract != propose.Propose.Name {
+			if one.Contract != propose.Propose.Name && one.Contract != upkeep.CheckPieces.Name {
 				return fmt.Errorf("%s goes on", one.Id)
 			}
 		}
