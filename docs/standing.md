@@ -203,7 +203,7 @@ Written and not sent. Each is sent as a comment when the one that changes the sa
 <details><summary>The questions of reviews begin alike, for the provider's cache</summary>
 
 ```text
-/denden change -cap 12 -may-change internal/review/review_test.go -may-change internal/review/invariant_test.go -may-change internal/review/history_test.go -may-change internal/review/invariant_integration_test.go -may-change internal/review/room_test.go -may-change internal/review/standin_integration_test.go -may-change docs/design.md
+/denden change -cap 12 -may-change internal/review/review_test.go -may-change internal/review/invariant_test.go -may-change internal/review/history_test.go -may-change internal/review/invariant_integration_test.go -may-change docs/design.md
 Let the questions of reviews begin with the same text, so that a provider can read that part from its cache.
 
 Today question in internal/review/review.go begins with the task of that one search. So two questions never begin alike, and nearly nothing is cached: in the last day about 0.1 percent of what Codex read in reviews. The rule files alone are a third of a small review, and they are the same in one review after the other.
