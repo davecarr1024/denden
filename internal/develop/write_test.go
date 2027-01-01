@@ -200,7 +200,7 @@ func TestAFixerCanDeclineAChange(t *testing.T) {
 			t.Errorf("%s it returned %v, %v; want a failure with the fixer's words", name, got, err)
 		}
 	}
-	for _, want := range []string{`"changed_lines":3`, `"check_failed":true`, `"diff":"diff --git a/docs/new.md`, `+changed`, "Decline the whole change"} {
+	for _, want := range []string{`"changed_lines":3`, `"diff":"diff --git a/docs/new.md`, `+changed`, "Decline the whole change"} {
 		for _, question := range []string{e.question, a.question} {
 			if !strings.Contains(question, want) {
 				t.Errorf("the question does not have %s:\n%s", want, question)
@@ -254,10 +254,8 @@ func TestAFixerIsToldHowManyLinesAChangeHas(t *testing.T) {
 	if _, _, err := run(t, develop.Writer{Editor: e, LocalRepositories: root}, develop.FixChange, in); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"changed_lines":3`, `"check_failed":false`} {
-		if !strings.Contains(e.question, want) {
-			t.Errorf("the question does not have %s:\n%s", want, e.question)
-		}
+	if want := `"changed_lines":3`; !strings.Contains(e.question, want) {
+		t.Errorf("the question does not have %s:\n%s", want, e.question)
 	}
 	if strings.Contains(e.question, "a/gen/") {
 		t.Errorf("the question shows generated code:\n%s", e.question)
@@ -268,10 +266,8 @@ func TestAFixerIsToldHowManyLinesAChangeHas(t *testing.T) {
 	if _, _, err := run(t, develop.Writer{Editor: e, LocalRepositories: root}, develop.FixChange, in); err != nil {
 		t.Fatal(err)
 	}
-	for _, unwanted := range []string{`"changed_lines":`, `"check_failed":`} {
-		if strings.Contains(e.question, unwanted) {
-			t.Errorf("the question has %s:\n%s", unwanted, e.question)
-		}
+	if unwanted := `"changed_lines":`; strings.Contains(e.question, unwanted) {
+		t.Errorf("the question has %s:\n%s", unwanted, e.question)
 	}
 }
 

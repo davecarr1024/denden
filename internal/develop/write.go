@@ -121,12 +121,7 @@ func (w Writer) fixChange(ctx context.Context, t *work.Task, in *changev1.FixCha
 	if in.Patch.GetDiff() != "" {
 		facts["changed_lines"] = changedLines(diff)
 	}
-	// The log alone does not say it: a failed check may have left none.
-	failed := in.Checked.GetResult() == changev1.Checked_RESULT_FAILED
-	if failed || in.Checked.GetResult() == changev1.Checked_RESULT_PASSED {
-		facts["check_failed"] = failed
-	}
-	facts["may_decline"] = failed || slices.ContainsFunc(in.Findings, func(f *reviewv1.Finding) bool {
+	facts["may_decline"] = in.Checked.GetResult() == changev1.Checked_RESULT_FAILED || slices.ContainsFunc(in.Findings, func(f *reviewv1.Finding) bool {
 		return f.GetRank() == reviewv1.Rank_RANK_BLOCKING
 	})
 	// An editor has only the files of the head, and the diff tells it what the
@@ -142,6 +137,10 @@ func (w Writer) fixChange(ctx context.Context, t *work.Task, in *changev1.FixCha
 	}
 	if patch.Diff == in.Patch.GetDiff() {
 		return work.Return(in.Patch)
+	}
+	// A decline that may not be made can come with edits. They keep the title.
+	if declineTitled(patch.Title) {
+		patch.Title = in.Patch.GetTitle()
 	}
 	return work.Return(patch)
 }
@@ -187,7 +186,12 @@ const declineTitle = "Decline the whole change"
 // change that passed, with nothing blocking, is not lost by it.
 func declines(facts map[string]any, title string) bool {
 	may, _ := facts["may_decline"].(bool)
-	return may && strings.EqualFold(strings.TrimSuffix(strings.Join(strings.Fields(title), " "), "."), declineTitle)
+	return may && declineTitled(title)
+}
+
+// declineTitled reports whether a title is the one that declines.
+func declineTitled(title string) bool {
+	return strings.EqualFold(strings.TrimSuffix(strings.Join(strings.Fields(title), " "), "."), declineTitle)
 }
 
 // addDeleted gives an editor what a patch deleted, which is not among its files,
@@ -316,20 +320,22 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 	if w.Login != "" && strings.Contains(patch.Title+patch.Explanation, w.Login) {
 		return nil, &work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: "the explanation of the patch holds the model's login"}
 	}
+	// In a failure these words are stored and shown, and no publisher looks at them
+	// first.
+	words := cmp.Or(patch.Explanation, "nothing")
+	if publish.HoldsSecret(words) {
+		words = "nothing that can be shown, because it looks like a secret"
+	}
 	if declines(facts, patch.Title) {
-		// These words are stored and shown, and no publisher looks at them first.
-		if publish.HoldsSecret(patch.Explanation) {
-			patch.Explanation = "nothing that can be shown, because it looks like a secret"
-		}
 		return nil, &work.Failure{
 			Reason:      taskv1.Reason_REASON_NOT_POSSIBLE,
-			Explanation: "the fixer declines the whole change; it says: " + cmp.Or(patch.Explanation, "nothing"),
+			Explanation: "the fixer declines the whole change; it says: " + words,
 		}
 	}
 	if err := answering(request, patch); err != nil {
 		return nil, &work.Failure{
 			Reason:      taskv1.Reason_REASON_NOT_POSSIBLE,
-			Explanation: fmt.Sprintf("%v; the writer says: %s", err, cmp.Or(patch.Explanation, "nothing")),
+			Explanation: fmt.Sprintf("%v; the writer says: %s", err, words),
 		}
 	}
 	return patch, nil
