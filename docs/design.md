@@ -411,9 +411,10 @@ Code: `internal/task`, `internal/work`.
   task that took over. A server that has the version goes on with it later. A
   worker whose result cannot be checked repeats it for a minute, in case another
   server can.
-- **Human decisions.** They have no lease or timeout. An answer names the task,
-  whose question and pinned evidence never change, and is accepted once. "No" is
-  a value, not a failure.
+- **Human decisions.** They have no lease and no timeout, except a
+  [question about an unclear request from the box](#proposals),
+  which expires. An answer names the task, whose question and pinned evidence never change,
+  and is accepted once. "No" is a value, not a failure.
 
 Code: `internal/task`, `internal/scheduler`, `internal/work`.
 
@@ -1892,7 +1893,14 @@ sense, the draft is one short question, and the one option is to drop it. An ans
 goes back to the model, and dropping it ends the request as not approved. A question is never
 approved, so it starts nothing.
 
-Code: `internal/propose`.
+**A question about a request from the box expires.** Left unanswered for a week, by the database's
+clock, it leaves For you and the whole request is cancelled, saying that the question was not
+answered: send it again if you still want it. Each time it is asked has its own week. Expiry is no
+answer: no model is asked and nothing is started. The request's text stays, and no case on Trouble
+or alert follows. Proposals, other decisions, questions about other requests, and questions asked
+before this change wait without a limit.
+
+Code: `internal/propose`, `internal/decision`, `internal/task`, `internal/scheduler`.
 
 <a name="a-yes-starts-the-changes"></a>
 ### A Yes Starts The Changes

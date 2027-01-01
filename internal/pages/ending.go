@@ -27,6 +27,9 @@ func (r *request) result() string {
 	}
 	switch r.Root.State {
 	case taskv1.State_STATE_CANCELLED:
+		if cause := find(r.Root, r.Root.Outcome.GetFailure().GetCause()); cause != nil && expired(cause.Task) {
+			return "The question was not answered within a week."
+		}
 		return "It was cancelled."
 	case taskv1.State_STATE_FAILED:
 		failure := r.Root.Outcome.GetFailure()

@@ -13,12 +13,18 @@ service DecisionService {
   // which some earlier task has made for this question.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc Decide(DecideRequest) returns (Response) {
-    option (denden.contract.v1.contract) = {version: 1};
+    option (denden.contract.v1.contract) = {version: 2};
   }
 }
 
 message DecideRequest {
   Brief brief = 1;
+  // The question lapses if nobody answers it within seven days of being asked. This
+  // holds only for one that asks for words, whose brief offers at most one option: a
+  // decision between several waits without a limit. A lapsed question is not
+  // answered, and its whole request is cancelled. Without this field there is no
+  // limit.
+  bool question_expires = 2;
 }
 
 // Brief is the context of a decision, made for a person to take in at a glance.

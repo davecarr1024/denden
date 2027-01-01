@@ -154,7 +154,8 @@ func (p pages) forYou(ctx context.Context, r *http.Request) (page, error) {
 				made.Steps = append(made.Steps, one)
 			}
 			content.Decided = append(content.Decided, made)
-		case (t.State == taskv1.State_STATE_FAILED || t.State == taskv1.State_STATE_CANCELLED) && propose.FromBox(t.Id):
+		// One whose question lapsed leaves the page, and asks nothing more of anybody.
+		case (t.State == taskv1.State_STATE_FAILED || t.State == taskv1.State_STATE_CANCELLED) && propose.FromBox(t.Id) && !p.lapsed(ctx, t):
 			content.Unprepared = append(content.Unprepared, undecided{ID: t.Id, Start: startOf(t), Sign: signOf(task.NewTree(t), t, roots.ReadAt.AsTime())})
 		}
 	}
@@ -174,6 +175,23 @@ func (p pages) forYou(ctx context.Context, r *http.Request) (page, error) {
 		content.Wrong = troubles{Unread: true}
 	}
 	return page{Title: title, ReadAt: roots.ReadAt, Name: "for-you", Content: content}, nil
+}
+
+// lapsed reports whether a request ended because its question lapsed. A task that
+// cannot be read does not count, so that its request stays listed.
+func (p pages) lapsed(ctx context.Context, root *taskv1.Task) bool {
+	cause := root.Outcome.GetFailure().GetCause()
+	if root.State != taskv1.State_STATE_CANCELLED || cause == "" {
+		return false
+	}
+	got, err := p.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: cause}))
+	return err == nil && expired(got.Msg.Task)
+}
+
+// expired reports whether a task is a question that lapsed, which cancels its request
+// and is named as the cause. It reads no text, because a reader sees none.
+func expired(t *taskv1.Task) bool {
+	return t.GetState() == taskv1.State_STATE_CANCELLED && t.GetExpiresAt() != nil
 }
 
 // questionOf reports whether a task asks for a decision, and which.
