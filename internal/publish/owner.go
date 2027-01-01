@@ -139,7 +139,8 @@ func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskO
 	undeveloped, developedErr := p.undeveloped(ctx, t, made, land)
 	unreviewed, reviewedErr := p.unreviewed(ctx, t, made, land)
 	first, second, opinionsErr := p.opinions(ctx, t, made, land)
-	if err := errors.Join(developedErr, reviewedErr, opinionsErr); err != nil {
+	judged, judgedErr := p.judgment(ctx, t, in.Patch)
+	if err := errors.Join(developedErr, reviewedErr, opinionsErr, judgedErr); err != nil {
 		return ask, err
 	}
 	missing := slices.Concat(undeveloped, unreviewed)
@@ -164,10 +165,6 @@ func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskO
 	}
 	brief := p.briefOf(in, made, said, by, first, second)
 	brief.Sections = append(brief.Sections, ask.permits)
-	judged, err := p.judgment(ctx, t, in.Patch)
-	if err != nil {
-		return ask, err
-	}
 	if judged != nil {
 		why := &decisionv1.Section{Heading: "Why you are asked", Text: provider(judged.task) + " read it for this: " + judged.reason}
 		brief.Sections = slices.Insert(brief.Sections, 0, why)

@@ -235,7 +235,7 @@ func approveInTurn(t *testing.T, mine passkeytest.Key, cases []approving) {
 func TestTheOwnerIsToldWhatAModelFound(t *testing.T) {
 	t.Parallel()
 	mine := passkeytest.New(t)
-	o, in := opened(t, strings.Replace(ownedBy(mine), `"denden"`, `"denden", "judged": true`, 1), "mkdir cmd; echo b > cmd/b")
+	o, in := opened(t, strings.Replace(ownedBy(mine), `"denden"`, `"denden", "judged": true`, 1), "echo b >> docs/a.md; mkdir cmd; echo b > cmd/b")
 	o.Worker("judge", judge.By(sure{"claude-code/b", "yes"}, "plan")).Start()
 	in.Review, in.SecondOpinion = "round/next/review", "round/next/second"
 	o.round("round", in.PullRequest.Head.Repository.Commit, func(p *work.Plan) {
