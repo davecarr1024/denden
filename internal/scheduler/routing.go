@@ -59,10 +59,7 @@ func (s *Service) spared(ctx context.Context, tx pgx.Tx, tree *task.Tree, c task
 	if s.spares == nil || task.UsedUp(t, routes[0], now) || !s.spares(tree.Task, t) {
 		return false, nil
 	}
-	readings, err := plans.Recent(ctx, tx, now)
-	if err != nil {
-		return false, err
-	}
+	readings, err := plans.Recent(ctx, tx, now) // None, if it failed.
 	short := map[string]bool{}
 	for _, r := range readings {
 		short[r.Plan] = plans.RunsShort(r, now)
@@ -70,7 +67,7 @@ func (s *Service) spared(ctx context.Context, tx pgx.Tx, tree *task.Tree, c task
 	return short[routes[0]] && slices.ContainsFunc(routes[1:], func(plan string) bool {
 		runs, read := short[plan]
 		return read && !runs
-	}), nil
+	}), err
 }
 
 // choose runs under the tree lock. Only a real poll from the selected
