@@ -291,12 +291,14 @@ const (
 	// sprung is JavaScript for whether the world is as before a movement.
 	sprung = `!document.querySelector(".viewport").style.opacity && !document.querySelector(".viewport").style.scale && ` + worldShown
 	// holdingTurns is JavaScript that lets a movement of the wheel end only when
-	// the test says so, however busy the machine is.
+	// the test says so, however busy the machine is. The wait for the other page
+	// also ends only then, by expire, and expiry says how long it would be.
 	holdingTurns = `(() => {
 		const set = window.setTimeout.bind(window);
 		window.setTimeout = (run, delay, ...rest) => {
-			if (run.name !== "endTurn" && run.name !== "endRoll") return set(run, delay, ...rest);
-			window.end = run;
+			if (run.name === "comeBack") [window.expire, window.expiry] = [run, delay];
+			else if (run.name === "endTurn" || run.name === "endRoll") window.end = run;
+			else return set(run, delay, ...rest);
 			return set(() => {}, 0);
 		};
 	})()`

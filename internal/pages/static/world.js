@@ -1556,12 +1556,13 @@ function back() {
 let zooming; // The wait for a zoom to rest, while the map is zoomed.
 const pause = 200; // So long without a movement, and a zoom rests.
 
-// A reading that comes while the map is zoomed waits for the rest, and only the
+// A reading that comes while the map is zoomed waits for the rest, and one that
+// comes while the other page loads waits until the map is as before. Only the
 // newest is kept. It is taken from live.js before it changes anything.
 const takeReading = display;
 let waiting;
 display = (...reading) => {
-  if (zooming === undefined) takeReading(...reading);
+  if (zooming === undefined && !gone) takeReading(...reading);
   else waiting = reading;
 };
 
@@ -1573,7 +1574,8 @@ function endZoom() {
   if (fingers.size > 1 && pinch.pulled > 1) return moving();
   clearTimeout(zooming);
   zooming = undefined;
-  apply();
+  if (scene) apply(); // The plan has none.
+  if (gone) return; // A reading would draw the map anew at its full size.
   const reading = waiting;
   waiting = undefined;
   if (reading) takeReading(...reading);
@@ -1632,11 +1634,31 @@ function spring(node) {
   }
 }
 
-// The movement is over. Nothing says that a reader has stopped the loading of
-// the other page, so the map is as before, and the next movement tries anew.
+let staying; // The map that stays leaned while the other page loads, and its wait.
+const longestLoad = 5000;
+
+// The movement is over. One that led away leaves the map as it is, so that it
+// does not look as if it had failed.
 function release(node) {
+  if (!gone) spring(node);
+  else staying ??= {node, timer: setTimeout(comeBack, longestLoad)};
+}
+
+// Nothing says that a reader has stopped the loading of the other page. So after
+// a while, or at the next touch, press or turn of the wheel, the map is as
+// before, and a movement tries anew.
+function comeBack() {
+  const {node, timer} = staying;
+  clearTimeout(timer);
+  staying = undefined;
   gone = false;
   spring(node);
+  // Not at once, which could take what was just touched from under the finger.
+  if (waiting) moving();
+}
+// Heard before the map hears it, on the world and on the plan.
+for (const type of ["pointerdown", "wheel"]) {
+  document.addEventListener(type, () => { if (staying) comeBack(); }, {capture: true, passive: true});
 }
 
 // Goes where a link leads. The entry of an open panel gives way to it.
@@ -1677,7 +1699,10 @@ addEventListener("pageshow", event => {
   if (!event.persisted) return;
   turning = undefined;
   fingers.clear();
-  release(scene?.viewport);
+  waiting = undefined; // What was read before it was left is old by now.
+  if (staying) comeBack();
+  gone = false;
+  spring(scene?.viewport);
 });
 
 // Where the name of a request lies under the link back, which lies over a corner

@@ -833,9 +833,12 @@ leaves neither. A trackpad's pinch counts as a pinch. The map becomes a little s
 larger, and paler, the less of the way is left, and springs back if the movement stops early.
 A zoom that brings a closer map back to the whole ends there. An open row does not zoom, and on
 a plan that scrolls, only a movement that begins at its top leads back. With less motion the map
-only becomes paler. A new reading of the world waits while two fingers hold it so. When the
-movement is over and the other page has not come, the map springs back and zooms as before, also
-where a reader has stopped the loading.
+only becomes paler. A new reading of the world waits while two fingers hold it so. Once a
+movement has led to the other page, the map stays as small and pale as it was until that page
+shows, and a new reading waits. Nothing tells a page that its reader stopped the loading, so
+after 5 seconds, or at once at a new touch, press or turn of the wheel that begins after the
+movement, the map springs back and zooms as before. A page that the browser kept whole is as
+before as soon as it is shown again.
 
 Code: `internal/pages/plan.go`, `internal/pages/planmap.go`, `internal/pages/planwork.go`, `internal/pages/static/plan.js`.
 
