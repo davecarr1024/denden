@@ -687,7 +687,7 @@ A change's material is copied from the task that prepares it into each task that
 a record that held all of its values made the database grow by hundreds of megabytes a day. A
 large input, filled-in input or result is therefore cut into pieces, and **each piece is stored
 once**, under its SHA-256. The record names the pieces in order, and whoever reads it gets the
-value back byte for byte, so no contract, worker or page knows of pieces. The cuts follow the
+value back byte for byte, or an error where a piece is missing or damaged, so no contract, worker or page knows of pieces. The cuts follow the
 content, so a value that holds another shares most of its pieces.
 
 Pieces were chosen over rebuilding a filled-in input from the results that were bound into it:

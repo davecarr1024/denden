@@ -1,7 +1,9 @@
 package scheduler
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -47,7 +49,10 @@ func hydrate(ctx context.Context, db querier, tasks []*taskv1.Task) error {
 	rows, _ := db.Query(ctx, "SELECT hash, piece FROM pieces WHERE hash = ANY($1)", wanted)
 	var hash, piece []byte
 	if _, err := pgx.ForEachRow(rows, []any{&hash, &piece}, func() error {
-		found[string(hash)] = append([]byte(nil), piece...)
+		// A piece that is not what its name says is as good as lost.
+		if sum := sha256.Sum256(piece); bytes.Equal(sum[:], hash) {
+			found[string(hash)] = append([]byte(nil), piece...)
+		}
 		return nil
 	}); err != nil {
 		return fmt.Errorf("load pieces: %w", err)
@@ -63,7 +68,7 @@ func hydrate(ctx context.Context, db querier, tasks []*taskv1.Task) error {
 			for _, name := range *v.pieces {
 				part, ok := found[string(name)]
 				if !ok {
-					return fmt.Errorf("a piece of %s is missing", t.Id)
+					return fmt.Errorf("a piece of %s is missing or damaged", t.Id)
 				}
 				v.value.Value = append(v.value.Value, part...)
 			}

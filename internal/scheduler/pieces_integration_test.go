@@ -55,6 +55,11 @@ func TestATaskWhosePiecesCannotBeReadIsNotReadInPart(t *testing.T) {
 				t.Fatal(err)
 			}
 		},
+		"a damaged piece": func(t *testing.T, left server) {
+			if _, err := left.pool.Exec(t.Context(), `UPDATE pieces SET piece = piece || '\x00'`); err != nil {
+				t.Fatal(err)
+			}
+		},
 		"no table": func(t *testing.T, left server) {
 			if _, err := left.pool.Exec(t.Context(), "DROP TABLE pieces"); err != nil {
 				t.Fatal(err)
