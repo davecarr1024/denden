@@ -1338,8 +1338,10 @@ asks about the rule in force asks about these too, in the same call. A break is 
 that begins with `[rule: NAME@VERSION]`, and the program gives it the rank of the rule,
 whatever the model said:
 
-- `setbacks-wait` is *blocking*: what can pass by itself makes work wait and never ends it. A
-  break stops a landing until it is repaired.
+- `setbacks-wait` is *blocking*: what can pass by itself is no permanent failure. Recovery
+  follows a written policy with a bound on what it uses up, and says honestly what did not pass
+  if that policy is exhausted. A wait that uses nothing up, as for the reset of a plan, may last
+  as long as it takes. A break stops a landing until it is repaired.
 - `known-is-said` is *should fix*: Denden says no more than what is recorded. A break can start
   a repair, as far as a round is left for it, and never stops a landing. So a model that judges
   the change is not shown it. What has to block by itself is reported once more without the mark.
@@ -1348,6 +1350,23 @@ whatever the model said:
 
 The record of a review holds a verdict only on the rule about workers. These rules leave
 findings and nothing else.
+
+What a session or a person wrote is not reviewed inside Denden. Its pull request gives the
+verdicts, and `make submit` refuses to land it unless each rule of the file has one there. That
+a verdict is right, no script can tell.
+
+**The hierarchy of assurance.** Each rule is kept by the strongest of these means that fits it.
+A model judges only what no program can:
+
+| Means | What it is for | Examples |
+| --- | --- | --- |
+| Enforce at runtime | What must not happen | [Authority](#who-may-do-what), caps and the budget, leases, the states of a task |
+| Verify by a program before landing | Breaks that the structure shows | The core uses no application, each table has one owner, published contracts stay as they are, each rule has a verdict |
+| Judge by a model | What takes understanding | Workers do one job, `setbacks-wait`, `known-is-said` |
+| Measure in use | What only use shows | [How Denden is doing](watching.md), what became dearer or slower, whether a change was seen to work |
+
+A new rule says why no stronger means fits. If a part of it can be checked by a program, that
+part moves up. [What could move up](design-reviews.md#what-a-program-could-check) is listed.
 
 For a nonempty change to `davecarr1024/denden`, `ReadInvariant` returns the version that the
 review asked for. During an upgrade a program may be asked for a later version than it knows.
