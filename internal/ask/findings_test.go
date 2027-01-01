@@ -12,11 +12,13 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/planning"
@@ -363,6 +365,76 @@ func TestAChoiceIsShownWhatWentWrongBecameDearerOrWasLeft(t *testing.T) {
 	// The private ones were asked as 14 to 16.
 	if _, requests := shown(4); len(requests) != 3 || !slices.Equal(requests[left], named(17, 18, 19)) {
 		t.Errorf("after three requests with the repair shown %v", requests)
+	}
+}
+
+// builtAs has a worker claim as a program that was built from this commit.
+type builtAs struct {
+	taskv1connect.TaskServiceClient
+	build string
+}
+
+func (b builtAs) Claim(ctx context.Context, q *connect.Request[taskv1.ClaimRequest]) (*connect.Response[taskv1.ClaimResponse], error) {
+	claim := proto.CloneOf(q.Msg)
+	for _, offer := range claim.Offers {
+		offer.Build = b.build
+	}
+	return b.TaskServiceClient.Claim(ctx, connect.NewRequest(claim))
+}
+
+// failedOn has a request fail for each of these causes, all in a program of this build.
+// The round tells the requests of one call from those of another.
+func (p *planner) failedOn(round int, build string, causes ...string) {
+	p.t.Helper()
+	worker := work.NewWorker("developer", builtAs{p.real.Tasks, build}, p.logs.Logger(),
+		work.Implement(develop.DevelopChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.DevelopChangeRequest) (work.Result[*changev1.Developed], error) {
+			return work.Result[*changev1.Developed]{}, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: in.Request.Text}
+		}))
+	worker.Poll = 5 * time.Millisecond
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); worker.Run(ctx) }()
+	// The next build claims only after this one has stopped.
+	defer func() { stop(); <-done }()
+	for i, cause := range causes {
+		p.submitAt(p.hub.Base, "github", fmt.Sprintf("ask-%d%d", round, i), cause)
+	}
+	p.ended()
+}
+
+func TestAFailureThatCameWithTheReleaseIsFoundInTwoRequestsAndComesFirst(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 9)
+	release, older := p.hub.Base, strings.Repeat("a", 40)
+	const (
+		bell    = "the bell cracked"      // new, in two requests
+		rope    = "the rope frayed badly" // once older, once new
+		clapper = "the clapper fell"      // once older, twice new
+		tower   = "the tower shook"       // once unknown, once new
+		wheel   = "the wheel jammed"      // once without a build, once new
+		yoke    = "the yoke split"        // new, in one request
+	)
+	p.failedOn(1, older, rope, clapper)
+	p.failedOn(2, "unknown", tower)
+	p.failedOn(3, "", wheel)
+	p.failedOn(4, release, bell, bell, rope, clapper, clapper, tower, wheel, yoke)
+	p.chooses(nil)
+	p.plans(release)
+	p.chosen(1)
+
+	found := p.choices()[0].Record.Findings
+	if len(found) != 2 {
+		t.Fatalf("found %v", found)
+	}
+	const since = "New since the release of commit "
+	first, then := found[0], found[1]
+	if !strings.HasSuffix(first.What, "DevelopChange failed: "+bell) || len(first.Requests) != 2 ||
+		!strings.HasPrefix(first.Latest, since+release+": no older program failed like this in the requests that were looked at.\n") ||
+		!strings.HasSuffix(first.Latest, bell) {
+		t.Errorf("found first %v", first)
+	}
+	if !strings.HasSuffix(then.What, "DevelopChange failed: "+clapper) || len(then.Requests) != 3 || strings.Contains(then.Latest, since) {
+		t.Errorf("found then %v", then)
 	}
 }
 
