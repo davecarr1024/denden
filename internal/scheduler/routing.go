@@ -59,14 +59,14 @@ func (s *Service) spared(ctx context.Context, tx pgx.Tx, tree *task.Tree, c task
 	if s.spares == nil || task.UsedUp(t, routes[0], now) || !s.spares(tree.Task, t) {
 		return false, nil
 	}
-	readings, err := plans.Recent(ctx, tx, now) // None, if it failed.
-	short := map[string]bool{}
-	for _, r := range readings {
-		short[r.Plan] = plans.RunsShort(r, now)
+	left, err := plans.Left(ctx, tx, now) // Empty, if it failed.
+	runsOut := func(plan string) bool {
+		rank, read := left[plan]
+		return read && rank < runningOut
 	}
-	return short[routes[0]] && slices.ContainsFunc(routes[1:], func(plan string) bool {
-		runs, read := short[plan]
-		return read && !runs
+	return runsOut(routes[0]) && slices.ContainsFunc(routes[1:], func(plan string) bool {
+		_, read := left[plan]
+		return read && !runsOut(plan)
 	}), err
 }
 

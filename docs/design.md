@@ -1443,7 +1443,8 @@ touches no contract: Claude first, and Codex if Claude cannot take it, such as a
 of an hour of being busy. Who has to approve it is what `AssessChange` said, beside the review.
 A review that somebody asks for by itself was not assessed, and stays with Codex. So do
 migrations, which a person approves. What may land by itself is not changed.
-The attempt says that Claude stood in, so there is no second opinion from Claude, and the pull
+A reading of Codex's plan at the ceiling lets Claude take such a review without Codex having
+refused it. The attempt says that Claude stood in, so there is no second opinion from Claude, and the pull
 request says so and asks for Codex to read it again.
 
 Code: `internal/develop` (`Sparable`), `internal/scheduler`.
