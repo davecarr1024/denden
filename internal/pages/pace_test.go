@@ -23,6 +23,7 @@ import (
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/task"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
+	alignment "github.com/davecarr1024/denden/internal/upkeep"
 )
 
 // holding is a scheduler with requests that are made up. What is broken fails:
@@ -148,10 +149,12 @@ func TestDendensOwnUpkeepIsNoRequest(t *testing.T) {
 	h.tasks = append(h.tasks,
 		&taskv1.Task{Id: "records", Contract: project.RecordHelp.Name, State: taskv1.State_STATE_SUCCEEDED},
 		&taskv1.Task{Id: "lessons", Contract: publish.KeepLessons.Name, State: taskv1.State_STATE_SUCCEEDED},
+		&taskv1.Task{Id: "aligned", Contract: alignment.ReviewAlignment.Name, State: taskv1.State_STATE_SUCCEEDED},
 		&taskv1.Task{Id: "old", Contract: develop.WriteChange.Name, State: taskv1.State_STATE_SUCCEEDED, SubmittedAt: timestamppb.New(noon.Add(-30 * time.Hour))})
 	h.history = []*taskv1.Transition{
 		{Task: "lessons", To: taskv1.State_STATE_SUCCEEDED, At: timestamppb.New(noon)},
 		{Task: "records", To: taskv1.State_STATE_SUCCEEDED, At: timestamppb.New(noon)},
+		{Task: "aligned", To: taskv1.State_STATE_SUCCEEDED, At: timestamppb.New(noon)},
 		{Task: "old", To: taskv1.State_STATE_SUCCEEDED, At: timestamppb.New(noon.Add(-time.Hour))},
 	}
 	want := `Nothing is asked of Denden. The last request ended <time datetime="2026-12-27T11:00:00Z">`
