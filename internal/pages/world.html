@@ -10,7 +10,7 @@
 {{if .Incomplete}}<p class="glance incomplete">This reading may be incomplete: {{if .Unread}}a history could not be read.{{else}}only the ten requests that ended last are read, and they do not reach back 60 seconds.{{end}} How things are is not known. <span class="stale">These facts are also old<span data-since></span>.</span></p>
 {{else}}<p class="glance"><span class="loading">Loading: how things are is not confirmed yet.</span><span class="fresh">{{.Glance}}</span><span class="stale">These facts are old<span data-since></span>: how things are now is not known.</span></p>{{end}}
 {{if .Live}}
-<a class="short" href="{{.Lead}}"><span class="stale">Old facts<span data-since></span>: </span>{{if .Incomplete}}Incomplete: {{end}}{{.Short}}</a>
+<a class="short" href="{{.Lead}}"><span class="stale">Old facts: </span>{{if .Incomplete}}Incomplete: {{end}}{{.Short}}<span class="stale" data-since></span></a>
 <div class="map-layout">
 <section class="map" aria-label="Requests and their tasks">
 <p class="everything" hidden><a href="#everything" data-everything>Show everything</a></p>

@@ -32,10 +32,14 @@ let timer;
 
 // Says that the facts are old and since when, with the date if that was not today,
 // or takes that away. Only what differs is written, so that a screen reader is not
-// told the same again.
+// told the same again. It is asked twice a second, and mostly has nothing to do.
+let told; // What the lines below were written for.
 function sayOld() {
-  const at = new Date(current);
-  const date = at.toDateString() === new Date(Date.now()).toDateString() ? {} :
+  const at = new Date(current), today = new Date(Date.now()).toDateString();
+  const now = `${dark} ${current} ${today}`;
+  if (now === told) return;
+  told = now;
+  const date = at.toDateString() === today ? {} :
     { year: "numeric", month: "numeric", day: "numeric" };
   const time = at.toLocaleString([], { ...date, hour: "numeric", minute: "2-digit" });
   const say = (node, text) => {

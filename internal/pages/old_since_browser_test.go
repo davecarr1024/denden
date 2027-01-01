@@ -72,9 +72,11 @@ func TestTheWorldNamesTheTimeOfOldFacts(t *testing.T) {
 		s.claim("ann")
 		tab, width := followNav(t, s.URL+"/overview", "/world", screen, press)
 		const sentence = `document.querySelector(".glance .stale").textContent`
-		const short = `document.querySelector("header .now .stale")?.textContent`
-		const unnamed = sentence + ` === "These facts are old: how things are now is not known." && ` + short + ` === "Old facts: "`
+		const short = `document.querySelector("header .now")?.textContent`
+		const since = `document.querySelector("header .now [data-since]")?.textContent`
+		const unnamed = sentence + ` === "These facts are old: how things are now is not known." && ` + since + ` === ""`
 		// The whole time stands inside the line of the bar, and none of it is cut off.
+		// It comes last, so what runs and waits is seen too.
 		const timeSeen = `(() => { const bar = document.querySelector("header .now"), box = bar.getBoundingClientRect();
 			const parts = [...bar.querySelector("[data-since]").getClientRects()];
 			return bar.checkVisibility() && parts.length > 0 && parts.every((p) => p.left >= box.left - 1 &&
@@ -83,12 +85,12 @@ func TestTheWorldNamesTheTimeOfOldFacts(t *testing.T) {
 
 		s.broken.Store(true)
 		tab.Wait(sentence + " === `These facts are old, from ${" + factsTime + "}: how things are now is not known.` && " +
-			short + " === `Old facts, from ${" + factsTime + "}: `")
+			since + " === `, from ${" + factsTime + "}` && " + short + ".startsWith('Old facts: ') && " + short + ".endsWith(" + since + ")")
 		tab.Wait(timeSeen)
 
 		// With the date it is longer, and is still seen.
 		browser.Eval[any](tab, aDayPasses)
-		tab.Wait(short + `.includes(` + factsDate + `) && ` + short + `.includes(` + factsTime + `)`)
+		tab.Wait(since + `.includes(` + factsDate + `) && ` + since + `.includes(` + factsTime + `)`)
 		tab.Wait(timeSeen)
 		if !browser.Eval[bool](tab, fmt.Sprintf(`document.documentElement.scrollWidth <= %d`, width)) {
 			t.Error("the time widens the page")
