@@ -729,6 +729,14 @@ lacks says so. One that only the second table has is shown, and not counted. A m
 section, or one without its table, is named, and the rest stays. It does not yet say which
 request works on a row.
 
+**The plan as a map,** at `/plan`, is one step farther out than the world: a round cell for each
+row, in the order, with its number, its title and where it stands, in the same words. A cell with
+something under way has the outline of a live request, and any other a quieter one. The cells fill
+the window below the header, up to twelve without scrolling. A tap, a click or Enter opens a row
+in a panel, with what it opens for here, and Escape, the close link or a second tap closes it.
+Without scripts it is a list of rows that open in place. *The plan* in the lower left corner of the
+world, and the words *The plan* here, lead to it, and *Back to the world* leads back.
+
 ### The Goal
 
 It is read from `docs/roadmap.md` in the synced project documents: *The Goal*, up to its first

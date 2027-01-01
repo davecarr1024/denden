@@ -62,7 +62,7 @@ func TestThePlanIsShownRowByRow(t *testing.T) {
 	inOrder(t, body, `<section id="plan">`, `<section id="now">`, `<section id="next">`)
 	part := planOf(t, body)
 	inOrder(t, part,
-		`<details data-fold="plan"><summary><h2>The plan</h2></summary>`,
+		`<details data-fold="plan"><summary><h2><a href="/plan">The plan</a></h2></summary>`,
 		"<p>1 of 4 rows is known to have something under way. It is not known for 1 row that docs/standing.md does not list. 1 more row is listed only in docs/standing.md, and not counted.</p>",
 		`<li value="1"><details data-fold="plan 1"><summary>What is in review <span class="why">— Under way: the trial</span></summary>`,
 		`<p class="why">To deliver</p><p>A task ends once for &lt;good&gt;.</p>`,
@@ -159,6 +159,68 @@ func TestAReaderSeesNothingOfThePlan(t *testing.T) {
 	const refusal = "Only who may act here sees what the project documents say."
 	if strings.Count(part, refusal) != 1 || strings.Contains(part, "<li") || strings.Contains(part, "Only in the order") {
 		t.Errorf("want one sentence and nothing that was kept:\n%s", part)
+	}
+}
+
+// mapPages serves the pages over the documents, and reads one as who is named.
+func mapPages(t *testing.T, knowledge *shelf) func(path, login string) string {
+	t.Helper()
+	api := around(checked{changing{tree: []*taskv1.Task{}}, knowledge})
+	api.Knowledge = knowledge
+	handler := authority.Entrance(authority.Only([]string{"ann"}))(pages.Handler(api, "denden", "", nil))
+	return func(path, login string) string {
+		t.Helper()
+		request, answer := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody), httptest.NewRecorder()
+		request.Header.Set("Tailscale-User-Login", login)
+		handler.ServeHTTP(answer, request)
+		if answer.Code != http.StatusOK {
+			t.Fatalf("%s gave %d:\n%s", path, answer.Code, answer.Body.String())
+		}
+		return answer.Body.String()
+	}
+}
+
+func TestThePlanIsAMapOfCells(t *testing.T) {
+	t.Parallel()
+	read := mapPages(t, planDocuments(t, planOrderText, planStandsText))
+	body := read("/plan", "ann")
+	inOrder(t, body,
+		`<div class="plan-map">`,
+		`<li value="1"><details name="plan-cell" data-fold="cell 1"><summary class="under-way"><span class="number">1</span> <strong>What is in review</strong> <span class="why">Under way: the trial</span></summary>`,
+		`<h2>What is in review</h2>`,
+		`<p class="why">To deliver</p><p>A task ends once for &lt;good&gt;.</p>`,
+		`<p class="why">On main</p><p>The end.</p>`,
+		`<p class="why">Under way</p><p>The trial</p>`,
+		`<p class="why">Next</p><p>Later on</p>`,
+		`<li value="2">`, `<summary><span class="number">2</span>`, "Next: In order",
+		`<li value="3">`, "No work named under way or next",
+		`<li value="4">`, "Not listed in where each piece stands",
+		`<li value="5">`, "Only where it stands",
+		`<a href="/world">Back to the world</a>`,
+	)
+	if got := strings.Count(body, `class="under-way"`); got != 1 {
+		t.Errorf("%d cells have the outline of what is under way, want 1:\n%s", got, body)
+	}
+	shows(t, read("/world", "ann"), `<a href="/plan">The plan</a>`)
+}
+
+func TestTheMapOfThePlanNamesATableThatCannotBeRead(t *testing.T) {
+	t.Parallel()
+	body := mapPages(t, planDocuments(t, planOrderText, "## Other\n"))("/plan", "ann")
+	shows(t, body, "docs/standing.md has no section “Where Each Piece Stands”.", "<strong>Only in the order</strong></summary>")
+	if strings.Contains(body, `class="under-way"`) || strings.Contains(body, "under way or next") {
+		t.Errorf("says where the rows stand without the table that says it:\n%s", body)
+	}
+}
+
+func TestAReaderSeesNothingOfTheMapOfThePlan(t *testing.T) {
+	t.Parallel()
+	read := mapPages(t, planDocuments(t, planOrderText, planStandsText))
+	shows(t, read("/plan", "ann"), "Only in the order")
+	body := read("/plan", "eve")
+	shows(t, body, "Only who may act here sees what the project documents say.")
+	if strings.Contains(body, "<li value=") || strings.Contains(body, "Only in the order") {
+		t.Errorf("shows a reader what was kept:\n%s", body)
 	}
 }
 
