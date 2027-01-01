@@ -782,8 +782,10 @@ start Den. While a request is held:
 - The pages [say that it is held](watching.md), count it as waiting for nothing,
   and after 24 hours list it on *For you*.
 
-One thing does not yet know of holds. Den does not start a change of its own while an earlier
-one that it chose is unfinished, also if that one is held.
+A held request also does not stop Denden from [starting work of its own](#choosing-what-comes-next),
+neither as one that it chose nor among the other changes that go on. A held choice also does not
+keep the same commit from being weighed again. A choice is still told of a held request, as under
+way and held. While it cannot be read whether a request is held, nothing new starts.
 
 Each hold has a number and is stored in the database with who placed and lifted it, and when.
 A call that comes twice, or late, does nothing: a hold names the latest one that its sender
@@ -792,7 +794,8 @@ ended.
 
 A hold survives an update, because it is in the database. A server from before this change
 ignores holds, so going back to it lets held work start. A publisher that knows holds lands
-nothing while the server that it asks does not.
+nothing while the server that it asks does not, and starts nothing of its own while a choice or a
+change is unfinished there.
 
 <a name="noticing-trouble"></a>
 ## Noticing Trouble
@@ -1723,8 +1726,8 @@ requests that changed last, so an approval waiting behind that many would be for
 
 `"planning": {"daily": 3}` in `.denden/project.json` lets the publisher start three changes of
 its own accord in 24 hours; without it, none. It asks for a choice only when at most one other
-change goes on and nothing that it chose does; a waiting proposal does not count, a change
-waiting for the owner's answer does. It asks at most once an hour, and in the last 24 hours, by
+change goes on and nothing that it chose does; a waiting proposal or a [held](#holding-a-request)
+request does not count, a change waiting for the owner's answer does. It asks at most once an hour, and in the last 24 hours, by
 the database's clock, at most once more than it may start changes. The setting is that of the
 publisher's commit, and a program built from none starts nothing. The choice, the plan it reads
 and its change start from the current `main`, even if Den is behind.
