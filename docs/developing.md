@@ -76,14 +76,15 @@ for its size, is noted there and stops nothing. One that nobody can take on, bec
 reviewer runs or its plan is at its limit, makes the change wait. `-no-review` does without.
 
 **Size counts.** The fixer is told how many lines the change adds and removes now, without
-`gen/`, and whether the head failed, each only where that is known. Before it adds more, it is
+`gen/`, where that is known. Before it adds more, it is
 to look for a simpler way that does the whole request, also by taking out what an earlier
 repair added. A finding that is not blocking, and not from a person, it leaves if the repair
 costs more than it is worth, and says so. If the head failed or a finding is blocking, and no
 change of a fitting size can do what is asked, it is to decline the whole change, with
 *Decline the whole change* as its title, and say how to ask again more simply. The repair then
 fails as not possible with the fixer's words, unless what it edited is refused first. An earlier
-head that passed the check is still opened as a pull request, with what was found. No number of
+head that passed the check is still opened as a pull request, with what was found. Where it may
+not decline, edits that come under that title keep the title of the change. No number of
 lines is a limit.
 
 **A patch repeats its request,** and the contract refuses one that does not, so a
@@ -108,7 +109,8 @@ deletion and a new file. A file that has contents in the head and none afterward
 the patch, and a new file without any is left out. One that was empty already stays, as does one
 with only white space or a comment. Files of `gen/` are left to the generator. The write rules
 hold for a deletion as for an edit. A program that comes back has the mode that it had in the
-base, and a file that was empty there can come back empty. For a repair, the writer with tools,
+base, and a file that was empty there can come back empty, or be emptied again by a repair. The
+limit on the number of files counts what is left after the deletions. For a repair, the writer with tools,
 which has only the files of the head, is also given the patch as a diff, without `gen/`, if
 that is at most 512 KiB and holds nothing like a credential. Otherwise it is given the parts that delete
 files, as far as they fit and hold nothing like one, and the names of the others.
