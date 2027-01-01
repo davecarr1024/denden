@@ -393,7 +393,7 @@ html.planned, .planned body { height: 100vh; height: 100dvh; overflow: hidden; o
 /* The revision that the plan is from, below the cells. */
 .plan-map > .source { font-size: .65rem; line-height: 1.3; }
 .planned .plan-map > .source { flex: none; margin: 0 .6rem; }
-/* The requests that are in no row, or that they are not known, below the cells. */
+/* The requests that are not matched to a row, or that they are not known, below the cells. */
 .planned .plan-map > .requests-now { flex: none; margin: 0 .6rem; font-size: .8rem; line-height: 1.3; }
 .planned .plan-map > .requests-now a { display: inline-block; padding: .4rem 0; }
 .planned .plan-row .requests a { display: inline-block; padding: .4rem 0; }
