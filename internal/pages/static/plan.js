@@ -23,19 +23,20 @@
   const pull = (gesture, pulled) => {
     if (gone) return;
     gesture.pulled = gesture.inwards ? Math.max(1, pulled) : 1;
+    const far = gesture.far ?? enough; // Two fingers set none.
     // The panel of an open row lies within the cells, and stays as it is.
     if (!main.querySelector(".plan-cells > li > details[open]")) {
-      if (gesture.pulled > 1) lean(map(), gesture.pulled, .08);
+      if (gesture.pulled > 1) lean(map(), gesture.pulled, .08, far);
       else spring(map());
     }
     const link = main.querySelector(".to-plan a");
-    if (link && gesture.pulled >= enough) follow(link);
+    if (link && gesture.pulled >= far) follow(link);
   };
   // Whether something is on the map of the plan and not in an open row.
   const onMap = target => !!target.closest?.(".plan-map") && !target.closest(".plan-row");
   const endRoll = () => {
     turning = undefined;
-    if (!gone) spring(map());
+    release(map());
   };
   main.addEventListener("wheel", event => {
     if (!onMap(event.target)) return;
@@ -45,6 +46,7 @@
     const turn = Math.max(-25, Math.min(25, event.deltaY * (event.deltaMode ? 16 : 1)));
     clearTimeout(turning?.timer);
     turning ??= begin();
+    turning.far = event.ctrlKey ? enough : wheeled;
     turning.timer = setTimeout(endRoll, linger);
     pull(turning, turn < 0 ? turning.pulled * Math.exp(-turn / 100) : 1);
   }, {passive: false});
@@ -60,9 +62,10 @@
   }, {passive: false});
   for (const type of ["touchend", "touchcancel"]) {
     main.addEventListener(type, () => {
-      if (!pinch) return;
+      // A third finger ends a pinch, which may have led away by then.
+      if (!pinch && !gone) return;
       pinch = undefined;
-      if (!gone) spring(map());
+      release(map());
     });
   }
   // Cells that scroll during a movement end its way back.
