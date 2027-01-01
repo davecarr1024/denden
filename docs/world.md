@@ -116,7 +116,7 @@ that is a page of its own, one step beside the world.*
 and what was dropped. The jobs are a picture of this moment, and come and go around it.
 
 **The names:** a project has jobs, and a job has tasks. A *job* is the cell on the map, called a cell or a request
-on these pages so far. A *request* is only what a person asks for, and it starts a job.
+on these pages so far. A *request* is what a person or Denden asks for, and it can lead to a job.
 
 - **One smooth zoom,** from the steps of a job out to all projects. Farther out, all jobs shrink to small parts
   of one larger cell, their project. Nothing is exchanged for another picture on the way, and zooming never moves
