@@ -1568,6 +1568,9 @@ display = (...reading) => {
 // The zoom rests: what is on the map is arranged once for how close it now is.
 function endZoom() {
   if (zooming === undefined) return;
+  // Two fingers that hold a pull have not come to rest. A reading, which would
+  // draw the map anew at its full size, goes on waiting.
+  if (fingers.size > 1 && pinch.pulled > 1) return moving();
   clearTimeout(zooming);
   zooming = undefined;
   apply();
@@ -1602,16 +1605,19 @@ function zoom(factor, atX, atY, byX = 0, byY = 0) {
 }
 
 // The world and the plan are two distances of one map. A movement that goes on
-// past one of them, by a zoom by half, leads to the other. plan.js uses these
-// for the way back.
+// past one of them, by a zoom by half, leads to the other. The wheel, which one
+// turns by habit, has to go farther: about four notches. plan.js uses these for
+// the way back.
 const enough = 1.5;
+const wheeled = Math.exp(.95); // Three notches are .75 of this logarithm, four are 1.
 const linger = 400; // So long without a turn of the wheel, and that movement is over.
-let gone = false; // Whether the other page is on its way.
+let gone = false; // Whether this movement has led to the other page.
 
 // The map grows or shrinks a little with the movement, by so much at most, and
-// becomes paler. With less motion it only becomes paler.
-function lean(node, pulled, by) {
-  const part = Math.min(1, Math.log(pulled) / Math.log(enough));
+// becomes paler, as far as the way to the other page is gone. With less motion
+// it only becomes paler.
+function lean(node, pulled, by, far = enough) {
+  const part = Math.min(1, Math.log(pulled) / Math.log(far));
   node.style.opacity = 1 - .35 * part;
   node.style.scale = reduced.matches ? "" : 1 + by * part;
 }
@@ -1624,6 +1630,13 @@ function spring(node) {
   if (!reduced.matches) {
     node.animate({opacity: [opacity, 1], scale: [scale || 1, 1]}, {duration: 300, easing: "ease-out", id: "move"});
   }
+}
+
+// The movement is over. Nothing says that a reader has stopped the loading of
+// the other page, so the map is as before, and the next movement tries anew.
+function release(node) {
+  gone = false;
+  spring(node);
 }
 
 // Goes where a link leads. The entry of an open panel gives way to it.
@@ -1647,8 +1660,9 @@ function pull(gesture, pulled) {
   }
   back();
   moving(); // A reading waits, as it does for a zoom.
-  lean(scene.viewport, gesture.pulled, -.08);
-  if (gesture.pulled >= enough) follow(link);
+  const far = gesture.far ?? enough; // Two fingers set none.
+  lean(scene.viewport, gesture.pulled, -.08, far);
+  if (gesture.pulled >= far) follow(link);
   return true;
 }
 
@@ -1656,15 +1670,14 @@ let turning; // The movement of the wheel that goes on.
 let pinch; // That of two fingers.
 function endTurn() {
   turning = undefined;
-  if (!gone) spring(scene?.viewport);
+  release(scene?.viewport);
 }
 // A page that was kept whole is shown again.
 addEventListener("pageshow", event => {
   if (!event.persisted) return;
-  gone = false;
   turning = undefined;
   fingers.clear();
-  spring(scene?.viewport);
+  release(scene?.viewport);
 });
 
 // Where the name of a request lies under the link back, which lies over a corner
@@ -2435,7 +2448,7 @@ for (const type of ["pointerup", "pointercancel"]) {
     if (fingers.delete(event.pointerId)) {
       if (fingers.size === 1) endZoom();
       if (pinch) pinch.out = false;
-      if (!gone) spring(scene?.viewport);
+      release(scene?.viewport);
     }
     const from = scene?.canvas.style.translate;
     if (!from) return;
@@ -2479,6 +2492,7 @@ document.addEventListener("wheel", event => {
   const factor = Math.exp(-turn / 100);
   clearTimeout(turning?.timer);
   turning ??= {out: !closer(), pulled: 1};
+  turning.far = event.ctrlKey ? enough : wheeled;
   turning.timer = setTimeout(endTurn, linger);
   // A turn inwards ends a pull at once.
   if (!pull(turning, factor < 1 ? turning.pulled / factor : 1)) zoom(factor, event.clientX, event.clientY);

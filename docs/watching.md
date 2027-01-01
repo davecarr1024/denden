@@ -749,12 +749,16 @@ screen give their room to an open panel. Without scripts it is a list of rows th
 *Back to the world* leads back. On a narrow screen the link on the world is not there while the
 inspector is open, which takes that corner.
 
-**Zooming leads there too.** A pinch or a turn of the wheel that begins on the whole world and
-goes on outwards, by about a zoom by half, leads to the plan, and one inwards on the plan leads
-back. The map becomes a little smaller or larger, and paler, and springs back if the movement
-stops early. A zoom that brings a closer map back to the whole ends there. An open row does not
-zoom, and on a plan that scrolls, only a movement that begins at its top leads back. With less
-motion the map only becomes paler.
+**Zooming leads there too.** A pinch that begins on the whole world and goes on outwards, by
+about a zoom by half, leads to the plan, and one inwards on the plan leads back. So does the
+wheel, which takes about four notches in one movement, there and back, so that a scroll by habit
+leaves neither. A trackpad's pinch counts as a pinch. The map becomes a little smaller or
+larger, and paler, the less of the way is left, and springs back if the movement stops early.
+A zoom that brings a closer map back to the whole ends there. An open row does not zoom, and on
+a plan that scrolls, only a movement that begins at its top leads back. With less motion the map
+only becomes paler. A new reading of the world waits while two fingers hold it so. When the
+movement is over and the other page has not come, the map springs back and zooms as before, also
+where a reader has stopped the loading.
 
 ### The Goal
 

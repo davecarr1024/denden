@@ -268,13 +268,16 @@ func TestTheWheelLeadsFromTheWorldToThePlanAndBack(t *testing.T) {
 	tab.ReduceMotion()
 	tab.Wheel(at, 100)
 	tab.Wait(`+document.querySelector(".viewport").style.opacity < 1 && !document.querySelector(".viewport").style.scale`)
-	tab.Wheel(at, 100)
+	for range 3 {
+		tab.Wheel(at, 100)
+	}
 	tab.Arrives("/plan")
 	tab.Wait(`!!document.querySelector(".planned .plan-cells")`)
 	browser.Eval[any](tab, holdingTurns)
 	cells := tab.Middle(".plan-cells")
-	tab.Wheel(cells, -100)
-	tab.Wheel(cells, -100)
+	for range 4 {
+		tab.Wheel(cells, -100)
+	}
 	tab.Arrives("/world")
 }
 
