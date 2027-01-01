@@ -21,7 +21,7 @@ UTC. How it works is in the document that it links to.
 | Denden adapts to what already works for a person, and does not ask them to work differently. [Why](philosophy.md#keeping-what-works) | 2026-12-30 |
 | Work is [one prioritized list](roadmap.md#the-order), done from the top. Nothing is planned for after a test or a date. | 2026-12-30 |
 | The architecture stays fluid for now, with experiments and improvements. What has to be clear is the [goals](roadmap.md#what-stays-firm): Denden develops itself, manages its cost, is easy to watch and look into, and optimizes and tunes itself. | 2026-12-30 |
-| The sessions that develop Denden own that development and its pace. They use their judgment within what was decided and these documents, find the main points there instead of asking me again, and do not wait for my opinion: I would rather react to what I can see. They may change or add goals. That gives Denden itself no such right. [How](../AGENTS.md#how-sessions-work) | 2027-01-01 |
+| The sessions that develop Denden own that development and its pace. They use their judgment within what was decided and these documents, find the main points there instead of asking me again, and do not wait for my opinion: I would rather react to what I can see. They may add goals and adjust them, and a real change of direction stays mine. That gives Denden itself no such right. [How](../AGENTS.md#how-sessions-work) | 2027-01-01 |
 | Developing Denden is a pilot of using it, and a way to find out what it must be able to do. | 2026-12-30 |
 | Den is to end up dependable, able to grow and shrink with its load, and changeable while it runs: solid deployments, monitoring, and a system that heals itself. It gets there in steps, because it already runs. | 2026-12-30 |
 | Running into the limits of the plans, and work that then stands still, is a greater worry than what the plans cost. Fewer tokens come from managing and sharing context, and not from less quality. | 2026-12-30 |
@@ -110,7 +110,7 @@ UTC. How it works is in the document that it links to.
 | Decided | On |
 | --- | --- |
 | The body of a project stays visible when nothing runs, since it shows what is meant to last. This replaces the empty world of 30 December for the body. Jobs still fade. [How it looks](world.md#zoomed-out-to-projects) | 2027-01-01 |
-| The top of the world is one smooth zoom, in which all cells become small parts of their project, and it shows every project. A click opens the details, and a tab holds them too. The map of the plan as a page of its own is not it. | 2027-01-01 |
+| The top of the world is one smooth zoom, in which all cells become small parts of their project, and it shows every project. Its details are reached from there, with a click as the first idea, and a tab holds them too. The map of the plan as a page of its own is not it. | 2027-01-01 |
 | A project is drawn as a body that grows outwards like a job, from its goal to the pieces of its plan, with the jobs around it. What was dropped stays visible, and may fade slowly. It begins with one branch. On a phone, smaller jobs are tried, with less detail before things shrink. | 2027-01-01 |
 | To notice from the corner of the eye, to know one's way around, to see patterns and to enjoy it are aims of the world too, beside finding something fast. | 2027-01-01 |
 | A project has jobs, and a job has tasks. I suggested the name, and the sessions settled it. A request is what somebody asks for. | 2027-01-01 |

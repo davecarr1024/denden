@@ -13,15 +13,16 @@ This is for the sessions that develop Denden for now. A writer or reviewer insid
 be asked beforehand or have to push. So build the first small version, show it working, and take the
 correction from there. Nothing stands still to wait for an opinion.
 
-1. **Look it up first:** the [philosophy](docs/philosophy.md), the owner's [decisions](docs/decisions.md),
+1. **Look it up first:** the [philosophy](docs/philosophy.md), which changes no rule, the owner's [decisions](docs/decisions.md),
    and the document of the subject. Never have the owner repeat what stands there.
 2. **Then decide and go on,** if they answer it or the step can be undone, and say what you chose.
    Of several ways, take the one that makes something useful and visible sooner with fewer new concepts.
    Check it against [what Denden must not become](docs/philosophy.md#what-i-do-not-want-denden-to-become).
-3. **Ask the owner only** about money, a rule or permission that would become looser, a change that
+3. **Ask the owner only** about money, a step that cannot be undone and that no decision covers, such as
+   deleting data, a rule or permission that would become looser, a change that
    [needs the owner's yes](docs/decisions.md#who-decides), a real change of the goals, and what only the
    owner can know or do. Recommend an answer, and go on with everything else meanwhile.
-   A new feature that Denden thought of itself stays a [proposal](docs/design.md#proposals).
+   A new feature that the owner did not ask for is [proposed](docs/design.md#proposals) first, whoever thought of it.
 4. **Write it down the same day,** as [below](#documents) says. What stands only in a conversation is lost.
 
 What the owner comes back to most:
@@ -163,7 +164,7 @@ touches what guards security, budgets, plan ceilings, or landing itself.
    Claude, and `make review`, which asks Codex with the Astra model. What is hard to undo, such as
    security, money, landing and upgrades, needs the owner's yes beside one review. A review covers the
    whole pull request: every commit since `main` with its message, and the full
-   difference from the merge base to the staged tree. Both give a verdict on each rule of
+   difference from the merge base to the staged tree. Each gives a verdict on each rule of
    `.denden/invariants.json` as it is on `main`: pass, fail or unknown, with a line that shows
    it. The pull request lists the verdicts. A break of one under `rules` counts as its `rank` says. **Reviewers of a change that
    Denden wrote only read it,** and the request for the review says so. A reviewer whose
