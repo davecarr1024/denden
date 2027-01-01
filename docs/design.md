@@ -1663,8 +1663,8 @@ model found. What only a model has to approve comes to the owner too if one find
   judge was told the reasons and the findings that hold at that moment.
 - **Nobody waits for it.** If the judge's plan is used up, the judge is away, or the judgment fails, the
   change goes to a person as if the project had no judge. A change that the owner has answered is not judged.
-- The pull request and the owner's page show the judgment and its reason if it counts by the same check, so that what landed by it can be read
-  afterwards.
+- The pull request and the owner's page show the judgment and its reason if it counts by the same check, and `LandChange` returns them for a
+  change that landed by it. The page of changes and Bootstrap [list those](watching.md#what-nobody-was-asked-about).
 
 **What this does not guard against:** the judge can be wrong, and a wrong no lands a change that the
 owner should have seen. Then the change can be taken back, except for what it did meanwhile.

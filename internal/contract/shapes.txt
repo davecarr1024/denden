@@ -65,3 +65,7 @@ denden.upkeep.v1.UpkeepService.CheckPieces 1 01b1dbbea93c 0a176908e14c 2f8697b24
 denden.change.v1.ChangeService.JudgeChange 2
 denden.upkeep.v1.UpkeepService.GatherLandings 2 +759bf80831b9
 denden.upkeep.v1.UpkeepService.JudgeAlignment 2 +759bf80831b9
+denden.change.v1.ChangeService.Answered 7 +60b434718ab5
+denden.change.v1.ChangeService.DevelopChange 10 +60b434718ab5
+denden.change.v1.ChangeService.LandChange 7 +60b434718ab5
+denden.change.v1.ChangeService.NextStep 11 +60b434718ab5

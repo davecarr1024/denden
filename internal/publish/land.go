@@ -54,7 +54,6 @@ func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChan
 	if !proto.Equal(in.GetPullRequest().GetHead(), p.head(made)) {
 		return result, failure(taskv1.Reason_REASON_INVALID_INPUT, "the pull request is not for this patch's head")
 	}
-	landed := &changev1.Landing{Commit: made.id}
 	main, _, err := p.Hub.Branch(ctx, mainBranch)
 	if err != nil {
 		return result, err
@@ -67,7 +66,7 @@ func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChan
 			return result, err
 		}
 		if common == made.id {
-			return work.Return(landed)
+			return p.landed(ctx, t, made, in)
 		}
 		reasons = append(reasons, "main is no longer at the base of the change")
 	}
@@ -118,7 +117,20 @@ func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChan
 	if err != nil {
 		return result, err
 	}
-	return work.Return(landed)
+	return p.landed(ctx, t, made, in)
+}
+
+// landed records a commit that is on main, and what cleared it if that was a model. If that
+// cannot be looked up, the next try finds the commit on main and looks again.
+func (p Publisher) landed(ctx context.Context, t *work.Task, made commit, in *changev1.LandChangeRequest) (result work.Result[*changev1.Landing], err error) {
+	cleared := ""
+	if in.Approved == "" {
+		cleared, err = p.cleared(ctx, t, made, in)
+	}
+	if err != nil {
+		return result, err
+	}
+	return work.Return(&changev1.Landing{Commit: made.id, Cleared: cleared})
 }
 
 // unready asks GitHub whether the pull request still proposes this commit for main.

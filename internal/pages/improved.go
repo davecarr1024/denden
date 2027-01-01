@@ -52,7 +52,7 @@ func improvedBy(rows []changeRow) improvements {
 		if n <= 0 || !strings.EqualFold(row.repository, project.Repository) {
 			continue
 		}
-		one := improvement{ID: row.Task.Id, Result: cmp.Or(row.title, row.Asked), Landed: row.Landed != "", at: row.landedAt, ended: row.ended}
+		one := improvement{ID: row.Task.Id, Result: row.Title(), Landed: row.Landed != "", at: row.landedAt, ended: row.ended}
 		first := pulls[n]
 		if first == nil {
 			pulls[n], found = &one, append(found, &one)

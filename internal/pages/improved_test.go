@@ -198,3 +198,32 @@ func TestNothingImprovedIsSaidSo(t *testing.T) {
 	part := improvedPart(t, landings{underWay: s, shelf: roadmapOf(t, ""), lists: new(int), histories: new(int)})
 	shows(t, part, "No change among the latest requests ended with a pull request.")
 }
+
+// What the owner was not asked about is listed, also if it is not among the requests read in detail.
+func TestWhatAModelClearedIsListed(t *testing.T) {
+	t.Parallel()
+	s := underWay{}
+	for i, cleared := range []string{"codex: It only <moves> a button.", "", "claude-code: It renames a folder."} {
+		id := fmt.Sprintf("ask-%d", i)
+		root := askedOf(t, project.Repository, id, "c0ffee", int32(i+1))
+		root.Outcome = &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: packed(t, &changev1.Developed{
+			End: pulled(int32(i+1), "https://github.com/o/r/pull/1"), Landing: &changev1.Landing{Commit: "c0ffee", Cleared: cleared},
+		})}}
+		s.tasks = append(s.tasks, root)
+	}
+	answer := httptest.NewRecorder()
+	scheduler := landings{underWay: s, shelf: roadmapOf(t, ""), lists: new(int), histories: new(int)}
+	api := around(scheduler)
+	api.Knowledge = scheduler.shelf
+	pages.Handler(api, "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/changes", nil))
+	_, part, _ := strings.Cut(answer.Body.String(), `<section id="cleared">`)
+	part, _, _ = strings.Cut(part, "</section>")
+	for _, want := range []string{"Landed without asking you: 2 changes", "the wish of ask-0", "codex: It only &lt;moves&gt; a button.", "the wish of ask-2", "claude-code: It renames a folder.", `<a href="https://github.com/o/r/pull/1">`} {
+		if !strings.Contains(part, want) {
+			t.Errorf("the page does not say %q: %s", want, part)
+		}
+	}
+	if strings.Contains(part, "the wish of ask-1") {
+		t.Errorf("the page lists what a rule approved: %s", part)
+	}
+}

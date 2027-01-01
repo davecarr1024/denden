@@ -303,6 +303,9 @@ func TestAModelsYesLandsWhatIsNotLeftToTheOwner(t *testing.T) {
 					t.Error(err)
 				}
 			})
+			if want := map[bool]string{true: "claude-code: so"}[test.want == ""]; got.GetCleared() != want {
+				t.Errorf("%q cleared it, want %q", got.GetCleared(), want)
+			}
 			if strings.Join(got.GetReasons(), "; ") != test.want || (got.GetCommit() != "") != (test.want == "") {
 				t.Errorf("got %v, want %q", got, test.want)
 			}

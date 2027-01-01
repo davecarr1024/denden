@@ -56,7 +56,9 @@ type changeRow struct {
 	Landed string
 	Pull   *changev1.PullRequest
 	// URL is that of the pull request, if it may be a link.
-	URL                  string
+	URL string
+	// Cleared says whose model cleared it for landing, and why, if one did.
+	Cleared              string
 	Reasons              []string
 	Stopped, Explanation string
 	// Failed says how many tests failed in the check of a change that stopped.
@@ -113,6 +115,19 @@ func (c changeTable) Latest() []changeRow { return c.Rows[:min(len(c.Rows), late
 
 // Older is the rows that the list folds away.
 func (c changeTable) Older() []changeRow { return c.Rows[len(c.Latest()):] }
+
+// Cleared is the rows of what landed because a model cleared it, which nobody was asked about.
+func (c changeTable) Cleared() (rows []changeRow) {
+	for _, row := range c.Rows {
+		if row.Cleared != "" {
+			rows = append(rows, row)
+		}
+	}
+	return rows
+}
+
+// Title is what a change was called in the end, or what was asked for if that was not read.
+func (c changeRow) Title() string { return cmp.Or(c.title, c.Asked) }
 
 // Came says whether anything came of a request yet.
 func (c changeRow) Came() bool {
@@ -273,7 +288,7 @@ func (c *changeRow) read(developed *changev1.Developed) {
 	c.Rounds, c.Findings = developed.Rounds, findingsOf(developed.Reviewed)
 	c.RepairFailed = developed.RepairFailed
 	if commit := developed.Landing.GetCommit(); commit != "" {
-		c.Landed = fmt.Sprintf("%.12s", commit)
+		c.Landed, c.Cleared = fmt.Sprintf("%.12s", commit), developed.Landing.Cleared
 	}
 	switch end := developed.End.(type) {
 	case *changev1.Developed_PullRequest:
