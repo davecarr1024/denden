@@ -116,10 +116,21 @@ func (w Writer) fixChange(ctx context.Context, t *work.Task, in *changev1.FixCha
 	facts := asked(in.Patch.GetRequest())
 	facts["title"], facts["explanation"], facts["log"] = in.Patch.GetTitle(), in.Patch.GetExplanation(), in.Checked.GetLog()
 	facts["findings"] = findings(in.Findings)
-	if w.Answerer != nil {
-		facts["diff"] = in.Patch.GetDiff()
+	diff := withoutGenerated(in.Patch.GetDiff())
+	// What nobody knows is left out, not said to be zero or false.
+	if in.Patch.GetDiff() != "" {
+		facts["changed_lines"] = changedLines(diff)
+	}
+	// The log alone does not say it: a failed check may have left none.
+	if result := in.Checked.GetResult(); result != changev1.Checked_RESULT_UNSPECIFIED {
+		facts["check_failed"] = result == changev1.Checked_RESULT_FAILED
+	}
+	// An editor has only the files of the head, and the diff tells it what the
+	// change added to the base.
+	if w.Answerer != nil || len(diff) <= materialLimit && w.mayAsk(diff) {
+		facts["diff"] = diff
 	} else {
-		w.addDeleted(in.Patch.GetDiff(), facts)
+		w.addDeleted(diff, facts)
 	}
 	patch, err := w.edit(ctx, t, in.Patch.GetRequest(), nil, in.Checked.GetHead().GetRepository().GetCommit(), publish.LessonHints(in.Lessons)+fixPrompt, facts)
 	if err != nil {
@@ -129,6 +140,50 @@ func (w Writer) fixChange(ctx context.Context, t *work.Task, in *changev1.FixCha
 		return work.Return(in.Patch)
 	}
 	return work.Return(patch)
+}
+
+// withoutGenerated leaves out the parts of a patch that are under gen/, which is
+// made again from contracts.
+func withoutGenerated(diff string) string {
+	var kept strings.Builder
+	generated := false
+	for line := range strings.Lines(diff) {
+		if name, header := strings.CutPrefix(line, "diff --git "); header {
+			// git quotes an unusual name.
+			generated = strings.HasPrefix(strings.TrimPrefix(name, `"`), "a/gen/")
+		}
+		if !generated {
+			kept.WriteString(line)
+		}
+	}
+	return kept.String()
+}
+
+// changedLines counts the lines that a patch adds and removes.
+func changedLines(diff string) int {
+	count, inside := 0, false
+	for line := range strings.Lines(diff) {
+		switch {
+		case strings.HasPrefix(line, "diff --git "):
+			inside = false
+		case strings.HasPrefix(line, "@@ "):
+			// Before the first of these, signs start the names of the file.
+			inside = true
+		case inside && (line[0] == '+' || line[0] == '-'):
+			count++
+		}
+	}
+	return count
+}
+
+// declineTitle is the title by which a fixer declines the whole change.
+const declineTitle = "Decline the whole change"
+
+// declines reports whether a repair, which has findings among its facts, is
+// declined by this title.
+func declines(facts map[string]any, title string) bool {
+	_, repair := facts["findings"]
+	return repair && strings.EqualFold(strings.TrimSuffix(strings.Join(strings.Fields(title), " "), "."), declineTitle)
 }
 
 // addDeleted gives an editor what a patch deleted, which is not among its files,
@@ -256,6 +311,12 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 	}
 	if w.Login != "" && strings.Contains(patch.Title+patch.Explanation, w.Login) {
 		return nil, &work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: "the explanation of the patch holds the model's login"}
+	}
+	if declines(facts, patch.Title) {
+		return nil, &work.Failure{
+			Reason:      taskv1.Reason_REASON_NOT_POSSIBLE,
+			Explanation: "the fixer declines the whole change; it says: " + cmp.Or(patch.Explanation, "nothing"),
+		}
 	}
 	if err := answering(request, patch); err != nil {
 		return nil, &work.Failure{
@@ -605,6 +666,10 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 	answer, edits, need, err := replacements(raw, shown, tree)
 	if err != nil {
 		return said{}, nil, err
+	}
+	// It has no edits, and is no lack of material.
+	if declines(facts, answer.Title) {
+		return answer, nil, nil
 	}
 	var notShown string
 	if may, _ := facts["may_need"].(bool); may && edits == nil && len(need) > 0 {
