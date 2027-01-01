@@ -3,6 +3,7 @@ package plans
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -64,7 +65,11 @@ func Recent(ctx context.Context, tx pgx.Tx, now time.Time) ([]*planv1.Reading, e
 
 // Left returns, for each plan with a recent reading, a number that ranks it for
 // routing. A plan with a window that is used up gets 0. Any other gets 1000
-// plus what AtReset gives for the window that has the least.
+// plus what AtReset gives for the window that has the least. But if no window
+// is running out, and the window named "weekly" has a reset still to come, it
+// gets 1000 plus what that one has left, times a week over the time until then,
+// counted as at least an hour and at most a week. Of several such windows, the
+// one that gives the lowest number counts, in whatever order they come.
 func Left(ctx context.Context, tx pgx.Tx, now time.Time) (map[string]int32, error) {
 	readings, err := Recent(ctx, tx, now)
 	if err != nil {
@@ -73,10 +78,19 @@ func Left(ctx context.Context, tx pgx.Tx, now time.Time) (map[string]int32, erro
 	left := map[string]int32{}
 	for _, r := range readings {
 		least, usedUp := r.StopPercent, false
+		const week = 7 * 24 * time.Hour
+		weekly := int32(math.MaxInt32) // Stays so without a weekly reset to come.
 		for _, w := range r.Windows {
 			expected, _ := AtReset(w, r.StopPercent, r.ReadAt.AsTime(), now)
 			least = min(least, max(expected, -999))
 			usedUp = usedUp || !hasReset(w, now) && w.UsedPercent >= r.StopPercent
+			if w.Name == "weekly" && w.ResetsAt != nil && !hasReset(w, now) {
+				toGo := min(max(w.ResetsAt.AsTime().Sub(now), time.Hour), week)
+				weekly = min(weekly, int32(int64(expected)*int64(week)/int64(toGo)))
+			}
+		}
+		if least >= 0 && weekly < math.MaxInt32 {
+			least = weekly
 		}
 		left[r.Plan] = 1000 + least
 		if usedUp {
