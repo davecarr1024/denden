@@ -92,6 +92,15 @@ code stays as it was, and the check says what is wrong. A refused or empty patch
 task at once, because asking the same again would most likely cost the same for the same
 answer.
 
+**Deleting.** Either writer deletes a file by leaving it with no content at all, so a rename is a
+deletion and a new file. A file that has contents in the head and none afterwards is deleted in
+the patch, and a new file without any is left out. One that was empty already stays, as does one
+with only white space or a comment. Files of `gen/` are left to the generator. The write rules
+hold for a deletion as for an edit. A program that comes back has the mode that it had in the
+base, and a file that was empty there can come back empty. To repair a patch that deletes files, the writer with tools,
+which has only the files of the head, is also given those parts of the patch, as far as they fit
+in 512 KiB and hold nothing like a credential, and the names of the others.
+
 **Writing by answering.** When [selected by the scheduler](design.md#choosing-an-implementation),
 the Codex worker can answer a question with new files and changes to the ones it is shown. It has no
 editing tools. The question lists the files of the commit, without `gen/`, and includes
@@ -109,7 +118,9 @@ directories declare, so that a new name does not clash with one. That list may b
 incomplete, and GitHub's check still decides.
 
 It can change the files that the request, its permissions, or the patch name, and add new
-ones, but not change a document that it was shown only as a guide. It cannot delete or rename.
+ones, but not change a document that it was shown only as a guide. It deletes a file by giving it
+empty contents. A file that an earlier patch deleted is not among those it is shown, because the
+patch holds all that was in it.
 
 A change to a file is its complete new contents, or a list of pieces to replace, so that a
 long file need not be written out again. The writer is told to make each old piece a few

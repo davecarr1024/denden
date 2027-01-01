@@ -38,6 +38,14 @@ type Rules struct {
 	// Secret, if not empty, may not appear in the patch, in the name of a changed
 	// file, or in its contents before or after. Only the plain string is found.
 	Secret string
+	// EmptyDeletes has Edit and Replace delete a file that has contents in the head
+	// and none at all now, and leave out a new one without any. One that comes back
+	// empty, as the base has it, stays. Both writers set it, because they cannot
+	// delete otherwise. A file of gen/ is the generator's to delete.
+	EmptyDeletes bool
+	// written is the directory of the files that Edit or Replace wrote, opened before
+	// an editor ran, so that a deletion stays in it whatever is replaced since.
+	written *os.Root
 }
 
 // Generator makes some files of a repository from others.
@@ -231,7 +239,8 @@ func (w *Workspace) unused(rules Rules) error {
 //
 // A .go file outside gen/ that the editor changed or added is formatted as gofmt
 // does, if it parses, and the patch and the rules see the result. The files in
-// the directory stay as the editor left them.
+// the directory stay as the editor left them, but for one that the rules have
+// deleted for being empty.
 //
 // The editor makes the command for the directory, which is also where it runs. It
 // gets only the environment that the command names. If it fails, or a process
@@ -251,9 +260,13 @@ func (w *Workspace) EditAndGenerate(
 		return nil, err
 	}
 	dir, err := w.write(ctx, w.head)
-	if err != nil {
-		return nil, rules.hide(err)
+	if err == nil {
+		rules.written, err = os.OpenRoot(dir)
 	}
+	if err != nil {
+		return nil, rules.hide(withoutPath(err))
+	}
+	defer func() { _ = rules.written.Close() }()
 	command := editor(dir)
 	command.Dir = dir
 	if err := runEditor(ctx, command, exitDelay); err != nil {
@@ -271,9 +284,14 @@ func (w *Workspace) Replace(ctx context.Context, files map[string]string, genera
 	if err := w.unused(rules); err != nil {
 		return nil, err
 	}
-	if _, err := w.writeReplacing(ctx, w.head, files); err != nil {
-		return nil, rules.hide(err)
+	dir, err := w.writeReplacing(ctx, w.head, files)
+	if err == nil {
+		rules.written, err = os.OpenRoot(dir)
 	}
+	if err != nil {
+		return nil, rules.hide(withoutPath(err))
+	}
+	defer func() { _ = rules.written.Close() }()
 	return w.finishEdit(ctx, generator, rules)
 }
 
@@ -456,6 +474,15 @@ func (w *Workspace) newFiles(blobs map[string]blob, files map[string]string) ([]
 	if len(added) == 0 {
 		return nil, nil
 	}
+	// A file that is emptied is deleted, so a new one may have its name in another
+	// case or form, as a rename does.
+	for name, content := range files {
+		if content == "" && blobs[name].size > 0 && slices.ContainsFunc(added, func(other string) bool {
+			return other != name && folded(other) == folded(name)
+		}) {
+			delete(all, name)
+		}
+	}
 	if len(all) > w.limits.files {
 		return nil, &Refusal{Reason: "the new files are too many"}
 	}
@@ -496,8 +523,9 @@ func writeNext(batch *bufio.Reader, target, mode, replacement string, replace bo
 // patch returns the files of the head, as they are written now, as a patch
 // against the base commit.
 func (w *Workspace) patch(ctx context.Context, rules Rules) ([]byte, error) {
-	blobs, err := w.list(ctx, w.head)
-	if err != nil {
+	blobs, headErr := w.list(ctx, w.head)
+	before, baseErr := w.list(ctx, w.base)
+	if err := errors.Join(headErr, baseErr); err != nil {
 		return nil, err
 	}
 	edited, err := w.edited(ctx, blobs)
@@ -512,10 +540,26 @@ func (w *Workspace) patch(ctx context.Context, rules Rules) ([]byte, error) {
 			fmt.Fprintf(&index, "0 %040d\t%s\x00", 0, name)
 		}
 	}
+	empty := blobID(nil)
 	for name, mode := range edited {
 		id, err := w.store(ctx, name, blobs[name].id)
 		if err != nil {
 			return nil, err
+		}
+		old, there := blobs[name]
+		if !there {
+			// A file that comes back is as it was in the base, also in its mode,
+			// which no writer can set.
+			if old = before[name]; old.mode == programMode {
+				mode = programMode
+			}
+		}
+		if rules.EmptyDeletes && id == empty && old.id != empty && !strings.HasPrefix(name, "gen/") {
+			// Gone from the files too, so that a generator does not read it.
+			if err := rules.written.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return nil, fmt.Errorf("delete an emptied file: %w", withoutPath(err))
+			}
+			mode, id = "0", fmt.Sprintf("%040d", 0)
 		}
 		fmt.Fprintf(&index, "%s %s\t%s\x00", mode, id, name)
 	}
