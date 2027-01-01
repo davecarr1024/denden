@@ -32,6 +32,17 @@ after the opened head, although later ones may have been tried. There are five r
 unless I ask for another number, up to six, which is what a tree has room for. A request that
 began with three by default keeps three.
 
+**It also stops when the cap cannot pay for a repair.** Then no further round is started, also
+not for a finding, a conflict or what the owner asks for, and the rest goes as when no round is
+left. The price is the least that an attempt to write or fix has set aside for the request, and
+what is left is the cap less what attempts have reported that they cost, and less what was set
+aside for one that ended without saying. What is set aside for an attempt that still runs is not
+taken off, because it can come back. The round also starts where a
+writer was free, or none has made an attempt. A writer that has made no attempt for the request
+is not counted in the price. Without a head that passed, the request
+fails at once as *budget exhausted*, and names the head and the price. Where the owner asked for the
+repair, `repair_failed` says so.
+
 **It keeps up with `main`.** If `main` has moved, `NextStep` has the patch brought up to it
 before a head is reviewed, and again before a head without a blocking finding is opened.
 The new head is another commit, so it is checked and reviewed like any other, in the same
@@ -189,8 +200,9 @@ the test harness, the writer fails the request before it asks a model, and says 
 and why.
 
 **Not yet:** the reasons for not following a finding, and the obstacle and follow-up that a
-blocked fixer names, are lost if the fixer changed nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason at once. So does a review.
-It fails as *budget exhausted* [once the cap can no longer pay for it](design.md#tasks-execution-rules).
+blocked fixer names, are lost if the fixer changed nothing at all. A review that what is left of
+the cap does not cover is still started, and waits, *held by budget*. It fails as
+*budget exhausted* [once the cap can no longer pay for it](design.md#tasks-execution-rules).
 A head that passed waits until then, and goes on to its pull request. Cancelling the request
 meanwhile gives it up; cancelling only the round or the review that waits has it opened.
 

@@ -32,7 +32,7 @@ import (
 )
 
 const (
-	version = "v17"
+	version = "v18"
 
 	defaultRounds = 5
 	// formerRounds is what a request that names none had by default when
@@ -407,13 +407,25 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	var behind *changev1.Developed
 	// A repair is brought up to main anyway, by onNewest, so a failed head is
 	// repaired first. It is brought up as it is only if the fixer changed nothing,
-	// as then the fault may not be the change's, or if no round is left.
+	// as then the fault may not be the change's, or if no round is left or the cap
+	// cannot pay for one.
 	// A head that holds conflict markers stays as it is: a newer main or another check
 	// would not repair it.
 	holds := HoldsConflict(in.Patch, in.Checked)
-	if !passed && !holds && (unchanged || end.Rounds >= rounds(in.Develop)) {
+	// short is why the cap cannot pay for a repair that would otherwise be started.
+	short := ""
+	if !passed && !holds {
+		spent := unchanged || end.Rounds >= rounds(in.Develop)
+		var next work.Handle[*changev1.Developed]
+		var err error
+		if !spent {
+			short, err = overCap(ctx, t, "round")
+			spent = short != ""
+		}
 		// A failed head has nothing to fall back on, so nothing waits for the new one.
-		next, err := bringUp(p, "update", in, reviewed, end)
+		if err == nil && spent {
+			next, err = bringUp(ctx, t, p, "update", in, reviewed, end)
+		}
 		if err != nil || next.ID != "" {
 			return work.HandOff(next, err)
 		}
@@ -436,7 +448,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	if passed && !unchanged && !in.Develop.GetWithoutReview() {
 		// A review of a head that main has left behind would be wasted.
 		var err error
-		if behind, err = keepUp(p, look, in, reviewed, end); err != nil {
+		if behind, err = keepUp(ctx, t, p, look, in, reviewed, end); err != nil {
 			return none, err
 		}
 		if behind.GetPullRequest() != nil {
@@ -448,7 +460,14 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	}
 	good := passed && len(atLeast(reviewv1.Rank_RANK_BLOCKING, reviewed)) == 0
 
-	if (!good || worthARound(in, reviewed, older)) && !unchanged && behind == nil && end.Rounds < rounds(in.Develop) {
+	repair := (!good || worthARound(in, reviewed, older)) && !unchanged && behind == nil && end.Rounds < rounds(in.Develop)
+	// A failed head was asked about above. A second answer could differ from the
+	// first, by which it was or was not brought up to main.
+	if repair && (passed || holds) {
+		// After an error nothing more is submitted.
+		short, p.Err = overCap(ctx, t, "round", "review", "second-opinion")
+	}
+	if repair && short == "" {
 		round := work.Step(p, "round", DevelopChange, &changev1.DevelopChangeRequest{
 			Request: in.Develop.GetRequest(), MaxRounds: in.Develop.GetMaxRounds(), WithoutReview: in.Develop.GetWithoutReview(),
 			FinishedRounds: end.Rounds, LastPatch: in.Patch, LastChecked: in.Checked, LastReviewed: reviewed, Updates: in.Develop.GetUpdates(),
@@ -481,7 +500,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		// reviewed until nobody finds the fault.
 		if good && behind == nil {
 			var err error
-			if behind, err = keepUp(p, "update-reviewed", in, reviewed, end); err != nil {
+			if behind, err = keepUp(ctx, t, p, "update-reviewed", in, reviewed, end); err != nil {
 				return none, err
 			}
 			if behind.GetPullRequest() != nil {
@@ -525,6 +544,12 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		case err != nil:
 			return none, err
 		}
+	case short != "":
+		// The head failed, and the request ends here as it would once a round that
+		// waits for the cap was given up.
+		return none, &work.Failure{Reason: taskv1.Reason_REASON_BUDGET_EXHAUSTED, Explanation: fmt.Sprintf(
+			"the head %s did not pass, and %s", in.Checked.GetHead().GetRepository().GetCommit(), short,
+		)}
 	case unchanged:
 		end.End = &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_NOTHING_CHANGED}
 	default:
@@ -672,12 +697,18 @@ func answered(ctx context.Context, t *work.Task, in *changev1.AnsweredRequest) (
 		step.Develop.Updates = maxUpdates // It will not land, so nothing more is paid for it.
 	}
 	if wish := wished(in, t); wish != nil {
-		repaired, err := work.Outcome(p, work.Step(p, "round", DevelopChange, wish))
+		short, err := overCap(ctx, t, "round")
+		var repaired *changev1.Developed
+		if err == nil && short == "" {
+			repaired, err = work.Outcome(p, work.Step(p, "round", DevelopChange, wish))
+		}
 		switch {
 		case failed(err): // The head that passed is not lost.
 			step.RepairFailed = err.Error()
 		case err != nil:
 			return work.Result[*changev1.Developed]{}, err
+		case short != "": // What was asked for is not done, and this says why.
+			step.RepairFailed = short
 		case repaired.GetPullRequest() != nil:
 			return work.Return(repaired)
 		}
@@ -708,8 +739,10 @@ func wished(in *changev1.AnsweredRequest, t *work.Task) *changev1.DevelopChangeR
 // how the new head ends. It returns nil if the head is not behind or does not fit
 // onto main. The head is not lost if the new one comes to nothing: then what is
 // returned has no pull request and no head.
-func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, end *changev1.Developed) (*changev1.Developed, error) {
-	next, err := bringUp(p, key, in, reviewed, end)
+func keepUp(ctx context.Context, t *work.Task, p *work.Plan, key string, in *changev1.NextStepRequest,
+	reviewed *changev1.Reviewed, end *changev1.Developed,
+) (*changev1.Developed, error) {
+	next, err := bringUp(ctx, t, p, key, in, reviewed, end)
 	var later *changev1.Developed
 	if err == nil && next.ID != "" {
 		later, err = work.Outcome(p, next)
@@ -724,15 +757,23 @@ func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *ch
 // bringUp brings a head up to main, if that has moved. The new head is checked and
 // reviewed like any other, in the latest round that was begun. It returns the task
 // that goes on with it, or none if the head is not behind or does not fit onto main.
-// If it does not fit, and a round is left, the conflict is kept for the fixer: then
-// the task goes on from a failed verdict, and its next round is the repair.
-func bringUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, end *changev1.Developed) (work.Handle[*changev1.Developed], error) {
+// If it does not fit, and a round is left that the cap can pay for, the conflict is
+// kept for the fixer: then the task goes on from a failed verdict, and its next
+// round is the repair.
+func bringUp(ctx context.Context, t *work.Task, p *work.Plan, key string, in *changev1.NextStepRequest,
+	reviewed *changev1.Reviewed, end *changev1.Developed,
+) (work.Handle[*changev1.Developed], error) {
 	none := work.Handle[*changev1.Developed]{}
 	if in.Develop.GetUpdates() >= maxUpdates {
 		return none, nil
 	}
 	newer, err := work.Outcome(p, work.Step(p, key, publish.UpdateChange, &changev1.UpdateChangeRequest{Patch: in.Patch}))
 	conflict := failed(err) && end.Rounds < rounds(in.Develop)
+	if conflict {
+		// A head that passed may have been reviewed, and even repaired in vain.
+		short, unread := overCap(ctx, t, key+"-conflict", "review", "second-opinion", "round")
+		conflict, err = unread == nil && short == "", cmp.Or(unread, err)
+	}
 	if conflict {
 		newer, err = work.Outcome(p, work.Step(p, key+"-conflict", publish.UpdateChange,
 			&changev1.UpdateChangeRequest{Patch: in.Patch, KeepConflict: true}))
