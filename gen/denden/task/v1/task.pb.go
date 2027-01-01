@@ -271,9 +271,12 @@ type Task struct {
 	// As in SubmitRequest.
 	Unlike []string `protobuf:"bytes,20,rep,name=unlike,proto3" json:"unlike,omitempty"`
 	// As in SubmitRequest. It never changes.
-	Origin        *Origin `protobuf:"bytes,22,opt,name=origin,proto3" json:"origin,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Origin *Origin `protobuf:"bytes,22,opt,name=origin,proto3" json:"origin,omitempty"`
+	// Set only in a stored record, which then leaves complete_input out because
+	// it is the same as input. Whoever reads a record fills complete_input in.
+	CompleteInputIsInput bool `protobuf:"varint,23,opt,name=complete_input_is_input,json=completeInputIsInput,proto3" json:"complete_input_is_input,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *Task) Reset() {
@@ -458,6 +461,13 @@ func (x *Task) GetOrigin() *Origin {
 		return x.Origin
 	}
 	return nil
+}
+
+func (x *Task) GetCompleteInputIsInput() bool {
+	if x != nil {
+		return x.CompleteInputIsInput
+	}
+	return false
 }
 
 // Origin is where a request came from. It gives no permission and is no part of
@@ -1707,7 +1717,7 @@ var File_denden_task_v1_task_proto protoreflect.FileDescriptor
 
 const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\n" +
-	"\x19denden/task/v1/task.proto\x12\x0edenden.task.v1\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd7\a\n" +
+	"\x19denden/task/v1/task.proto\x12\x0edenden.task.v1\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8e\b\n" +
 	"\x04Task\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bcontract\x18\x02 \x01(\tR\bcontract\x12)\n" +
@@ -1734,7 +1744,8 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\x12unaffordable_since\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\x11unaffordableSince\x12:\n" +
 	"\x19monthly_held_microdollars\x18\x13 \x01(\x03R\x17monthlyHeldMicrodollars\x12\x16\n" +
 	"\x06unlike\x18\x14 \x03(\tR\x06unlike\x12.\n" +
-	"\x06origin\x18\x16 \x01(\v2\x16.denden.task.v1.OriginR\x06origin\"0\n" +
+	"\x06origin\x18\x16 \x01(\v2\x16.denden.task.v1.OriginR\x06origin\x125\n" +
+	"\x17complete_input_is_input\x18\x17 \x01(\bR\x14completeInputIsInput\"0\n" +
 	"\x06Origin\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04link\x18\x02 \x01(\tR\x04link\"3\n" +

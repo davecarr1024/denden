@@ -302,8 +302,18 @@ func loadRecords[M any, P interface {
 		var record []byte
 		err := row.Scan(&record)
 		message := P(new(M))
-		return message, errors.Join(err, proto.Unmarshal(record, message))
+		return message, errors.Join(err, decode(record, message))
 	})
+}
+
+// decode reads a stored record into a message. A task may leave out a filled-in
+// input that is the same as its input, and gets it back here.
+func decode(record []byte, message proto.Message) error {
+	err := proto.Unmarshal(record, message)
+	if t, ok := message.(*taskv1.Task); ok && t.CompleteInputIsInput {
+		t.CompleteInput, t.CompleteInputIsInput = proto.CloneOf(t.Input), false
+	}
+	return err
 }
 
 // encode returns the bytes that Denden stores for a message. Encoding fails

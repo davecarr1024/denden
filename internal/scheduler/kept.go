@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"google.golang.org/protobuf/proto"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 )
@@ -94,7 +93,7 @@ func (c *recordCache) load(ctx context.Context, tx pgx.Tx, started time.Time, wh
 			continue
 		}
 		tasks[i] = &taskv1.Task{}
-		err = errors.Join(err, proto.Unmarshal(record, tasks[i]))
+		err = errors.Join(err, decode(record, tasks[i]))
 	}
 	if len(missing) > 0 {
 		// One row at a time, so that only what is kept stays in memory.
@@ -105,7 +104,7 @@ func (c *recordCache) load(ctx context.Context, tx pgx.Tx, started time.Time, wh
 			scanErr := row.Scan(&id, &record)
 			i := at[id]
 			tasks[i] = &taskv1.Task{}
-			err := errors.Join(scanErr, proto.Unmarshal(record, tasks[i]))
+			err := errors.Join(scanErr, decode(record, tasks[i]))
 			if err == nil {
 				c.put(versions[i], record)
 			}
