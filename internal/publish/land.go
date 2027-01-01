@@ -89,7 +89,8 @@ func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChan
 		root, _, _ := strings.Cut(t.ID, "/")
 		held, err := p.Held(ctx, root)
 		if err != nil {
-			return result, err
+			// Nothing lands without an answer, and waiting for one costs no try.
+			return result, &work.Postponement{Delay: p.Wait, WaitingFor: "the server to say whether the request is held"}
 		}
 		if held {
 			// It lands after the request goes on, if everything still holds then. A server from
@@ -102,7 +103,7 @@ func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChan
 	}
 	stopped, err := p.Stopped(ctx)
 	if err != nil {
-		return result, err
+		return result, &work.Postponement{Delay: p.Wait, WaitingFor: "the server to say whether Denden is stopped"}
 	}
 	if stopped {
 		// It lands after a start, if everything still holds then.

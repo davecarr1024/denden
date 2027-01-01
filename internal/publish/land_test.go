@@ -167,17 +167,18 @@ func TestAStopHoldsALandingUntilDendenIsStarted(t *testing.T) {
 			if o.hub.Branches()["main"] != o.hub.Base {
 				t.Error("main moved before the answer that let it")
 			}
-			switch asked.Add(1) {
-			case 1:
+			// More failures than a task has tries, none of which is one.
+			switch n := asked.Add(1); {
+			case n <= 5:
 				return false, errors.New("no answer")
-			case 2:
+			case n == 6:
 				return true, nil
 			}
 			return false, nil
 		}
 		o.stopped.Store(&answer)
 	})
-	if err != nil || got.Commit != commit || o.hub.Branches()["main"] != commit || asked.Load() != 3 {
+	if err != nil || got.Commit != commit || o.hub.Branches()["main"] != commit || asked.Load() != 7 {
 		t.Errorf("got %v, %v after %d questions, and main at %s", got, err, asked.Load(), o.hub.Branches()["main"])
 	}
 }
@@ -195,10 +196,11 @@ func TestAHeldRequestsLandingDoesNotMoveMain(t *testing.T) {
 			if root != "round" || o.hub.Branches()["main"] != o.hub.Base {
 				t.Errorf("asked about %q with main at %s", root, o.hub.Branches()["main"])
 			}
-			switch asked.Add(1) {
-			case 1:
+			// More failures than a task has tries, none of which is one.
+			switch n := asked.Add(1); {
+			case n <= 5:
 				return false, errors.New("no answer")
-			case 2:
+			case n == 6:
 				return true, nil
 			}
 			return false, nil
@@ -207,7 +209,7 @@ func TestAHeldRequestsLandingDoesNotMoveMain(t *testing.T) {
 
 	got, err := o.land(in, func() {})
 
-	if err != nil || got.Commit != commit || o.hub.Branches()["main"] != commit || asked.Load() != 3 {
+	if err != nil || got.Commit != commit || o.hub.Branches()["main"] != commit || asked.Load() != 7 {
 		t.Errorf("got %v, %v after %d questions, and main at %s", got, err, asked.Load(), o.hub.Branches()["main"])
 	}
 }
