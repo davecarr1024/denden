@@ -20,6 +20,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/approval"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/judge"
@@ -741,18 +742,30 @@ func failed(err error) bool {
 	return errors.As(err, &failure)
 }
 
-// Ordinary reports whether a review is of a change that a rule may land, so that it does
-// not have to be the first provider that searches it for defects. The review is one that
-// NextStep asked for, after the change was assessed beside it. Task looks up a task of the
-// same request.
-func Ordinary(task func(string) *taskv1.Task, t *taskv1.Task) bool {
+// Sparable reports whether a review is of a change that the first provider does not have to
+// search for defects: no person has to approve it, and it touches no contract. The review is
+// one that NextStep asked for, after the change was assessed beside it. Task looks up a task
+// of the same request.
+func Sparable(task func(string) *taskv1.Task, t *taskv1.Task) bool {
 	if t.Contract != review.AvailableProjectDefects.Name {
 		return false
 	}
 	assess := task(path.Join(path.Dir(path.Dir(t.Id)), "assess"))
 	assessed := &changev1.Assessment{}
 	return assess.GetContract() == publish.AssessChange.Name && assess.GetState() == taskv1.State_STATE_SUCCEEDED &&
-		assess.GetOutcome().GetValue().UnmarshalTo(assessed) == nil && assessed.Ordinary
+		assess.GetOutcome().GetValue().UnmarshalTo(assessed) == nil && !slices.ContainsFunc(assessed.Reasons, keepsFirst)
+}
+
+// keepsFirst reports whether a reason why a change is not ordinary keeps it with the first
+// provider. Only an approval that a model gives does not, unless it is of a contract. Any
+// other reason does, also one that is worded in a way not known here.
+func keepsFirst(reason string) bool {
+	for _, step := range []approval.Step{approval.Model, approval.StrongerModel} {
+		if why, found := strings.CutPrefix(reason, "a "+step.String()+" has to approve it: "); found {
+			return strings.HasPrefix(why, "proto/") || strings.HasPrefix(why, "gen/")
+		}
+	}
+	return true
 }
 
 // secondProvider is whose model gives a second opinion.

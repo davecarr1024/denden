@@ -1438,14 +1438,15 @@ question names what was left out.
 
 **Claude also takes it to spare Codex.** While Codex's plan is heading to run out before its
 reset, by the [rule](#plan-readings) that the plan warning uses, and Claude's is not, the search
-for defects in a change that a rule may land is routed like other work: Claude first, and Codex
-if Claude cannot take it, such as after a quarter of an hour of being busy. That a rule may land
-it is what `AssessChange` said, beside the review. A review that somebody asks for by itself was
-not assessed, and stays with Codex. So does every change that a model or a person has to approve.
+for defects is routed like other work for a change that no person has to approve and that
+touches no contract: Claude first, and Codex if Claude cannot take it, such as after a quarter
+of an hour of being busy. Who has to approve it is what `AssessChange` said, beside the review.
+A review that somebody asks for by itself was not assessed, and stays with Codex. So do
+migrations, which a person approves. What may land by itself is not changed.
 The attempt says that Claude stood in, so there is no second opinion from Claude, and the pull
 request says so and asks for Codex to read it again.
 
-Code: `internal/develop` (`Ordinary`), `internal/scheduler`.
+Code: `internal/develop` (`Sparable`), `internal/scheduler`.
 
 **The second opinion is Claude's.** `NextStep` asks for it once the first review is there,
 and not if Claude gave that one. Where one review is enough, it asks for an
