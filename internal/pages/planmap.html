@@ -11,7 +11,7 @@
 {{end}}{{template "planrow" .}}</div></details></li>
 {{end}}</ol>
 {{end}}{{if .Unread}}<p class="why requests-now">Which requests are at work is not known just now.</p>
-{{else}}{{with .Elsewhere}}<p class="requests-now"><a href="/world">{{if eq . 1}}1 request now is{{else}}{{.}} requests now are{{end}} in no row of the plan</a></p>
+{{else}}{{with .Elsewhere}}<p class="requests-now"><a href="/world">{{if eq . 1}}1 request now is{{else}}{{.}} requests now are{{end}} not matched to a row</a></p>
 {{end}}{{end}}{{range .Sources}}<p class="why source">From {{.Path}} on main at revision {{text .Revision}}, read {{template "time" .ReadAt}}.</p>
 {{end}}<p class="to-plan"><a href="/world">Back to the world</a></p>
 </div>

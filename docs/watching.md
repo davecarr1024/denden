@@ -770,8 +770,8 @@ the open row names them, each with a link to it on the world. Only a change that
 itself has a row: the one in which the words that its choice quoted stand, with runs of white
 space taken as one. Words in no row or in several match none, and nothing is guessed from a
 title. Below the cells, one line counts all other requests that are not over, also those by hand
-or from the box, and leads to the world. It says so if the requests cannot be read. Without the
-rows, as for a reader, nothing is said of them.
+or from the box, as *not matched to a row*, and leads to the world. It says so if the requests
+cannot be read. Without the rows, as for a reader, nothing is said of them.
 
 **The plan as a map,** at `/plan`, is one step farther out than the world: a round cell for each
 row, in the order, with its number, its title and where it stands, in the same words. A cell with

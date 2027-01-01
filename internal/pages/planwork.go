@@ -48,8 +48,8 @@ func (b planBoard) rowOf(piece *planningv1.Piece) int {
 }
 
 // workOn puts each request that is not over in its row, and counts those that are
-// in none. If they cannot all be read in time, the board says that they are not
-// known, and none of them.
+// not matched to one. If they cannot all be read in time, the board says that
+// they are not known, and none of them.
 func (p pages) workOn(ctx context.Context, board *planBoard) {
 	ctx, cancel := context.WithTimeout(ctx, paceWait)
 	defer cancel()
