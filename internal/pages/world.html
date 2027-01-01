@@ -9,22 +9,30 @@
 <p class="totals">{{template "counts" .}}</p></div>
 {{if .Incomplete}}<p class="glance incomplete">This reading may be incomplete: {{if .Unread}}a history could not be read.{{else}}only the ten requests that ended last are read, and they do not reach back 60 seconds.{{end}} How things are is not known. <span class="stale">These facts are also old<span data-since></span>.</span></p>
 {{else}}<p class="glance"><span class="loading">Loading: how things are is not confirmed yet.</span><span class="fresh">{{.Glance}}</span><span class="stale">These facts are old<span data-since></span>: how things are now is not known.</span></p>{{end}}
-{{if .Live}}
+{{if or .Live .Body}}
 <a class="short" href="{{.Lead}}"><span class="stale">Old facts: </span>{{if .Incomplete}}Incomplete: {{end}}{{.Short}}<span class="stale" data-since></span></a>
 <div class="map-layout">
 <section class="map" aria-label="Requests and their tasks">
 <p class="everything" hidden><a href="#everything" data-everything>Show everything</a></p>
 {{if .Unsure}}<p class="unsure" aria-hidden="true">Trouble: not known</p>
 {{end -}}
+{{if and .Body (not .Live) (not .Incomplete)}}<div class="idle">{{template "idle" .}}</div>
+{{end -}}
 <div class="viewport" tabindex="0" role="region" aria-label="Map">
 <div class="canvas">
 <div class="project"><svg aria-hidden="true"><path/></svg>
 <p class="project-name">Denden</p>
 <p class="project-line"><span class="stale">Old facts: </span>{{if .Incomplete}}Incomplete: {{end}}{{.Line}}</p></div>
+{{with .Body}}<svg class="core" aria-hidden="true"></svg>
+<ul class="branches" aria-label="The project">
+<li><a class="goal" href="/plan"><span>The plan</span></a></li>
+{{range .}}<li><a href="/plan" data-number="{{.Number}}"{{if .UnderWay}} data-under="yes"{{end}}><span>{{text .Title}}</span></a></li>
+{{end}}</ul>
+{{end -}}
 <svg class="outlines" aria-hidden="true"></svg>
 <svg class="wires" aria-label="Connections"></svg>
 {{range .Regions}}{{if .Live}}
-<section class="region" data-root="{{.ID}}"{{if .Ended}} data-ended="yes"{{end}}{{with .Age}} data-age="{{.}}"{{end}} data-runs="{{if .Running}}yes{{else}}no{{end}}"{{with .Mark}} data-stands="{{if .Waits}}waits{{else}}wrong{{end}}"{{end}}>
+<section class="region" data-root="{{.ID}}"{{if .Ended}} data-ended="yes"{{end}}{{with .Age}} data-age="{{.}}"{{end}} data-runs="{{if .Running}}yes{{else}}no{{end}}"{{with .Branch}} data-branch="{{.}}"{{end}}{{with .Mark}} data-stands="{{if .Waits}}waits{{else}}wrong{{end}}"{{end}}>
 <h2><a href="{{link .ID}}">{{text .Name}}{{if .Twin}} <span class="sr">{{text .ID}}</span>{{end}}</a>{{with .Hold}} <span class="held">{{.Words}}</span>{{end}}{{with .Mark}} {{if .Waits}}<a class="stands" href="/for-you">Waits for you</a>{{else}}<a class="stands" href="/trouble">In trouble</a>{{end}}{{end}} <span class="counts">{{with .Running}}{{.}} running {{end}}{{with .Waiting}}{{.}} waiting {{end}}{{with .Asking}}{{.}} for you{{end}}</span>{{with .LeftOut}} <span class="left-out">{{.}} knowledge {{if eq . 1}}version{{else}}versions{{end}} not drawn</span>{{end}}{{with .ThingsLeftOut}} <span class="left-out">{{.}} {{if eq . 1}}thing{{else}}things{{end}} outside Denden not drawn</span>{{end}}{{with .LeftOutTasks}} <span class="more">{{.}} other {{if eq . 1}}task{{else}}tasks{{end}} not drawn</span>{{end}}</h2>
 {{template "point" .Root}}
 {{range .Known}}{{template "known" .}}{{end}}
@@ -64,7 +72,15 @@
 <p class="guide">Select a shape or line to inspect it. A shape that waits for you opens For you, and every other one the inspector. A pulse marks a change seen between two readings: a new child, a handoff, an input filled, a view reused, or knowledge stored or given.</p>
 {{range .Regions}}{{if and .Live .Awaited}}<p class="node dim awaits"><a href="{{link .ID}}">{{text .Name}}</a>{{if .Twin}} <span class="sr">{{text .ID}}</span>{{end}}: nothing runs. It waits at <a href="{{link .Awaited.Id}}">{{text .Awaited.Name}}</a>{{if .Awaited.Twin}} <span class="sr">{{text .Awaited.Id}}</span>{{end}}, {{.Awaited.Sign.Words}}:{{template "why" .Awaited.Sign}}{{with .AlsoAwaited}} ({{.}} more {{if eq . 1}}task waits{{else}}tasks wait{{end}} too){{end}}</p>
 {{end}}{{end}}
-{{else if not .Incomplete}}<p class="none nothing" tabindex="-1"><span class="loading">Loading: this reading is not confirmed as live yet.</span><span class="fresh">Nothing running.</span><span class="stale">These facts are old<span data-since></span>: whether anything is running now is not known.</span></p>{{end}}
+{{end}}
+{{if and (not .Live) (not .Body) (not .Incomplete)}}{{template "idle" .}}{{end}}
+<p class="to-plan"><a href="/plan">The plan</a></p>
+<div hidden>{{range .Regions}}{{range .All}}{{if not .Visible}}
+<span class="unseen" data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}">{{template "recorded" .}}</span>{{end}}{{end}}{{end}}</div>
+</div>
+{{end}}
+
+{{define "idle"}}<p class="none nothing" tabindex="-1"><span class="loading">Loading: this reading is not confirmed as live yet.</span><span class="fresh">Nothing running.</span><span class="stale">These facts are old<span data-since></span>: whether anything is running now is not known.</span></p>
 {{with .Why}}<div class="nothing"><div class="fresh">
 {{with .Last}}<p>Last ended, {{.Ago}} ago: <a href="{{link .ID}}">{{text .Name}}</a>: {{text .Came}}</p>
 {{end}}{{if .Stopped}}<p><a href="/stop">Denden is stopped</a>, since {{template "time" .Since}}.</p>
@@ -73,12 +89,7 @@
 {{else if not .PlansUnread}}<p>No request is open.</p>
 {{end}}{{with .Chosen}}<p>Denden started {{.Started}} {{if eq .Started 1}}change{{else}}changes{{end}} of its own in the last 24 hours. {{if not .Ago}}No choice of its own is recorded.{{else if .Picked}}Its last choice, {{.Ago}} ago, {{.Picked}}.{{else}}Its last choice was {{.Ago}} ago.{{end}} {{if .Waiting}}{{if .Newer}}{{.Waiting}} of its changes were left for a person.{{else}}At its last choice, {{.Waiting}} of its changes waited for a person.{{end}}{{else if not .Unsaid}}{{if .Short}}Its own work waits because the model plans are heading to run out. A request still starts.{{else}}{{with .Next}}It may start the next one after {{template "time" .}}.{{else}}It may choose again within the hour when something new is on main.{{end}}{{end}}{{end}}</p>
 {{end}}{{if .Box}}<p>To begin work, send a request from the box at the top of the page.</p>
-{{end}}</div></div>{{end}}
-<p class="to-plan"><a href="/plan">The plan</a></p>
-<div hidden>{{range .Regions}}{{range .All}}{{if not .Visible}}
-<span class="unseen" data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}">{{template "recorded" .}}</span>{{end}}{{end}}{{end}}</div>
-</div>
-{{end}}
+{{end}}</div></div>{{end}}{{end}}
 
 {{define "recorded"}}
   {{range .Given}}<span hidden data-given="{{.ID}}"></span>{{end}}
