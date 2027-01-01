@@ -352,6 +352,14 @@ html.mapped, .mapped body { height: 100vh; height: 100dvh; overflow: hidden; ove
   .mapped body > aside { top: auto; left: 0; width: auto; max-height: 50vh; max-height: 50dvh; border-left: 0; border-top: 1px solid var(--edge); border-radius: .8rem .8rem 0 0; }
   @keyframes slide { from { translate: 0 100%; } }
 }
+/* Where the bar is narrow, since when the facts are old and how things were do
+   not fit in one line. The counts take the room that they need, and the time
+   has what is left, so that it never pushes them out of sight. */
+@media (max-width: 69.99rem) {
+  .mapped body.old header .now { display: flex; flex-direction: column; justify-content: center; height: 44px; white-space: normal; font-size: .65rem; line-height: 11px; }
+  .mapped body.old header .now .stale { flex: 0 1 auto; min-height: 0; overflow: hidden; }
+  .mapped body.old header .now .how { flex: none; }
+}
 
 /* The control in the corner stands in the room below the map, under the legend and
    the inspector where they reach it, and beside an inspector at the right. */

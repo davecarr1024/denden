@@ -30,12 +30,41 @@ let hidings = 0; // How often the page was hidden. Clocks can be set back.
 let asking = false;
 let timer;
 
+// What the words about old facts were last worked out from: when the facts shown
+// as old were asked for, and the day on which that was said.
+let said;
+
+// Says that the facts are old and since when, with the date if that was not today,
+// or takes that away. It works that out anew only when the facts became old or
+// fresh, were replaced, or the day changed. Only what differs is written, so that
+// a screen reader is not told the same again.
+function sayOld() {
+  const today = new Date(Date.now()).toDateString();
+  const from = dark ? `${current} ${today}` : "";
+  if (from === said) return;
+  said = from;
+  let time = "";
+  if (dark) {
+    const at = new Date(current);
+    const date = at.toDateString() === today ? {} : { year: "numeric", month: "numeric", day: "numeric" };
+    time = at.toLocaleString([], { ...date, hour: "numeric", minute: "2-digit" });
+  }
+  const say = (node, text) => {
+    if (node.textContent !== text) node.textContent = text;
+  };
+  say(document.getElementById("old"), dark ? `These facts are old: they are from ${time}.` : "");
+  // The sentences of the world, and its line in the bar.
+  for (const node of document.querySelectorAll("[data-since]")) say(node, dark ? `, from ${time}` : "");
+}
+
 function old(is) {
-  if (dark === is) return;
-  dark = is;
-  document.body.classList.toggle("old", is);
-  if (is) document.dispatchEvent(new Event("stale"));
-  document.getElementById("old").textContent = is ? "These facts are old." : "";
+  if (dark !== is) {
+    dark = is;
+    document.body.classList.toggle("old", is);
+    if (is) document.dispatchEvent(new Event("stale"));
+  }
+  // Also when nothing turned: the day may have ended, or old content been replaced.
+  sayOld();
 }
 
 function checkAge() {
