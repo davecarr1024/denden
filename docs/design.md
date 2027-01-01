@@ -1251,6 +1251,12 @@ and hands off to the last.
    alone, so two answers of one provider never count as two.
 3. `CombineFindings` puts both lists together and leaves out nothing.
 
+Of this design and the documents on developing and watching, a search for defects is shown
+only the sections that concern the change, followed by the headings of the others; a document
+without named sections is shown whole. A section concerns it if it names a changed file, or
+such a file's folder under `internal/` or `cmd/`, if a code span in it has a name of code from
+a changed line, or if the change alters it, and so does each section that one of these links to.
+
 Each review question starts with the same sentence and the shared rule files so a provider can
 reuse that prefix from its cache. The final instructions quote a border made from the hash of
 all preceding material to identify where the material ends and the review task begins.
@@ -1334,8 +1340,8 @@ message alone does not, and neither does a worker that is not there or only busy
 scheduler writes on the attempt for whom Claude stood in. It gets the same question and
 material as Codex would, and nothing of the writing. The writer's worker gives the answer for
 at most $1, and stops at half of that, because a price is only known after a reply. A review
-of 370 KB went past that half. So where the material is over 260 KB, the largest rule files
-are left out until it fits. `AGENTS.md`, `CLAUDE.md` and the decisions always stay, and the
+of 370 KB went past that half. So where what would be shown is over 260 KB, the largest rule
+files are left out until it fits. `AGENTS.md`, `CLAUDE.md` and the decisions always stay, and the
 question names what was left out.
 
 **The second opinion is Claude's.** `NextStep` asks for it once the first review is there,
