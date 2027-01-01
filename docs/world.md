@@ -129,14 +129,16 @@ on these pages so far. A *request* is only what a person asks for, and it starts
   a job was meant for, not what it achieved. A job whose target is not recorded says so, and nothing guesses one.
 - **A job that succeeds never marks a piece as done.** That is [judged on its own](v2.md#what-a-project-is), and the
   map shows only what was recorded.
+- **Progress is seen piece by piece.** Each shows whether it is open, partly there or done, or that nobody has checked
+  it, and a job at work on it shows that it is under way. So the whole says how far the plan is, and what grew.
 - **No percentage, and no end.** A project may never be finished, and has to look right without that. Distance from
   the center has no meaning of its own, and no piece gets a date that the plan doesn't have.
 - **What was dropped stays visible,** as the stub of a branch that grows dimmer over weeks. A tap says when, why, and
   what replaced it. It is never shown as trouble.
-- **The panel holds the rest,** and a tab for projects holds the same: requirements, policies, invariants, decisions
-  and lessons. They have no place on the map, because any place would be invented.
-- **Levels:** the world, a project, a job, a task with its attempts, and at last the information itself. Each shows
-  what belongs to it, instead of the same things smaller.
+- **The panel holds the rest at first,** and a tab for projects holds the same: policies, invariants, decisions and
+  lessons. Nothing recorded gives them a place on the map yet.
+- **Levels:** the world with its projects and what they share, a project, a job, a task with its attempts, and at
+  last the information itself. Each shows what belongs to it, instead of the same things smaller.
 - **On a phone** jobs may become smaller to leave room for the body, as an experiment. Details go before sizes do.
 
 **Where a step stands when branches join again.** Each step has one parent, the step that asked for it, and that
