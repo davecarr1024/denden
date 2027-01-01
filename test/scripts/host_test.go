@@ -201,6 +201,9 @@ func TestHostDeploysWhatPassed(t *testing.T) {
 	s.expect("up "+next, true)
 	s.expectReported(`"state": "success"`)
 	s.expectReported("; drill 600s,switch 77s")
+	if said := s.reported[len(s.reported)-4]; !strings.Contains(said, `"description": "disk: `) || !strings.Contains(said, " free of ") {
+		t.Errorf("before the success, GitHub was not told of the disk: %q", said)
+	}
 	// What the tasks hold is said before, so that the latest state still says what runs.
 	if said := s.reported[len(s.reported)-2]; !strings.Contains(said, "tasks 5MB, input twice 2MB") {
 		t.Errorf("before the success, GitHub was told %q", said)

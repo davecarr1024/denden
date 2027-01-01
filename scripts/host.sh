@@ -196,7 +196,7 @@ tried() {
 # deploy brings Den to main. den.sh tries a new version on a copy first, and keeps
 # the old one if that fails.
 deploy() {
-  local commit running previous out number status=0 reason said times kinds sizes waits=""
+  local commit running previous out number status=0 reason said times free kinds sizes waits=""
   # A run of den.sh that was cut off may have left Den taking no writes. While
   # one is at work, this does nothing.
   if ! said="$(scripts/den.sh thaw 2>&1)" && [[ $said != *"another den.sh is at work"* ]]; then
@@ -237,6 +237,8 @@ deploy() {
     # How long each part took, such as to tell how long Den was held still.
     times="$(content times | paste -sd , - || true)"
     # Said first, so that the latest state still says what Den runs.
+    free="$(df -h --output=avail,size "$dir" 2>/dev/null | awk 'NR == 2 { print $1 " free of " $2 }')" || free=""
+    [ -z "$free" ] || report "$number" in_progress "disk: $free"
     sizes="$(content sizes || true)"
     [ -z "$sizes" ] || report "$number" in_progress "data: $sizes"
     kinds="$(content kinds || true)"
