@@ -16,6 +16,7 @@ import (
 
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
@@ -98,7 +99,7 @@ func (g GitHub) read(ctx context.Context, r *driftv1.Repository, wanted func(pat
 	}
 	response, err := g.Client.Do(request)
 	if err != nil {
-		return contents{}, fmt.Errorf("download %s: %w", r.Name, err)
+		return contents{}, &work.Outage{Of: github.Name, Err: fmt.Errorf("download %s: %w", r.Name, err)}
 	}
 	defer func() { _ = response.Body.Close() }()
 	switch response.StatusCode {
@@ -109,7 +110,7 @@ func (g GitHub) read(ctx context.Context, r *driftv1.Repository, wanted func(pat
 			Explanation: fmt.Sprintf("GitHub has no public repository %s with commit %s", r.Name, r.Commit),
 		}
 	default:
-		return contents{}, fmt.Errorf("download %s: GitHub answered %s", r.Name, response.Status)
+		return contents{}, &github.StatusError{Method: request.Method, Path: request.URL.Path, Status: response.StatusCode}
 	}
 	found, err := g.unpack(response.Body, wanted)
 	if errors.Is(err, errTooLarge) {

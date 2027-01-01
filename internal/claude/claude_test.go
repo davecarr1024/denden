@@ -192,7 +192,7 @@ func TestWhatWentWrongDecidesWhatTheTaskDoes(t *testing.T) {
 		{"bad login", replaying(t, "bad-login.json", "1"), "login works", new(*work.Postponement)},
 		{"over budget", replaying(t, "over-budget.json", "1"), "more than one attempt may spend", new(*work.Failure)},
 		{"no structured answer", silent, "no answer in the requested form", nil},
-		{"overloaded", overloaded, "Overloaded", nil},
+		{"overloaded", overloaded, "Overloaded", new(*work.Outage)},
 		{"broken program", broken, "exit status 2", nil},
 		{"missing program", claude.CLI{Program: "/no/such/program"}, "no such file", nil},
 	} {
@@ -213,6 +213,9 @@ func TestWhatWentWrongDecidesWhatTheTaskDoes(t *testing.T) {
 			_, wantFailure := test.kind.(**work.Failure)
 			if wantPostponement && (usage == nil || usage.Microdollars != 0) {
 				t.Errorf("usage = %v, want zero, or the task would still hold its budget when it is tried again", usage)
+			}
+			if _, wantOutage := test.kind.(**work.Outage); (work.Away(err) == "Claude") != wantOutage {
+				t.Errorf("%v says that %q is away", err, work.Away(err))
 			}
 			if errors.As(err, &postponement) != wantPostponement || errors.As(err, &failure) != wantFailure {
 				t.Errorf("error is a %T, want %T", err, test.kind)

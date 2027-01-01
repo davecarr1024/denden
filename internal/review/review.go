@@ -352,16 +352,23 @@ func Second(m model.Model, plan string) work.Implementation {
 }
 
 // Available returns a way to give a second opinion only if the provider answers now. If it
-// puts the question off, such as because its plan is used up, the task fails.
+// puts the question off, such as because its plan is used up, or is away, the task fails.
 func Available(m model.Model, plan string) work.Implementation {
 	return work.Implement(AvailableOpinion, m.Name(), questionVersion,
 		func(ctx context.Context, t *work.Task, in *reviewv1.AvailableOpinionRequest) (work.Result[*reviewv1.Findings], error) {
 			found, err := ask(ctx, t, m, opinion, in.Material)
 			var later *work.Postponement
-			if errors.As(err, &later) {
-				err = &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: m.Name() + " was out, waiting for " + later.WaitingFor}
+			var outage *work.Outage
+			waitingFor := ""
+			switch {
+			case errors.As(err, &later):
+				waitingFor = later.WaitingFor
+			case errors.As(err, &outage):
+				waitingFor = outage.Of + " to answer"
+			default:
+				return found, err
 			}
-			return found, err
+			return found, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: m.Name() + " was out, waiting for " + waitingFor}
 		}).Costing(m.MaxMicrodollars()).OnQuota(plan)
 }
 
