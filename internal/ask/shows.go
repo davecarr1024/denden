@@ -40,7 +40,18 @@ const (
 	// showsRead is how many tasks are read for what ran, those of the requests that
 	// changed last.
 	showsRead = 1000
+	// showsEvery is how long the desk waits after it has looked at every change. It takes
+	// other requests meanwhile, such as to cancel one.
+	showsEvery = 10 * time.Minute
 )
+
+// showState is what the desk remembers about this until it restarts.
+type showState struct {
+	// next is when it looks again, by the desk's own clock.
+	next time.Time
+	// ended says when a request ended, which does not change.
+	ended map[string]time.Time
+}
 
 var (
 	succeedsLine = regexp.MustCompile(`^Shows: (denden(?:\.\w+){3,}) succeeds$`)
@@ -84,8 +95,12 @@ func claims(text string) (found []claim, unreadable string) {
 func spaced(text string) string { return strings.Join(strings.Fields(text), " ") }
 
 // checkShows says of each change that ended a short while ago whether it was seen to
-// work, once that is known of every line.
+// work, once that is known of every line. After a failure it looks again at the next look.
 func (d Desk) checkShows(ctx context.Context, me string, said func(string, request) bool) error {
+	now := d.Now()
+	if now.Before(d.shown.next) {
+		return nil
+	}
 	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recent}))
 	if err != nil {
 		return err
@@ -109,7 +124,11 @@ func (d Desk) checkShows(ctx context.Context, me string, said func(string, reque
 			break
 		}
 	}
-	return errors.Join(failed...)
+	if err := errors.Join(failed...); err != nil {
+		return err
+	}
+	d.shown.next = now.Add(showsEvery)
+	return nil
 }
 
 // showOne comments on one change, if it is time to.
@@ -161,6 +180,9 @@ func (d Desk) showOne(ctx context.Context, me string, said func(string, request)
 
 // lastFinal returns when a root task ended. A task does not say, but its history does.
 func (d Desk) lastFinal(ctx context.Context, root string) (at time.Time, err error) {
+	if known, ok := d.shown.ended[root]; ok {
+		return known, nil
+	}
 	history, err := d.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root}))
 	if err != nil {
 		return at, err
@@ -168,6 +190,7 @@ func (d Desk) lastFinal(ctx context.Context, root string) (at time.Time, err err
 	for _, change := range history.Msg.Transitions {
 		if change.Task == root && task.Final(change.To) {
 			at = change.At.AsTime()
+			d.shown.ended[root] = at
 		}
 	}
 	return at, nil
@@ -178,6 +201,8 @@ type trial struct {
 	task    *taskv1.Task
 	attempt *taskv1.Attempt
 	counts  bool
+	// unsure says that it is not known whether its build holds the change.
+	unsure bool
 }
 
 // evidence is what ran, as far as it bears on one change.
@@ -219,11 +244,11 @@ func (d Desk) gather(ctx context.Context, read *taskv1.ListResponse, change *tas
 			one := trial{task: t, attempt: attempt}
 			// No build from before the change was asked for can hold it.
 			if !started.Before(asked) {
-				counts, err := d.inBuild(ctx, attempt.Build, head, unknown)
+				holds, known, err := d.inBuild(ctx, attempt.Build, head, unknown)
 				if err != nil {
 					return found, err
 				}
-				one.counts = counts
+				one.counts, one.unsure = holds, !known
 			}
 			if one.counts && (found.first.IsZero() || started.Before(found.first)) {
 				found.first = started
@@ -234,27 +259,27 @@ func (d Desk) gather(ctx context.Context, read *taskv1.ListResponse, change *tas
 	return found, nil
 }
 
-// inBuild reports whether a build holds a commit. A build that is not a commit that
-// GitHub knows holds nothing.
-func (d Desk) inBuild(ctx context.Context, build, head string, unknown map[string]bool) (bool, error) {
+// inBuild reports whether a build holds a commit, and whether that is known. It is not
+// of a build that is no commit that GitHub knows.
+func (d Desk) inBuild(ctx context.Context, build, head string, unknown map[string]bool) (holds, known bool, err error) {
 	if !commit.MatchString(build) || unknown[build] {
-		return false, nil
+		return false, false, nil
 	}
 	key := [2]string{build, head}
-	if holds, ok := d.built[key]; ok {
-		return holds, nil
+	if compared, ok := d.built[key]; ok {
+		return compared, true, nil
 	}
 	common, err := d.Hub.MergeBase(ctx, build, head)
 	var status *github.StatusError
 	if errors.As(err, &status) && status.Status == http.StatusNotFound {
 		unknown[build] = true // It may be pushed later, so only this look remembers it.
-		return false, nil
+		return false, false, nil
 	}
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	d.built[key] = common == head
-	return common == head, nil
+	return common == head, true, nil
 }
 
 // judge says whether a line was seen to hold, or nothing while that may still change.
@@ -339,15 +364,24 @@ func (e evidence) succeeds(contract string) string {
 		len(ran), len(failed), e.named(bad))
 }
 
+// leftOpen is the verdict on words if what is public does not settle it. It is the same
+// whether nothing failed with them or something did whose request was private, because
+// the difference would tell what a private failure said.
+const leftOpen = "Cannot be told: either no attempt of a public request is known to have failed with these words before Den ran the change, " +
+	"or it is not known, or not public, whether one has failed with them since."
+
 func (e evidence) ends(words string) string {
 	var still []*taskv1.Task
 	before := map[string]bool{} // The contracts that failed with the words before.
+	open := false
 	for _, one := range e.trials {
-		switch {
+		switch ended := one.attempt.EndedAt; {
 		case !one.failedWith(words):
-		case one.counts:
+		case one.counts && e.isPublic(one.task):
 			still = append(still, one.task)
-		case one.attempt.EndedAt.AsTime().Before(e.first):
+		case one.counts, one.unsure:
+			open = true
+		case ended != nil && ended.AsTime().Before(e.first) && e.isPublic(one.task):
 			before[one.task.Contract] = true
 		}
 	}
@@ -358,8 +392,8 @@ func (e evidence) ends(words string) string {
 		return ""
 	case !e.whole:
 		return notAllRead
-	case len(before) == 0:
-		return "Cannot be told: no attempt that was read failed with these words before Den ran the change."
+	case open || len(before) == 0:
+		return leftOpen
 	}
 	var good []*taskv1.Task
 	for _, one := range e.trials {
@@ -368,16 +402,22 @@ func (e evidence) ends(words string) string {
 		}
 	}
 	if len(good) == 0 {
-		return "Cannot be told: no attempt on a build with the change failed with these words, but none of a contract that failed with them before succeeded."
+		return "Cannot be told: no attempt on a build with the change is known to have failed with these words, but none of a contract that failed with them before succeeded."
 	}
 	return "Seen to work: no attempt on a build with the change failed with these words, and a contract that failed with them before succeeded" + e.named(good) + "."
+}
+
+// isPublic reports whether the words of a task's request were public.
+func (e evidence) isPublic(t *taskv1.Task) bool {
+	root, _, _ := strings.Cut(t.Id, "/")
+	return e.public[root]
 }
 
 // named names one of these tasks as the evidence, if the words of its request were
 // public.
 func (e evidence) named(tasks []*taskv1.Task) string {
 	for _, t := range tasks {
-		if root, _, _ := strings.Cut(t.Id, "/"); e.public[root] {
+		if e.isPublic(t) {
 			return ", such as " + t.Id
 		}
 	}

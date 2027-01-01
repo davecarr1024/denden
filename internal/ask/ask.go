@@ -86,6 +86,8 @@ type Desk struct {
 	// built says whether a build, the first of the two commits, holds the second. That
 	// never changes. Run makes it.
 	built map[[2]string]bool
+	// shown is what is remembered about whether changes were seen to work. Run makes it.
+	shown *showState
 	// Commit is what this program was built from.
 	Commit string
 	// Daily is how many changes the project lets Denden start of its own accord in a day,
@@ -104,7 +106,7 @@ var errStranger = errors.New("GitHub shows an answer as another account's")
 // Run looks for requests until the context ends.
 func (d Desk) Run(ctx context.Context) {
 	d.landed, d.looked, d.planned = map[string]bool{}, map[string]looked{}, &planState{}
-	d.built = map[[2]string]bool{}
+	d.built, d.shown = map[[2]string]bool{}, &showState{ended: map[string]time.Time{}}
 	for {
 		err := d.look(ctx)
 		if errors.Is(err, errStranger) {

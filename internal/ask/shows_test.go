@@ -47,12 +47,16 @@ type showing struct {
 	ghost string
 	// ghosts counts how often GitHub was asked about it.
 	ghosts int
-	next   http.RoundTripper
+	// histories counts how often the history of ask-1 was read.
+	histories int
+	// clock is the desk's own.
+	clock time.Time
+	next  http.RoundTripper
 }
 
 func newShowing(t *testing.T) *showing {
 	t.Helper()
-	s := &showing{t: t, hub: githubtest.New(t, map[string]string{"docs/a.md": "a\n"}), now: time.Unix(10_000_000, 0),
+	s := &showing{t: t, hub: githubtest.New(t, map[string]string{"docs/a.md": "a\n"}), now: time.Unix(10_000_000, 0), clock: time.Unix(0, 0),
 		ended: map[string]time.Time{}, ghost: strings.Repeat("a", 40)}
 	s.old = s.hub.Base
 	s.hub.Commit("docs/a.md", "b\n")
@@ -79,8 +83,9 @@ func (s *showing) desk() Desk {
 	hub, app := s.hub.Client(), s.hub.App()
 	s.next = hub.HTTP.Transport
 	hub.HTTP = &http.Client{Transport: s}
-	return Desk{Hub: hub, Login: app.Login, Tasks: s, Now: func() time.Time { return time.Unix(0, 0) },
-		landed: map[string]bool{}, looked: map[string]looked{}, built: map[[2]string]bool{}, planned: &planState{}}
+	return Desk{Hub: hub, Login: app.Login, Tasks: s, Now: func() time.Time { return s.clock },
+		landed: map[string]bool{}, looked: map[string]looked{}, built: map[[2]string]bool{}, planned: &planState{},
+		shown: &showState{ended: map[string]time.Time{}}}
 }
 
 // said has the desk look once, and returns all that it has ever said.
@@ -109,6 +114,9 @@ func (s *showing) List(_ context.Context, q *connect.Request[taskv1.ListRequest]
 func (s *showing) History(_ context.Context, q *connect.Request[taskv1.HistoryRequest]) (*connect.Response[taskv1.HistoryResponse], error) {
 	if s.down == "History "+q.Msg.Root {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("no history"))
+	}
+	if q.Msg.Root == "ask-1" {
+		s.histories++
 	}
 	answer := &taskv1.HistoryResponse{}
 	if at, ok := s.ended[q.Msg.Root]; ok {
@@ -186,7 +194,7 @@ func TestShowsSaysWhatWasSeenOfEachLine(t *testing.T) {
 			made := s.ran("ask-4", shownContract, s.old, 50*time.Hour, stuck)
 			made.Attempts[0].EndedAt = timestamppb.New(s.now.Add(-time.Hour))
 			s.ran("ask-5", shownContract, s.change, 25*time.Hour, "")
-		}, "Cannot be told: no attempt that was read failed with these words"},
+		}, leftOpen},
 		"not yet succeeded": {shownSucceeds, func(s *showing) { s.ran("ask-5", otherContract, s.change, 23*time.Hour, "") }, ""},
 		"older build": {shownSucceeds, func(s *showing) {
 			s.ran("ask-5", shownContract, s.old, time.Hour, "")
@@ -204,7 +212,30 @@ func TestShowsSaysWhatWasSeenOfEachLine(t *testing.T) {
 		"goes on": {shownEnds, func(s *showing) { s.ran("ask-5", shownContract, s.change, time.Hour, stuck) },
 			"Not seen to work: it goes on. An attempt on a build with the change failed with these words, such as ask-5."},
 		"never failed before": {shownEnds, func(s *showing) { s.ran("ask-5", shownContract, s.change, 25*time.Hour, "") },
-			"Cannot be told: no attempt that was read failed with these words"},
+			leftOpen},
+		"failed since, in private": {shownEnds, func(s *showing) {
+			s.ran("ask-4", shownContract, s.old, 50*time.Hour, stuck)
+			s.ran("wish-x", shownContract, s.change, 2*time.Hour, stuck).Origin.Kind = "box"
+			s.ran("ask-5", shownContract, s.change, 25*time.Hour, "")
+		}, leftOpen},
+		"failed before, in private": {shownEnds, func(s *showing) {
+			s.ran("wish-x", shownContract, s.old, 50*time.Hour, stuck).Origin.Kind = "box"
+			s.ran("ask-5", shownContract, s.change, 25*time.Hour, "")
+		}, leftOpen},
+		"failed since, on a build that GitHub does not know": {shownEnds, func(s *showing) {
+			s.ran("ask-4", shownContract, s.old, 50*time.Hour, stuck)
+			s.ran("ask-5", shownContract, s.change, 25*time.Hour, "")
+			s.ran("ask-6", shownContract, s.ghost, 2*time.Hour, stuck)
+		}, leftOpen},
+		"failed since, without a build": {shownEnds, func(s *showing) {
+			s.ran("ask-4", shownContract, s.old, 50*time.Hour, stuck)
+			s.ran("ask-5", shownContract, s.change, 25*time.Hour, "")
+			s.ran("ask-6", shownContract, "", 2*time.Hour, stuck)
+		}, leftOpen},
+		"failed at a time that is missing": {shownEnds, func(s *showing) {
+			s.ran("ask-4", shownContract, s.old, 50*time.Hour, stuck).Attempts[0].EndedAt = nil
+			s.ran("ask-5", shownContract, s.change, 25*time.Hour, "")
+		}, leftOpen},
 		"nothing succeeded": {shownEnds, func(s *showing) {
 			s.ran("ask-4", shownContract, s.old, 50*time.Hour, stuck)
 			s.ran("ask-5", otherContract, s.change, 25*time.Hour, "")
@@ -416,10 +447,31 @@ func TestShowsAsksOnceALookAboutABuildThatGitHubDoesNotKnow(t *testing.T) {
 	s.ran("ask-6", shownContract, s.ghost, time.Hour, "")
 	desk := s.desk()
 	for look := 1; look <= 2; look++ {
+		s.clock = s.clock.Add(showsEvery)
 		s.said(desk)
 		if s.ghosts != look {
 			t.Errorf("asked %d times in %d looks", s.ghosts, look)
 		}
+	}
+}
+
+func TestShowsLooksAgainOnlyAfterAWhileAndRemembersWhenARequestEnded(t *testing.T) {
+	t.Parallel()
+	s := newShowing(t)
+	s.asked(shownSucceeds)
+	desk := s.desk()
+	s.said(desk)
+	s.ran("ask-5", shownContract, s.change, time.Hour, "")
+	s.clock = s.clock.Add(showsEvery - time.Second)
+	if got := s.said(desk); got != "" {
+		t.Errorf("said %q too early", got)
+	}
+	s.clock = s.clock.Add(time.Second)
+	if got := s.said(desk); !strings.Contains(got, "Seen to work") {
+		t.Errorf("said %q", got)
+	}
+	if s.histories != 1 {
+		t.Errorf("read the history %d times", s.histories)
 	}
 }
 
