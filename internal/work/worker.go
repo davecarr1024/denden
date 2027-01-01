@@ -239,8 +239,9 @@ func (w *Worker) attempt(ctx context.Context, claimed *taskv1.ClaimResponse, ask
 	}
 	succeeded := err == nil
 	if err != nil {
+		err = w.outlast(err, task, claimed.Task.Attempts)
 		log.InfoContext(ctx, "attempt did not succeed", "error", err)
-		request = finishError(w.outlast(err, task, claimed.Task.Attempts))
+		request = finishError(err)
 	}
 	request.Models = task.answeredBy()
 	// From here on only the scheduler decides whether the result is in time. A

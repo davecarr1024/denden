@@ -36,14 +36,18 @@ func patient(o *worktest.Office, implementation work.Implementation) {
 	w.Start()
 }
 
-// passed waits until a task has ended, however long the clock of the test takes.
-func passed(o *worktest.Office, id string) *taskv1.Task {
-	for {
+// passed waits until a task has ended, for two days of the test's clock.
+func passed(t *testing.T, o *worktest.Office, id string) *taskv1.Task {
+	t.Helper()
+	for range 2 * 24 * 60 {
 		if task := o.Task(id); task.Outcome != nil {
 			return task
 		}
 		time.Sleep(time.Minute)
 	}
+	attempts := o.Task(id).Attempts
+	t.Fatalf("after two days and %d attempts it still goes on, the last: %v", len(attempts), attempts[len(attempts)-1])
+	return nil
 }
 
 func TestWorkOutlastsAnOutage(t *testing.T) {
@@ -51,6 +55,7 @@ func TestWorkOutlastsAnOutage(t *testing.T) {
 		"of Denden's server": fmt.Errorf("store: %w", unanswered),
 		"that is too slow":   connect.NewError(connect.CodeDeadlineExceeded, context.DeadlineExceeded),
 		"of somebody else":   &work.Outage{Of: "GitHub", Err: errors.New("502")},
+		"beside an answer":   errors.Join(&work.Outage{Err: errors.New("422")}, fmt.Errorf("look: %w", unanswered)),
 	} {
 		t.Run(name, func(t *testing.T) {
 			simulate(t, func(t *testing.T, o *worktest.Office) {
@@ -61,7 +66,7 @@ func TestWorkOutlastsAnOutage(t *testing.T) {
 					}
 					return nil
 				}))
-				task := passed(o, askLook(o, "look").ID)
+				task := passed(t, o, askLook(o, "look").ID)
 				if task.State != taskv1.State_STATE_SUCCEEDED || time.Since(back) > 7*time.Minute {
 					t.Errorf("%s after the outage the task is %v", time.Since(back), task)
 				}
@@ -74,18 +79,23 @@ func TestWorkOutlastsAnOutage(t *testing.T) {
 
 func TestAnOutageThatNeverPassesEndsTheWorkAndSaysSo(t *testing.T) {
 	simulate(t, func(t *testing.T, o *worktest.Office) {
-		began := time.Now()
-		patient(o, during(func(context.Context, *work.Task) error { return unanswered }))
-		task := passed(o, askLook(o, "look").ID)
+		began, tries := time.Now(), 0
+		patient(o, during(func(context.Context, *work.Task) error {
+			if tries++; tries%2 == 0 { // Two that take turns are one outage.
+				return &work.Outage{Of: "GitHub", Err: errors.New("502")}
+			}
+			return unanswered
+		}))
+		task := passed(t, o, askLook(o, "look").ID)
 		took, why := time.Since(began), task.Outcome.GetFailure().GetExplanation()
 		if took < 24*time.Hour || took > 24*time.Hour+10*time.Minute {
 			t.Errorf("it ended after %s", took)
 		}
-		if !strings.HasPrefix(why, "gave up after 3 attempts") || !strings.Contains(why, "Denden's server has not answered for 24h") {
+		if !strings.HasPrefix(why, "gave up after 3 attempts") || !strings.Contains(why, " did not answer, and no attempt got further from "+began.UTC().Format("2006-01-02 15:04")+" to ") {
 			t.Errorf("it says %q", why)
 		}
-		if strings.Contains(task.String(), "secret") {
-			t.Error("the task holds the text of the error")
+		if strings.Contains(task.String(), "secret") || strings.Contains(o.Logs.String(), "secret") {
+			t.Error("the task or the log holds the text of the error")
 		}
 	})
 }
@@ -104,7 +114,7 @@ func TestOnlyAnUnbrokenOutageAddsUp(t *testing.T) {
 			}
 			return nil
 		}))
-		if task := passed(o, askLook(o, "look").ID); task.State != taskv1.State_STATE_SUCCEEDED {
+		if task := passed(t, o, askLook(o, "look").ID); task.State != taskv1.State_STATE_SUCCEEDED {
 			t.Errorf("the task ended with %v", task.Outcome)
 		}
 	})
@@ -117,9 +127,9 @@ func TestWhatIsNoOutageBreaksTheAttempt(t *testing.T) {
 		"an error that says it is none": &work.Outage{Err: errors.New("no")},
 	} {
 		t.Run(name, func(t *testing.T) {
-			simulate(t, func(_ *testing.T, o *worktest.Office) {
+			simulate(t, func(t *testing.T, o *worktest.Office) {
 				patient(o, during(func(context.Context, *work.Task) error { return err }))
-				passed(o, askLook(o, "look").ID)
+				passed(t, o, askLook(o, "look").ID)
 				o.ExpectAttempts("look", failed, failed, failed)
 			})
 		})
@@ -130,7 +140,7 @@ func TestAFailureDuringAnOutageStaysAFailure(t *testing.T) {
 	simulate(t, func(t *testing.T, o *worktest.Office) {
 		failure := &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no such thing"}
 		patient(o, during(func(context.Context, *work.Task) error { return errors.Join(unanswered, failure) }))
-		if got := passed(o, askLook(o, "look").ID).Outcome.GetFailure().GetExplanation(); got != "no such thing" {
+		if got := passed(t, o, askLook(o, "look").ID).Outcome.GetFailure().GetExplanation(); got != "no such thing" {
 			t.Errorf("it says %q", got)
 		}
 	})
@@ -182,6 +192,9 @@ func TestAnOutageRepeatsNoPaidAttemptForFree(t *testing.T) {
 						spent += attempt.ReservedMicrodollars
 					}
 					spent += attempt.Usage.GetMicrodollars()
+				}
+				if strings.Contains(o.Task(asked.ID).String(), "secret") || strings.Contains(o.Logs.String(), "secret") {
+					t.Error("the task or the log holds the text of the error")
 				}
 				if spent != test.spent || spent > test.limit {
 					t.Errorf("it counts %d against a cap of %d, want %d", spent, test.limit, test.spent)

@@ -26,7 +26,7 @@ func outlasting[In, Out proto.Message](p Publisher, run func(context.Context, *w
 			return result, err
 		}
 		if _, _, look := p.Hub.Branch(ctx, mainBranch); github.Away(look) {
-			err = &work.Outage{Of: "GitHub", Err: err}
+			err = &work.Outage{Of: github.Name, Err: err}
 		}
 		return result, err
 	}

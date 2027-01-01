@@ -5,7 +5,6 @@ package drift_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -23,7 +22,6 @@ import (
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/drift"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
-	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -141,23 +139,4 @@ func TestWhatWasStoredBeforeAnOutageIsFoundAgain(t *testing.T) {
 	if got := store.puts.Load(); got != 2 {
 		t.Errorf("%d versions were put, want 2", got)
 	}
-}
-
-func TestTheTextOfAnOutageIsNotRecorded(t *testing.T) {
-	t.Parallel()
-	s, _ := outlasting(t, func(k knowledgev1connect.KnowledgeServiceClient) knowledgev1connect.KnowledgeServiceClient {
-		return &unreachable{KnowledgeServiceClient: k, outages: 1_000_000}
-	})
-	if _, err := work.Submit(t.Context(), s.client, "remember", drift.Remember, &driftv1.RememberRequest{
-		Claims: &driftv1.Claims{Record: recordAt},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	eventually.Within(t, limit, "the task to wait", func() error {
-		attempts := s.task("remember").Attempts
-		if len(attempts) == 0 || attempts[0].Explanation != "Denden's server to answer" {
-			return fmt.Errorf("attempts: %v", attempts)
-		}
-		return nil
-	})
 }

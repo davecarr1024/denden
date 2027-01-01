@@ -14,6 +14,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/davecarr1024/denden/internal/github"
 )
 
 // exitDelay is how long the pipes of a program may stay open after it ended.
@@ -31,7 +33,7 @@ type unreachable struct{}
 func (unreachable) Error() string { return "the other repository could not be reached" }
 
 // Away has a task wait for GitHub, where the other repository is.
-func (unreachable) Away() string { return "GitHub" }
+func (unreachable) Away() string { return github.Name }
 
 // What git 2.43 writes, with LC_ALL=C, when it goes to another repository. Each
 // pattern starts at the start of a line, so text that the server sends through,

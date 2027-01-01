@@ -214,6 +214,9 @@ func TestWhatWentWrongDecidesWhatTheTaskDoes(t *testing.T) {
 			if wantPostponement && (usage == nil || usage.Microdollars != 0) {
 				t.Errorf("usage = %v, want zero, or the task would still hold its budget when it is tried again", usage)
 			}
+			if _, wantOutage := test.kind.(**work.Outage); (work.Away(err) == "Claude") != wantOutage {
+				t.Errorf("%v says that %q is away", err, work.Away(err))
+			}
 			if errors.As(err, &postponement) != wantPostponement || errors.As(err, &failure) != wantFailure {
 				t.Errorf("error is a %T, want %T", err, test.kind)
 			}

@@ -469,7 +469,6 @@ Code: `internal/task`, `internal/scheduler`, `internal/work`.
   of the task: the task waits and records when to try again. Such an attempt does
   not count towards the limit on attempts, so a task can wait like this for as
   long as it takes.
-- **Outages.** [One policy](#outages) has every task wait for a service that is away.
 
 Code: `internal/task`, `internal/scheduler`, `internal/plans`.
 
@@ -484,17 +483,20 @@ workers, in `internal/work/outage.go`:
   itself who is away. So the core need not know whom its workers talk to. Any other error breaks
   the attempt as before: the task tries again after 1 and then 2 seconds, and fails at the third.
 - **How long.** The task waits 30 seconds, and twice as long each time, up to 5 minutes. The
-  outages so far took from seconds to 19 minutes. After 24 hours of nothing else the errors
-  count again. So the work ends within seconds and says who did not answer, and for how long.
-  A broken attempt does not start the 24 hours again, and any other end of an attempt does.
+  outages so far took from seconds to 19 minutes. After 24 hours in which no attempt got
+  further, whoever was away, the errors count again. So the work ends within seconds and says who
+  did not answer, and from when to when it was tried. A broken attempt does not start the 24 hours
+  again, and any other end of an attempt does, such as a look at a check that still runs.
 - **What it may cost.** Only an attempt that cost nothing waits like this. One that has paid, or
   may have and did not say, breaks. So an outage repeats paid work at most twice, and each
   repetition needs room under the cap for its full price first. A writer whose fetch fails
   reports a cost of zero, because it asked no model, which frees what was set aside for it.
-- **What is recorded.** Who is away, and never the text of the error, which can name an address.
+- **What is recorded.** Who is away. The text of the error goes into no task and no log, because it can name
+  an address.
 
 Claude is away if its program reports a 5xx. Codex's program reports no such number, so an outage
-of Codex still breaks attempts. Three tasks that only keep records, `ReconcileDocuments`,
+of Codex still breaks attempts. So does one of Claude that gives no cost, and its tries lie only
+seconds apart. Three tasks that only keep records, `ReconcileDocuments`,
 `RecordHelp` and `KeepLessons`, have a wait of their own: 15 minutes after any error, without an
 end, because they cost nothing.
 
@@ -1533,7 +1535,7 @@ connection, or gets 408, 429 or a 5xx, and if a fetch runs into its time limit. 
 why only in words, so the end of its error output of these two commands is compared with
 fixed patterns, and goes into no error or log. After any other error that would break an
 attempt, the publisher asks where `main` is, and waits if that gets no answer.
-A look at a check that still runs starts the 24 hours again. If
+If
 GitHub refuses to move `main` with a 403 or a 422, `LandChange` returns that as its
 reason. A 403 that speaks of a rate limit is no refusal, and the landing waits.
 
