@@ -1743,6 +1743,16 @@ Say here, in as many lines as it takes, what to change.
 
 A line of three dashes ends the text, so that a signature can follow.
 
+In a request for a change whose words were public, up to three lines, `Shows: CONTRACT succeeds`
+or `Shows: "WORDS" ends` with at least three words, say what will show that it works. For three
+days after such a request ends with a pull request, once the change is on `main`, the publisher
+looks for this in attempts by programs built with it, and says once on the pull request what was
+seen, was not, or cannot be told, as it says of what is still open when the three days end.
+`succeeds` is seen once a task of the contract succeeds, and `ends` a day after Den first ran the
+change, if no such attempt failed with the words and a contract that failed with them before has
+succeeded. What only a private request shows settles nothing there. The publisher looks every ten
+minutes. A line that starts with `Shows:` in neither form is said to be unreadable.
+
 **Who may ask:** only the owner of the repository, as GitHub says. A comment that was
 edited does not count, because others with rights here may edit it, and neither does one
 that an App makes under its own account. One that an App makes for the owner counts as the
