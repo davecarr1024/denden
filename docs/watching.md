@@ -989,7 +989,14 @@ requests cannot be read, it gives no numbers. If Knowledge cannot be reached, th
 so and the rest of the page shows. A reader gets the counts, shares, states and item names,
 and no file paths, test names or words of requests. For them a file that is gone is not told.
 
+<<<<<<< main
 <a name="phone-alerts"></a>
+=======
+**Without a change.** One more folded line counts the requests for a change of the last 7 days that
+neither landed nor left a pull request, cancelled ones apart, and says when this is partial. Opened,
+it lists the latest ten, why as *How It Went* says it, and a later `Again:` request, if any. A reader gets only counts.
+
+>>>>>>> change
 ## Phone Alerts
 
 For you can have this device alerted when a decision is ready. It takes
