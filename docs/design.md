@@ -118,6 +118,8 @@ is the starting point for the [proposed hierarchy](v2.md#from-knowledge-to-work)
 V1 selects knowledge by explicit refs and simple link lookups. Richer
 composition and automatic expansion wait for real need.
 
+Code: `internal/knowledge`, `internal/value`.
+
 <a name="views"></a>
 ## Views
 
@@ -144,6 +146,8 @@ A view answers: has this contract already been fulfilled for these inputs?
 
 Programs can also call `view.Get` in process. The scheduler uses the same
 stored views. Two unfinished tasks can still do the same work.
+
+Code: `internal/view`.
 
 <a name="the-contract-rule"></a>
 ## The Contract Rule
@@ -181,6 +185,8 @@ The shared failure reasons are: invalid input, insufficient information, not
 possible, not permitted, budget exhausted, attempts exhausted, dependency
 failed, and cancelled. Each carries a readable explanation and its cause.
 
+Code: `internal/contract`, `internal/task`.
+
 <a name="tasks-children"></a>
 ## Tasks: Children
 
@@ -217,6 +223,8 @@ code around it. The scheduler needs no knowledge of those patterns.
   lease. The SDK releases the worker's execution slot meanwhile, so waiting
   parents cannot starve their children.
 
+Code: `internal/task`, `internal/work`.
+
 <a name="tasks-handoff"></a>
 ## Tasks: Handoff
 
@@ -248,6 +256,8 @@ produces something else needs a final task that converts it.
 
 A handoff is therefore how a task waits without staying alive. It suits long
 waits, especially for humans; `Await` suits short ones.
+
+Code: `internal/task`, `internal/work`.
 
 <a name="tasks-structure-without-deadlock"></a>
 ## Tasks: Structure Without Deadlock
@@ -289,6 +299,8 @@ only a server with another contract version can go on with says so when it is
 read. A dependent task's inputs are complete only when its dependencies
 succeed, so it looks for a matching view then. Every task is recorded as Blocked
 first, even if it is Ready in the same transaction.
+
+Code: `internal/task`, `internal/scheduler`.
 
 <a name="versions-that-only-add"></a>
 ### Versions that only add
@@ -340,6 +352,8 @@ These guarantees hold once no older scheduler is running, and Den's upgrade
 stops the servers first. The transition that makes a task Ready names a retired
 view, if there was one.
 
+Code: `internal/contract`, `internal/scheduler`.
+
 <a name="tasks-execution-rules"></a>
 ## Tasks: Execution Rules
 
@@ -348,6 +362,8 @@ change of a task, which is saved with its transitions in one database transactio
 root task and its descendants form a tree. A database lock on the root serializes
 commands on a tree, and time comes from the database clock. Correctness never
 depends on there being only one scheduler process.
+
+Code: `internal/task`, `internal/scheduler`.
 
 <a name="task-origin"></a>
 ### Origin
@@ -370,6 +386,8 @@ stored task.
 
 No page and no answer on GitHub shows it. Whoever
 [only reads](#who-may-do-what) gets the kind and not the link.
+
+Code: `internal/task`, `internal/work`.
 
 <a name="claims-and-leases"></a>
 ### Claims And Leases
@@ -396,6 +414,8 @@ No page and no answer on GitHub shows it. Whoever
 - **Human decisions.** They have no lease or timeout. An answer names the task,
   whose question and pinned evidence never change, and is accepted once. "No" is
   a value, not a failure.
+
+Code: `internal/task`, `internal/scheduler`, `internal/work`.
 
 <a name="money-and-limits"></a>
 ### Money And Limits
@@ -453,6 +473,8 @@ No page and no answer on GitHub shows it. Whoever
   evidence, or the answer comes too late, the task waits 30 seconds and asks
   again. This too counts towards no limit. Any other error breaks the attempt.
 
+Code: `internal/task`, `internal/scheduler`, `internal/plans`.
+
 <a name="authority-and-files"></a>
 ### Authority And Files
 
@@ -472,6 +494,8 @@ No page and no answer on GitHub shows it. Whoever
   editor has reached, and only if it is byte for byte what git writes for its
   result, so that a reader sees all it does. The worker still has to confine the
   editor to its directory and end every process it leaves.
+
+Code: `internal/workspace`, `internal/github`, `internal/runas`, `internal/drift`.
 
 <a name="choosing-an-implementation"></a>
 ### Choosing An Implementation
@@ -546,6 +570,8 @@ separate contracts. Both offer `AvailableProjectDefects` too, but by
   by Codex needs as [many reviews](#a-second-opinion-while-a-plan-is-used-up) as
   any other.
 
+Code: `internal/scheduler`, `internal/plans`, `internal/app`.
+
 <a name="preparing-material"></a>
 ## Preparing Material
 
@@ -570,6 +596,8 @@ files. `BriefProposal` prepares a proposal for a person. What a model is told is
 together inside the task that asks it, as in reviews and developing. Gathering from
 knowledge by its links, to a depth that the input gives, is not built.
 
+Code: `internal/propose`.
+
 <a name="services"></a>
 ## Services
 
@@ -588,6 +616,8 @@ if the build did not name one. It needs no server and no settings.
 
 Configuration chooses which implementation of a contract each worker offers.
 For [registered writes](#choosing-an-implementation) the scheduler chooses among plans.
+
+Code: `internal/app`, `internal/postgres`, `internal/httpserver`, `internal/config`.
 
 <a name="restart-and-recovery"></a>
 ### Restart And Recovery
@@ -614,6 +644,8 @@ The following rules let workers and servers come and go.
 - **Schema changes are a separate step**, not a side effect of starting a
   scheduler.
 
+Code: `internal/scheduler`, `internal/work`, `internal/postgres`, `internal/app`.
+
 <a name="task-api"></a>
 ### Task API
 
@@ -624,6 +656,8 @@ The following rules let workers and servers come and go.
 fetch from PostgreSQL only the records that the server does not hold by ID and row version,
 of which it keeps up to 64 MB. The start time of PostgreSQL is part of what finds a record,
 so none outlives a restore, which puts the data into a PostgreSQL that started anew.
+
+Code: `internal/scheduler`, `internal/rpcerr`, `internal/cli`.
 
 <a name="the-workers-secrets"></a>
 ### The Workers' Secrets
@@ -730,6 +764,8 @@ though two cancellations that arrive at the same moment can both be written. If 
 between, the act holds without a name. The names stay out of the records of tasks, which can
 become public.
 
+Code: `internal/authority`, `internal/httpserver`.
+
 <a name="stopping-den"></a>
 ## Stopping Den
 
@@ -758,6 +794,8 @@ little. Each stop is recorded with the time and the name. If the pages do not kn
 is signed names one stop, by its number and time, so a start that is sent again, or that
 comes after another stop, does nothing. Whoever runs the server can do without the passkey,
 with `scripts/den.sh start-again` on its machine, and the record says so.
+
+Code: `internal/stop`, `internal/scheduler`.
 
 <a name="holding-a-request"></a>
 ## Holding A Request
@@ -797,6 +835,8 @@ A hold survives an update, because it is in the database. A server from before t
 ignores holds, so going back to it lets held work start. A publisher that knows holds lands
 nothing while the server that it asks does not, and starts nothing of its own while a choice or a
 change is unfinished there.
+
+Code: `internal/scheduler`, `internal/pages/steer.go`, `internal/pages/held.go`.
 
 <a name="noticing-trouble"></a>
 ## Noticing Trouble
@@ -887,6 +927,8 @@ A case starts no work by itself. A server that hangs cannot report itself, so af
 look that succeeded, Den can [tell a watcher outside](hosting.md#hear-when-den-is-silent) that it
 is alive. Only the copy that is relied on does.
 
+Code: `internal/trouble`.
+
 <a name="testing"></a>
 ## Testing
 
@@ -926,6 +968,8 @@ nothing. What keeps the pages safe is a rule, and stays here:
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load
   nothing from elsewhere.
+
+Code: `internal/story`, `internal/pages/story.go`.
 
 <a name="alerts"></a>
 ## Alerts
@@ -1040,6 +1084,8 @@ beside the same secret goes on as before, but may send again what was accepted a
 backup, and may bring back a subscription that was removed since. Elsewhere, with another
 secret, every browser enrols again.
 
+Code: `internal/push`, `internal/pages/static/alerts.js`.
+
 <a name="measurements"></a>
 ## Measurements
 
@@ -1052,6 +1098,8 @@ Prometheus runs beside Den, in a Compose project of its own, and asks every 30 s
 Den doesn't stop it. It reaches the server in a network that leads to the port for workers and not
 to the entrance for people. It keeps 400 days or 2 GB.
 [Measuring Den](measuring.md) says what is measured, why so, and the rules for a new measurement.
+
+Code: `internal/measure`.
 
 <a name="plan-readings"></a>
 ## Plan Readings
@@ -1075,6 +1123,8 @@ only to read it.
 A plan that was never read is *not known*, and so is a window that has reset since
 it was read. Denden stops asking Claude only when the plan refuses, at 100%,
 because that plan is for Denden alone.
+
+Code: `internal/plans`, `internal/claude`, `internal/codex`.
 
 <a name="den-and-backup"></a>
 ## Den And Backup
@@ -1194,6 +1244,8 @@ only adds: tables, columns that may be left out when a row is written, and index
 refuse nothing. A test holds every new migration to this. A change that must do otherwise
 says so in that test, and Den has to be stopped for it.
 
+Code: `scripts/den.sh`, `scripts/host.sh`, `scripts/home.sh`, `internal/heartbeat`.
+
 <a name="pull-requests"></a>
 ## Pull Requests
 
@@ -1220,6 +1272,8 @@ scripts do for them:
 How a request becomes a pull request, in rounds of writing, checking, and reviewing, has
 [a document of its own](developing.md). What follows here is what it relies on: the reviews,
 publishing, and landing.
+
+Code: `internal/develop`.
 
 <a name="reviews"></a>
 ## Reviews
@@ -1261,6 +1315,8 @@ built from, and does not start if the file does not hold what reviews use. So a 
 change never chooses the rule that judges it, and no review runs without its rule. A change of
 the file needs the owner. Each version keeps its words, because records name the version, so
 new words are a new version. Today one rule is in force, about workers.
+
+Code: `internal/review`, `internal/project`.
 
 <a name="rules-on-trial"></a>
 **Rules on trial.** The same file lists rules that reviews only try out, under `trial`. The
@@ -1353,6 +1409,8 @@ The writer may be of the same provider as the only review, so such a change can 
 another provider having seen it. Where a project has no invariant, `FindDefects` has no
 stand-in and waits for its own provider.
 
+Code: `internal/review`, `internal/scheduler`.
+
 <a name="publishing"></a>
 ## Publishing
 
@@ -1396,6 +1454,8 @@ published, look like a key or token. It pushes
 and opens nothing until a ruleset restricts updates of `main`, but it cannot see
 who may bypass that rule. Check branches are kept.
 
+Code: `internal/publish`, `internal/github`.
+
 <a name="when-github-is-away"></a>
 ### When GitHub Is Away
 
@@ -1412,6 +1472,8 @@ lasting fault still ends the work. Any other postponement, such as a look at a c
 still runs, starts that time again. If
 GitHub refuses to move `main` with a 403 or a 422, `LandChange` returns that as its
 reason. A 403 that speaks of a rate limit is no refusal, and the landing waits.
+
+Code: `internal/publish`, `internal/github`.
 
 <a name="landing-ordinary-changes"></a>
 ### Landing Ordinary Changes
@@ -1446,6 +1508,8 @@ all of this holds for exactly the opened head:
 If something does not hold, the value lists every reason, and the pull request stays open
 for a person. A failure of `LandChange` does the same. If the file says `person`, that is
 one of the reasons, so the others show what Denden would have done.
+
+Code: `internal/publish`, `internal/approval`.
 
 <a name="standards-of-approval"></a>
 #### Standards Of Approval
@@ -1509,6 +1573,8 @@ The pull request does not check which findings and reasons the judge was shown.
 A repair that changes nothing leaves the head it started from to be judged on the earlier review, but
 not after an answer of the owner, nor if a review of that head is missing or something blocks. A head that
 could not be brought up to a `main` that moved is judged all the same.
+
+Code: `internal/judge`.
 
 <a name="the-owners-approval"></a>
 #### The Owner's Approval
@@ -1608,6 +1674,8 @@ check, if its key were stolen.
 **Not yet:** a setting of an organization or of a person. And a change that does not fit
 onto a moved `main` is left to a person, instead of being given to the fixer.
 
+Code: `internal/publish/owner.go`, `internal/passkey`.
+
 <a name="asking-on-github"></a>
 ### Asking On GitHub
 
@@ -1683,6 +1751,8 @@ account. If an answer comes back under another account, the publisher takes no m
 requests, because it would repeat itself. When GitHub or the server does not answer, it
 looks again. An answer can appear twice if GitHub shows the first one late.
 
+Code: `internal/ask`.
+
 <a name="proposals"></a>
 ## Proposals
 
@@ -1706,6 +1776,8 @@ sense, the draft is one short question, and the one option is to drop it. An ans
 goes back to the model, and dropping it ends the request as not approved. A question is never
 approved, so it starts nothing.
 
+Code: `internal/propose`.
+
 <a name="a-yes-starts-the-changes"></a>
 ### A Yes Starts The Changes
 
@@ -1725,6 +1797,8 @@ nothing else: each change is checked, reviewed, and lands or waits for a person
 [like any other](#landing-ordinary-changes). Once the publisher has seen a hand-landed step on
 `main`, it asks GitHub about it again only once after each restart. It looks at the 200
 requests that changed last, so an approval waiting behind that many would be forgotten.
+
+Code: `internal/ask`.
 
 <a name="choosing-what-comes-next"></a>
 ### Choosing What Comes Next
@@ -1797,6 +1871,8 @@ failed, or the quote was not found, the same commit is not weighed again for a d
 moves, the next hour may choose again. The publisher sees the latest 200 choices and changes of
 this kind.
 
+Code: `internal/planning`, `internal/ask`.
+
 <a name="asking-whether-the-design-still-holds"></a>
 ### Asking Whether The Design Still Holds
 
@@ -1826,6 +1902,8 @@ holds, something is only missing, the idea is broken, or it cannot be told. At m
 answers may find something wrong, each with one or two sentences of evidence, a file that was
 shown, and the smallest repair. Nothing wrong is a good result.
 
+Code: `internal/upkeep`, `internal/ask`.
+
 <a name="decisions"></a>
 ### Decisions
 
@@ -1851,6 +1929,8 @@ owner](#the-owners-approval). A worker cannot, even one that is taken over. Any 
 ask for the same changes, with a higher cap, without a proposal, so a yes without a
 signature opens nothing more. The answer in the task says only that it came from a page. Who
 gave it is in the record of what people did.
+
+Code: `internal/decision`.
 
 <a name="first-model-provider"></a>
 ## First Model Provider
@@ -1935,3 +2015,5 @@ should use API keys. Neither it nor the
 [page on running the program from scripts](https://code.claude.com/docs/en/headless)
 says whether unattended personal use is ordinary. I start every check by hand
 and cap it, and will move to an API key if that is ever ruled out.
+
+Code: `internal/model`, `internal/claude`, `internal/codex`, `internal/program`, `internal/runas`.
