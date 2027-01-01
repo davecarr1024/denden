@@ -3,9 +3,14 @@ package pages
 import (
 	"cmp"
 	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protopath"
 	"google.golang.org/protobuf/reflect/protorange"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -18,6 +23,7 @@ import (
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	upkeepv1 "github.com/davecarr1024/denden/gen/denden/upkeep/v1"
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/workspace"
@@ -28,9 +34,11 @@ const (
 	// sentence that is longer stands alone, and is cut only beyond headlineRunes
 	// twice over.
 	toldRunes = 200
-	// mostFindings and mostDocuments are how many of them the inspector names.
+	// mostFindings, mostDocuments and mostFiles are how many of them the
+	// inspector names.
 	mostFindings  = 3
 	mostDocuments = 3
+	mostFiles     = 3
 	// unworded is said of a value that has no words here.
 	unworded = "It has a result, which its task page shows."
 )
@@ -50,22 +58,60 @@ type stepTold struct {
 // item.
 type toldDocument struct{ Name, Link string }
 
-// tellStep reads only what the task holds. It is nil for one that did not end
-// well, returned nothing, or handed off, whose value is that of another task. If
-// it says what the request asked for, the line that said so before is dropped.
+// tellStep reads only what the page has read. It is nil for a step that did not
+// end well or returned nothing. One that handed off says what its last step came
+// to, if that has words. If it says what the request asked for, the line that
+// said so before is dropped.
 func tellStep(n *node) *stepTold {
-	if n.State != taskv1.State_STATE_SUCCEEDED || n.HandedOffTo != "" || n.Outcome.GetValue() == nil {
+	if n.State != taskv1.State_STATE_SUCCEEDED {
 		return nil
 	}
-	told := &stepTold{Lines: resultLines(n.Task)}
+	if n.HandedOffTo != "" {
+		return tellLast(n)
+	}
+	if n.Outcome.GetValue() == nil {
+		return nil
+	}
+	lines, namedFindings := resultLines(n.Task)
+	told := &stepTold{Lines: lines}
 	told.given(n)
+	// A repair that has named its findings does not say them twice.
+	if namedFindings {
+		told.Given = ""
+	}
 	return told
 }
 
+// tellLast says what the last of the steps that took over from this one came
+// to. It is nil if that one was not read, did not end well, or has no words.
+func tellLast(n *node) *stepTold {
+	last := n
+	for last.HandedOffTo != "" {
+		next := find(last, last.HandedOffTo)
+		if next == nil || next == last {
+			return nil
+		}
+		last = next
+	}
+	if last.State != taskv1.State_STATE_SUCCEEDED || last.Outcome.GetValue() == nil {
+		return nil
+	}
+	lines, _ := resultLines(last.Task)
+	if lines[0] == unworded {
+		return nil
+	}
+	return &stepTold{Lines: lines}
+}
+
+// inputOf reads the input of a task, and reports whether it is of this type.
+func inputOf(t *taskv1.Task, into proto.Message) bool {
+	return cmp.Or(t.CompleteInput, t.Input).UnmarshalTo(into) == nil
+}
+
 // resultLines says what came of a task, from the value that it returned. Of a
-// value that has no words here, it says only that there is one.
-func resultLines(t *taskv1.Task) []string {
-	var lines []string
+// value that has no words here, it says only that there is one. It reports
+// whether the lines name the findings that a repair was for.
+func resultLines(t *taskv1.Task) (lines []string, namedFindings bool) {
 	// A value of an unknown type, or a damaged one, has no words.
 	message, err := t.Outcome.GetValue().UnmarshalNew()
 	if err != nil {
@@ -73,8 +119,30 @@ func resultLines(t *taskv1.Task) []string {
 	}
 	switch m := message.(type) {
 	case *changev1.Patch:
-		if t.Contract == develop.WriteChange.Name || t.Contract == develop.FixChange.Name {
+		switch t.Contract {
+		case develop.WriteChange.Name:
 			lines = patchLines(m)
+		case develop.FixChange.Name:
+			lines, namedFindings = repairLines(t, m)
+		case publish.UpdateChange.Name:
+			lines = updateLines(t, m)
+		}
+	case *changev1.Head:
+		if commit := m.Repository.GetCommit(); commit != "" {
+			lines = []string{fmt.Sprintf("It published %.12s for GitHub's check.", commit)}
+		}
+	case *reviewv1.Material:
+		if files := len(m.Files) + len(m.Unshown); files > 0 {
+			said := fmt.Sprintf("It holds %d changed %s ready for review", files, plural(files, "file"))
+			if len(m.Unshown) > 0 {
+				said += fmt.Sprintf(", %d of them not in full", len(m.Unshown))
+			}
+			lines = []string{said + "."}
+		}
+	case *reviewv1.ProjectInvariant:
+		in := &reviewv1.ReadInvariantRequest{}
+		if inputOf(t, in) && in.Ref.GetItem() != "" {
+			lines = []string{fmt.Sprintf("It holds the rule %s ready.", cutName(in.Ref.Item))}
 		}
 	case *reviewv1.Findings:
 		lines = findingLines(m.Findings, mostFindings)
@@ -92,16 +160,7 @@ func resultLines(t *taskv1.Task) []string {
 			}
 		}
 	case *changev1.Checked:
-		switch m.Result {
-		case changev1.Checked_RESULT_PASSED:
-			lines = []string{"GitHub's check passed."}
-		case changev1.Checked_RESULT_FAILED:
-			lines = []string{"GitHub's check failed."}
-			// A reader is shown no log, and so no failure of it.
-			if failures := publish.FailuresIn(m.Log); len(failures) > 0 {
-				lines = append(lines, "First: "+failureWords(failures[0])+".")
-			}
-		}
+		lines = checkedLines(m)
 	case *changev1.Assessment:
 		if m.Ordinary {
 			lines = []string{"Ordinary: a rule may approve it."}
@@ -131,9 +190,9 @@ func resultLines(t *taskv1.Task) []string {
 		lines = []string{alignmentWords(m.Answers)}
 	}
 	if len(lines) == 0 {
-		return []string{unworded}
+		return []string{unworded}, false
 	}
-	return lines
+	return lines, namedFindings
 }
 
 // alignmentWords says what a look at whether the design still holds found: how
@@ -162,7 +221,216 @@ func alignmentWords(answers []*upkeepv1.Answer) string {
 	return "It found nothing."
 }
 
-// patchLines says what a writer or a repair made of a change.
+// checkedLines says what GitHub's check found.
+func checkedLines(checked *changev1.Checked) []string {
+	switch checked.GetResult() {
+	case changev1.Checked_RESULT_PASSED:
+		return []string{"GitHub's check passed."}
+	case changev1.Checked_RESULT_FAILED:
+		lines := []string{"GitHub's check failed."}
+		// A reader is shown no log, and so no failure of it.
+		if failures := publish.FailuresIn(checked.Log); len(failures) > 0 {
+			lines = append(lines, "First: "+failureWords(failures[0])+".")
+		}
+		return lines
+	}
+	return nil
+}
+
+// repairLines says what a repair was for, and which files of the change it
+// changed. It names no file if it cannot read both differences, as for a reader,
+// who is shown neither, or if one of them is missing, and says so. It reports
+// whether it named the findings.
+//
+// The verdict on a conflict with main is made without GitHub, and only the log
+// and the difference tell it apart. A reader is shown neither, so of a failed
+// verdict a reader is not told who gave it.
+func repairLines(t *taskv1.Task, patch *changev1.Patch) (lines []string, namedFindings bool) {
+	in := &changev1.FixChangeRequest{}
+	if !inputOf(t, in) {
+		return nil, false
+	}
+	switch n := len(in.Findings); {
+	case develop.HoldsConflict(in.Patch, in.Checked):
+		lines = []string{"It was for a conflict with main."}
+	case in.Checked.GetResult() == changev1.Checked_RESULT_FAILED && in.Checked.GetLog() == authority.Hidden:
+		lines = []string{"The head before it did not pass."}
+	case in.Checked.GetResult() == changev1.Checked_RESULT_FAILED:
+		lines = checkedLines(in.Checked)
+		// Not the words of the step that checks, which are of the head it checked.
+		lines[0] = "It was for GitHub's failed check."
+	case n == 1:
+		lines, namedFindings = []string{because("For 1 finding", in.Findings[0].Problem)}, true
+	case n > 1:
+		lines, namedFindings = []string{because(fmt.Sprintf("For %d findings, the first", n), in.Findings[0].Problem)}, true
+	}
+	before, after := fileParts(in.Patch.GetDiff()), fileParts(patch.Diff)
+	if len(before) == 0 || len(after) == 0 {
+		return append(lines, "What it changed could not be compared."), namedFindings
+	}
+	var changed []string
+	for name, part := range after {
+		if before[name] != part {
+			changed = append(changed, name)
+		}
+	}
+	for name := range before {
+		if _, kept := after[name]; !kept {
+			changed = append(changed, name)
+		}
+	}
+	if len(changed) == 0 {
+		return append(lines, "It changed nothing."), namedFindings
+	}
+	slices.Sort(changed)
+	named := changed[:min(len(changed), mostFiles)]
+	for i, name := range named {
+		named[i] = cutName(name)
+	}
+	said := "It changed " + strings.Join(named, ", ")
+	if more := len(changed) - len(named); more > 0 {
+		said += fmt.Sprintf(" and %d more", more)
+	}
+	return append(lines, said+"."), namedFindings
+}
+
+// hunkHeader begins a hunk, and says how many lines it has before and after. A
+// count of one is left out.
+var hunkHeader = regexp.MustCompile(`^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@`)
+
+// wholeHunks reports whether each hunk of a difference has the lines that it
+// declares, no fewer and no more.
+func wholeHunks(diff string) bool {
+	before, after, inside := 0, 0, false
+	count := func(said string) int {
+		// One that is too large gives the largest number, which no hunk fills.
+		n, _ := strconv.Atoi(cmp.Or(said, "1"))
+		return n
+	}
+	for line := range strings.Lines(diff) {
+		next := strings.HasPrefix(line, "diff ")
+		at := hunkHeader.FindStringSubmatch(line)
+		// A new hunk or file begins only when the last hunk is full.
+		if (next || at != nil) && (before != 0 || after != 0) {
+			return false
+		}
+		switch {
+		case next:
+			inside = false
+			continue
+		case at != nil:
+			before, after, inside = count(at[1]), count(at[2]), true
+			continue
+		case !inside || line[0] == '\\':
+			continue
+		}
+		if line[0] == ' ' || line[0] == '-' {
+			before--
+		}
+		if line[0] == ' ' || line[0] == '+' {
+			after--
+		}
+		if !strings.ContainsRune(" +-", rune(line[0])) || before < 0 || after < 0 {
+			return false
+		}
+	}
+	return before == 0 && after == 0
+}
+
+// fileParts is the part of a difference for each of its files. It is empty for
+// no difference, for a text that is not one, and for one with a hunk that is not
+// whole.
+func fileParts(diff string) map[string]string {
+	names := workspace.Paths([]byte(diff))
+	if len(names) == 0 || !wholeHunks(diff) {
+		return nil
+	}
+	parts := map[string]string{}
+	// There is one piece for each name, since Paths read the same headers.
+	for i, part := range strings.Split("\n"+diff, "\ndiff --git ")[1:] {
+		// Only the last part of a difference still ends its last line.
+		parts[names[i]] += "diff --git " + strings.TrimRight(part, "\n") + "\n"
+	}
+	return parts
+}
+
+// updateLines says which commit a change was brought up to, and whether its
+// added and removed lines differ after it, or that this could not be compared.
+func updateLines(t *taskv1.Task, patch *changev1.Patch) []string {
+	commit := patch.GetRequest().GetRepository().GetCommit()
+	if commit == "" {
+		return nil
+	}
+	lines := []string{fmt.Sprintf("It was brought up to %.12s on main.", commit)}
+	in := &changev1.UpdateChangeRequest{}
+	var before map[string]string
+	if inputOf(t, in) {
+		before = fileParts(in.Patch.GetDiff())
+	}
+	after := fileParts(patch.Diff)
+	if len(before) == 0 || len(after) == 0 {
+		return append(lines, "What it changed could not be compared.")
+	}
+	headersBefore, editsBefore := changeItself(before)
+	headersAfter, editsAfter := changeItself(after)
+	switch {
+	case !maps.Equal(editsBefore, editsAfter):
+		return append(lines, "The added and removed lines differ after it.")
+	case !maps.Equal(headersBefore, headersAfter):
+		return append(lines, "The added and removed lines are the same after it.",
+			"What it does to a file besides them differs, such as its mode.")
+	}
+	return append(lines, "The added and removed lines are the same after it.")
+}
+
+// changeItself is the parts of a difference without what moves with the commit
+// that it is made on: the hashes of the files, the places of the hunks, and the
+// lines around those that are added or taken out. Of each file it gives the
+// headers, such as its mode, apart from the edits, so that the order of the
+// files is no difference. A file without edits has none.
+func changeItself(parts map[string]string) (headers, edits map[string]string) {
+	headers, edits = map[string]string{}, map[string]string{}
+	for name, part := range parts {
+		header, edit := headersAndEdits(part)
+		headers[name] = header
+		if edit != "" {
+			edits[name] = edit
+		}
+	}
+	return headers, edits
+}
+
+// headersAndEdits takes the part of one file apart. That a line which is added
+// or taken out ends without a newline is among the edits.
+func headersAndEdits(diff string) (headers, edits string) {
+	var header, kept strings.Builder
+	inside, edited := false, false
+	for line := range strings.Lines(diff) {
+		switch {
+		case strings.HasPrefix(line, "diff "):
+			inside = false
+		case strings.HasPrefix(line, "@@ "):
+			inside = true
+			continue
+		case inside && line[0] == '\\' && edited:
+			// It says of the line before it that no newline ends it.
+		case inside && line[0] != '+' && line[0] != '-':
+			edited = false
+			continue
+		case !inside && strings.HasPrefix(line, "index "):
+			continue
+		}
+		edited = line[0] == '+' || line[0] == '-'
+		if inside {
+			kept.WriteString(line)
+		} else {
+			header.WriteString(line)
+		}
+	}
+	return header.String(), kept.String()
+}
+
+// patchLines says what a writer made of a change.
 func patchLines(patch *changev1.Patch) []string {
 	var lines []string
 	if title := beginning(patch.Title); title != "" {
