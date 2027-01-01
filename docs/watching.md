@@ -815,7 +815,14 @@ sees none of these lines.
 kept, or that none is yet, and links to the [list on Bootstrap](#lessons-from-repairs). It is
 not recorded which work used a version of the documents.
 
-**What keeps going wrong** follows. Each choice of next work is told what failed the same way in
+**What keeps going wrong** follows. It begins with **what breaks most often**: at most five
+lessons learned more than once, the most often first, each with its file, tests, how often and
+when last, and a link to its item. Without one, it says how many were learned once. A lesson not
+learned again for 90 days is left out. One whose file is gone may still stand here, since only the
+requests tell that, and they are counted on [Bootstrap](#lessons-from-repairs), which also says
+whether repairs became rarer.
+
+**What the latest choice was told** is below. Each choice of next work is told what failed the same way in
 several requests. The page shows what the latest choice with such a record was told, and when
 that choice was made. If it was told of nothing, the page says so, and shows nothing that an
 earlier choice was told. A choice of the contract's first version without findings has no such
