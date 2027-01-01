@@ -515,7 +515,7 @@ func short(text string) string {
 func (d Desk) startChange(ctx context.Context, chosen, base string, record *planningv1.Record, choice *planningv1.Choice) error {
 	basis := choice.Pick.GetPiece()
 	start := func(why string) error {
-		return d.change(ctx, byDenden, chosen+changeEnd, base, changeCap, choice.Change, choice.Change.Title+"\n\n"+choice.Change.Text+"\n\n"+why)
+		return d.change(ctx, byDenden, chosen+changeEnd, base, changeCap, choice.Change, checkable(choice.Change.Title+"\n\n"+choice.Change.Text+"\n\n"+why))
 	}
 	if at := slices.IndexFunc(record.GetFindings(), func(f *planningv1.Finding) bool { return f.Id == basis.GetFinding() }); at >= 0 {
 		f := record.Findings[at]
