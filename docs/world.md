@@ -112,8 +112,8 @@ selects the map as text.
 - **One smooth zoom.** Farther out, all cells of requests shrink to small parts and become part of one larger cell,
   their project. Nothing is exchanged for another picture on the way, and zooming in leads back to the same requests.
 - **Every project is there,** each as a cell of its own, also when only one exists.
-- **A click on a project** opens its details in the panel that slides in, as for a request: its goals, how far
-  it is, and links to what Den knows of its state. The same is found under a tab for projects.
+- **The details of a project are reached from it:** its goals, how far it is, and links to what Den knows of its
+  state. The first idea is a click that opens the panel, as for a request. A tab for projects holds the same.
 
 Not decided:
 
@@ -121,6 +121,7 @@ Not decided:
   can be zoomed into, are one thought.
 - **The name for a cell.** It is called a cell or a request today. *Job* is proposed, so that a project has jobs
   and a job has tasks. Until that is settled, nothing is renamed.
+- **What becomes of `/plan`** once the zoom leads to projects.
 
 ## Reaching In
 
