@@ -1830,7 +1830,7 @@ Code: `internal/ask`.
 <a name="choosing-what-comes-next"></a>
 ### Choosing What Comes Next
 
-`"planning": {"daily": 3}` in `.denden/project.json` lets the publisher start three changes of
+`"planning": {"daily": 12}` in `.denden/project.json` lets the publisher start twelve changes of
 its own accord in 24 hours; without it, none. It asks for a choice only when at most one other
 change goes on and nothing that it chose does; a waiting proposal or a [held](#holding-a-request)
 request does not count, a change waiting for the owner's answer does. It asks at most once an
@@ -1890,8 +1890,8 @@ proposals to the owner go on, and the log says once when the wait begins.
 The choice's contract cannot check the quote, so the publisher looks it up on `main` before it
 starts the request [like any other](#developing-a-change), capped at 10 dollars. A choice is
 capped at 3 dollars, the daily proposal at 5 and the
-[review of the design](#asking-whether-the-design-still-holds) at 3, so three changes a day count
-at most 50 dollars, approvals not included. Either provider can pick and word.
+[review of the design](#asking-whether-the-design-still-holds) at 3, so twelve changes a day count
+at most 167 dollars, approvals not included. Either provider can pick and word.
 
 What the plan does not decide is not picked, and at most proposed to the owner. Only the model is asked whether a piece belongs to
 an open milestone, is free, costs no money and needs nothing from the owner, or whether a
