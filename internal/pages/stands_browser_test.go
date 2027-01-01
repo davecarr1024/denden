@@ -153,6 +153,93 @@ func TestAMouseFollowsTheWordOfAMarkedRequestAndStillOpensItsName(t *testing.T) 
 	w.Wait(`location.pathname === "/world" && !!document.querySelector('.region.near[data-root="lamps"]') && ` + rested)
 }
 
+// workAndQuiet serves a world with two requests at work and four of which
+// nothing runs: one that is quiet, one that waits for the owner, one in trouble
+// and one that is held.
+func workAndQuiet(t *testing.T) string {
+	t.Helper()
+	s := newSite(t, time.Hour)
+	for _, key := range []string{"job", "more"} {
+		s.submit(nil, key, tt.Look("rail"))
+		s.claim("ann")
+	}
+	s.submit(nil, "ask", tt.Review("draft"))
+	for _, key := range []string{"idle", "stuck", "held"} {
+		s.submit(nil, key, tt.Draft(key))
+	}
+	s.must(s.tasks.Hold(t.Context(), "held", 0, "ann"))
+	noticed := func(context.Context) (trouble.Report, error) {
+		return trouble.Report{Looked: time.Now(), Cases: []trouble.Open{{Title: "It is stuck", Task: "stuck"}}}, nil
+	}
+	api := pages.API{Tasks: s.tasks, Knowledge: s.items, Views: s.views, Trouble: noticed, Holdings: s.tasks.Holdings}
+	api.Plans = plans.NewService(dbtest.New(t), slog.New(slog.DiscardHandler))
+	server := httptest.NewServer(pages.Handler(api, "denden", "", nil))
+	t.Cleanup(server.Close)
+	return server.URL + "/world"
+}
+
+// breathing is JavaScript for the requests whose outlines breathe.
+const breathing = `document.getAnimations().filter((a) => a.animationName === "breathe-line")
+	.map((a) => a.effect.target.dataset.of).sort().join()`
+
+// still is JavaScript for whether neither an outline nor a halo breathes.
+const still = `document.getAnimations().every((a) => !["breathe", "breathe-line"].includes(a.animationName))`
+
+func TestTheOutlineOfARequestAtWorkBreathesAndAQuietOneIsDimmer(t *testing.T) {
+	t.Parallel()
+	url := workAndQuiet(t)
+	for name, screen := range map[string]func(watched){
+		"phone":   func(w watched) { w.Phone(390, 844) },
+		"desktop": func(w watched) { onADesk(w.Tab) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := watch(t, url)
+			screen(w)
+			w.Wait(`document.querySelectorAll(".point.placed").length === 6 && ` + rested)
+			w.Wait(breathing + ` === "job,more"`)
+			// The line itself gets weaker, and not both at the same moment.
+			w.Wait(`+getComputedStyle(document.querySelector('.outlines path[data-of="job"]')).strokeOpacity < .8`)
+			if !browser.Eval[bool](w.Tab, `new Set([...document.querySelectorAll(".outlines path.runs")]
+				.map((p) => getComputedStyle(p).animationDelay)).size === 2`) {
+				t.Error("the outlines breathe in step")
+			}
+			for _, root := range []string{"job", "more", "ask", "idle", "stuck", "held"} {
+				got := browser.Eval[[]float64](w.Tab, fmt.Sprintf(`(() => {
+					const root = %q, region = document.querySelector('.region[data-root="' + root + '"]');
+					return [region.querySelector(".point .shape"), region.querySelector("h2"),
+						document.querySelector('.outlines path[data-of="' + root + '"]')]
+						.map((n, i) => +getComputedStyle(n)[i === 2 ? "strokeOpacity" : "opacity"]);
+				})()`, root))
+				shape, title, line := got[0], got[1], got[2]
+				if dimmed := root == "idle"; (shape < 1) != dimmed || title != 1 {
+					t.Errorf("%s has its shape at %v and its title at %v", root, shape, title)
+				}
+				// The strength of a line that breathes changes.
+				if root != "job" && root != "more" && (line < 1) != (root == "idle") {
+					t.Errorf("%s has its outline at %v", root, line)
+				}
+			}
+		})
+	}
+}
+
+func TestNoOutlineBreathesWithOldFactsOrLessMotion(t *testing.T) {
+	t.Parallel()
+	url := workAndQuiet(t)
+
+	w := watch(t, url)
+	w.Wait(breathing + ` === "job,more"`)
+	// A page that is hidden does not ask, and so its facts are old.
+	browser.Eval[any](w.Tab, `Object.defineProperty(document, "hidden", { get: () => window.away });
+		window.away = true; document.dispatchEvent(new Event("visibilitychange"))`)
+	w.Wait(dark + " && " + still)
+	browser.Eval[any](w.Tab, `window.away = false; document.dispatchEvent(new Event("visibilitychange"))`)
+	w.Wait(breathing + ` === "job,more"`)
+
+	w.ReduceMotion()
+	w.Wait(still)
+}
+
 func TestTheKeyboardStaysOnItsLinkWhenACaseComesToTheInspector(t *testing.T) {
 	t.Parallel()
 	url, over := elevenRequests(t)
