@@ -48,6 +48,8 @@ const usage = `A comment that asks for something starts with one of these lines:
 /denden propose -cap DOLLARS
   have a new feature proposed, about what the lines below it say, if there are any;
   what is approved in Den is then carried out
+/denden repair -cap DOLLARS
+  go on from this pull request of Denden, to repair what the lines below it say
 /denden status
   count unfinished tasks by activity or reason for waiting, and list the requests
   that are unfinished or ended in the last 24 hours, and how much of each model
@@ -220,6 +222,10 @@ func (d Desk) answer(ctx context.Context, me string, r request) error {
 	}
 	if found != nil { // The answer was lost.
 		return d.say(ctx, me, answer, r, "started "+found.Id+"\n")
+	}
+	// No command of a terminal goes on from a change, so this one has none.
+	if len(r.words) > 0 && r.words[0] == "repair" {
+		return d.repair(ctx, me, r)
 	}
 	args, err := d.args(ctx, r)
 	if err != nil {
