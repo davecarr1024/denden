@@ -117,8 +117,8 @@ type Publisher struct {
 	Now func() time.Time
 	// Stopped reports whether the owner has stopped Denden. Without it, nothing lands.
 	Stopped func(context.Context) (bool, error)
-	// Held reports whether the request with this root task is held. Without it, no
-	// landing waits for a hold.
+	// Held reports whether the request with this root task is held. Without it,
+	// nothing lands.
 	Held func(ctx context.Context, root string) (bool, error)
 	// LocalRepositories is for tests only, as in workspace.Source.
 	LocalRepositories string
