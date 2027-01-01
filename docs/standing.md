@@ -89,28 +89,22 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    happening now (#309), and what comes next and why, read from this very list (#325). What the plans have
    left is in Den already. Next is how fast they are used, how fast development moves, and what holds it up,
    such as too few writers.
-2. **Changes land without a session.** On the night to 30 December 2 of 16 did. Eight lacked a model's yes
-   that counts, and six touched guarded files. On the night to 31 December none did:
-   from 01:00 UTC on Denden wrote eleven of the changes that landed, and a session landed each. Nine were asked for with `-no-review`
-   and need a reading from outside until 5 January. The other two, #346 and #347, had also stopped at one test each,
-   which a session repaired. On 31 December, with Codex at its stop, #399, #405 and the
-   commit `dc1a87d` landed by themselves after a review by Claude. Later came #426, with my signed yes, #440, #445, #456, `ed51986` and `c3b376f`: nine by 21:00 UTC, by GitHub's record of who pushed to `main`. In the same hours most of what else landed was written by Denden too, but a session read and landed it. Of the 45 changes that Denden opened from 30 December, 20:00 UTC, to the afternoon of 31 December,
-   7 touched only files that a rule may land, and were short enough. 22 touched the scripts and styles of the pages, 14 the design, and
-   20 were longer than the 400 lines that a rule may land. A script acts with my
-   rights in my browser, so it waits for the trial of a model's judgment and not for a looser rule. Until then
-   a request is cut so that its part without scripts goes alone, where that costs nothing. So first more of what reviews say should be fixed is
-   repaired before a judge reads it. Before it came the end of a paid task that
-   its cap cannot pay for (#259), whose gaps #455 closed with my yes.
-   Codex had 8 percent of its week left on 30 December, until 5 January, and reviews use most of it. So each
-   request is weighed by the readings of Codex that it needs. First comes what makes a review cost less: Claude
-   does the search for simplifications, and questions begin alike for the cache. For Claude the opposite helped more:
-   its program wrote every review to a cache that nobody read, at twice the price, which made some fail at their limit.
-   Since #439 it writes none for a question. The first reviews after it show that reading costs exactly half as before. Then the view that is under way,
-   what is happening now, and the map that fills the window, which are on `main`. A finding that should be fixed also gets a round after the second review (#445). A change whose check
-   fails only because `main` has moved is now brought up instead of given up. Denden wrote that and landed it itself (#251). Since #335 it repairs such a change first, because
-   12 of 13 that were only brought up on 30 December failed again. Then the [trial](#the-trial-of-a-models-judgment)
-   ends, and then #228. A conflict with `main` kept #417 from landing
-   on 31 December, though its check had passed, and two findings of its review were left as well. Such a change now goes to the fixer (#433).
+2. **Changes land without a session.** On the night to 30 December 2 of 16 did, and on the night to
+   31 December none. After Claude stepped in for Codex's reviews, 15 landed by themselves on 31 December, one of them (#426)
+   with my signed yes, by GitHub's record of who pushed to `main`. Most of what else landed was written by Denden
+   too, but a session read and landed it. What keeps a change from landing alone, counted on the 45 that Denden opened from
+   30 December, 20:00 UTC, to the afternoon of 31 December:
+   - 22 touched scripts and styles of the pages. A script acts with my rights in my browser, so it waits for the
+     [trial](#the-trial-of-a-models-judgment) and then #228, and not for a looser rule. Until then a request is cut so that
+     its part without scripts goes alone, where that costs nothing.
+   - 14 touched the design, and 20 were longer than the 400 lines that a rule may land. Only 7 touched nothing but files that a rule may land and were short enough.
+   - A request with `-no-review` never lands alone.
+
+   What stopped changes on the way is repaired: a paid task that its cap cannot pay for (#259, #455), a check that
+   failed only because `main` had moved (#251, #335), a conflict with `main` (#433), and a finding that
+   should be fixed after the second review (#445). Codex is at its stop until 6 January, 01:39 UTC, and reviews use most of its
+   week, so each request is weighed by the readings of Codex that it needs. Reading costs Claude half
+   since #439, because its program no longer writes a cache that nobody reads.
 3. **The world and Den's pages go on briskly in a lane of their own,** beside the rest and not instead of it:
    its controls and the full map, titles that say what a cell is about, cut off or quiet, what waits or is in
    trouble, the content of a piece of information or a result, and then the rest of its

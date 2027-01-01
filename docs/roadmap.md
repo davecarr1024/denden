@@ -761,7 +761,7 @@ fixes its own failures.
    upgraded one copy at a time while the machine mostly waited for Docker. On 31 December its longest
    parts got machines of their own (#407, #418), which took it from about ten minutes to between six and
    a little over eight. Then the test of a whole Den was cut into two parts whose steps no longer wait for each
-   other, and the first run with that took five and a half.
+   other, and the first 20 runs that passed took five to a little over seven, half of them under five and three quarters.
 9. **No check of a head that is already behind.** If `main` has moved, a repair is brought up
    to it before it is published. Built.
 
