@@ -96,10 +96,11 @@ func childKey(owner, id string) (string, error) {
 }
 
 // Submitted returns the child of a running task with this key, if an earlier
-// attempt submitted it. One of a version that c does not take is refused, because
-// what it holds may not mean what c says. The error puts the task off and does not
-// end it, so that during an upgrade a program that reads that version can still
-// take it.
+// attempt submitted it. One of another contract is refused, and the error is a
+// *Failure, because no other program changes that. One of a version that c does
+// not take is refused too, because what it holds may not mean what c says. That
+// error puts the task off and does not end it, so that during an upgrade a program
+// that reads that version can still take it.
 func Submitted[In, Out proto.Message](ctx context.Context, t *Task, key string,
 	c contract.Contract[In, Out],
 ) (Handle[Out], bool, error) {
@@ -113,6 +114,11 @@ func Submitted[In, Out proto.Message](ctx context.Context, t *Task, key string,
 	}
 	if err != nil {
 		return Handle[Out]{}, false, fmt.Errorf("look up %s: %w", key, err)
+	}
+	if found := response.Msg.Task.GetContract(); found != c.Name {
+		return Handle[Out]{}, false, &Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: fmt.Sprintf(
+			"the earlier task %s under the key %s has the contract %s, and this program asks for %s",
+			id, key, found, c.Name)}
 	}
 	if found := response.Msg.Task.GetContractVersion(); !c.Takes(found) {
 		return Handle[Out]{}, false, &Postponement{Delay: time.Hour, WaitingFor: fmt.Sprintf(
