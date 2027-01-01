@@ -221,12 +221,29 @@ func TestNothingLandsWithoutAWayToAskAboutAStop(t *testing.T) {
 	o.first.Stop()
 	o.first.Wait()
 	o.Worker("deaf", publish.Publisher{
-		Hub: o.hub.Client(), Tasks: o.Tasks, Now: time.Now, LocalRepositories: o.hub.Repositories,
+		Hub: o.hub.Client(), Tasks: o.Tasks, Now: time.Now, LocalRepositories: o.hub.Repositories, Held: unheld,
 	}.Implementations()...).Start()
 
 	got, err := o.land(in, func() {})
 
 	if err == nil || o.hub.Branches()["main"] != o.hub.Base {
+		t.Errorf("got %v, %v, and main at %s", got, err, o.hub.Branches()["main"])
+	}
+}
+
+// Nor may one that cannot ask about a hold.
+func TestNothingLandsWithoutAWayToAskAboutAHold(t *testing.T) {
+	t.Parallel()
+	o, in := opened(t, ordinary, "echo b >> docs/a.md")
+	o.first.Stop()
+	o.first.Wait()
+	o.Worker("unasking", publish.Publisher{
+		Hub: o.hub.Client(), Tasks: o.Tasks, Now: time.Now, LocalRepositories: o.hub.Repositories, Stopped: working,
+	}.Implementations()...).Start()
+
+	got, err := o.land(in, func() {})
+
+	if err == nil || !strings.Contains(err.Error(), "no way to ask whether the request is held") || o.hub.Branches()["main"] != o.hub.Base {
 		t.Errorf("got %v, %v, and main at %s", got, err, o.hub.Branches()["main"])
 	}
 }
@@ -611,9 +628,12 @@ func (o office) replace(hub github.Client, tasks taskv1connect.TaskServiceClient
 	o.first.Stop()
 	o.first.Wait()
 	o.Worker("other", publish.Publisher{
-		Hub: hub, Tasks: tasks, Now: time.Now, LocalRepositories: o.hub.Repositories, Stopped: working,
+		Hub: hub, Tasks: tasks, Now: time.Now, LocalRepositories: o.hub.Repositories, Stopped: working, Held: unheld,
 	}.Implementations()...).Start()
 }
 
 // working says that nobody has stopped Denden.
 func working(context.Context) (bool, error) { return false, nil }
+
+// unheld says that no request is held.
+func unheld(context.Context, string) (bool, error) { return false, nil }
