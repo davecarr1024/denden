@@ -100,22 +100,38 @@ func TestEachEndingOfARequestIsSaidInOneSentence(t *testing.T) {
 		"another result": {[]*taskv1.Task{returned(t, &changev1.Patch{})}, unnamed},
 		"no value":       {[]*taskv1.Task{{Id: "job", State: taskv1.State_STATE_SUCCEEDED}}, unknown},
 		"cancelled":      {[]*taskv1.Task{{Id: "job", State: taskv1.State_STATE_CANCELLED}}, "It was cancelled."},
-		"failed": {[]*taskv1.Task{failedFor("job", taskv1.Reason_REASON_ATTEMPTS_EXHAUSTED, "")},
-			"It failed: attempts exhausted."},
+		"a newer reason": {[]*taskv1.Task{failedFor("job", taskv1.Reason(999), "")},
+			"It failed: a reason that this program does not know."},
 		"failed for another": {[]*taskv1.Task{
 			failedFor("job", taskv1.Reason_REASON_DEPENDENCY_FAILED, "job/a"),
 			failedFor("job/a", taskv1.Reason_REASON_BUDGET_EXHAUSTED, ""),
-		}, "It failed: budget exhausted."},
+		}, "It failed: there was not enough left to pay for it."},
 		"failed for one that is gone": {[]*taskv1.Task{failedFor("job", taskv1.Reason_REASON_DEPENDENCY_FAILED, "job/a")},
-			"It failed: dependency failed."},
-		"failed without a reason": {[]*taskv1.Task{failedFor("job", taskv1.Reason_REASON_UNSPECIFIED, "")},
-			"It failed. The reason is not known."},
+			"It failed: a step that it needs failed."},
 		"running":       {[]*taskv1.Task{running}, "Running now: Writing the change."},
 		"waiting":       {[]*taskv1.Task{{Id: "job", State: taskv1.State_STATE_READY}}, "Nothing runs now."},
 		"waits for you": {[]*taskv1.Task{{Id: "job", State: taskv1.State_STATE_READY, Human: true}}, "Nothing runs now: it waits for you."},
 	} {
 		if got := saidOfTheEnd(test.tasks); got != test.want {
 			t.Errorf("%s: the page says %q, want %q", name, got, test.want)
+		}
+	}
+	want := map[taskv1.Reason]string{
+		taskv1.Reason_REASON_UNSPECIFIED:              "It failed. The reason is not known.",
+		taskv1.Reason_REASON_INVALID_INPUT:            "It failed: what it was given was wrong.",
+		taskv1.Reason_REASON_INSUFFICIENT_INFORMATION: "It failed: it was not told enough.",
+		taskv1.Reason_REASON_NOT_POSSIBLE:             "It failed: what it was asked for cannot be done.",
+		taskv1.Reason_REASON_NOT_PERMITTED:            "It failed: it may not do that.",
+		taskv1.Reason_REASON_BUDGET_EXHAUSTED:         "It failed: there was not enough left to pay for it.",
+		taskv1.Reason_REASON_ATTEMPTS_EXHAUSTED:       "It failed: every allowed try failed.",
+		taskv1.Reason_REASON_DEPENDENCY_FAILED:        "It failed: a step that it needs failed.",
+		taskv1.Reason_REASON_CANCELLED:                "It failed: it was cancelled.",
+	}
+	for number, name := range taskv1.Reason_name {
+		reason := taskv1.Reason(number)
+		got := saidOfTheEnd([]*taskv1.Task{failedFor("job", reason, "")})
+		if sentence := want[reason]; sentence == "" || got != sentence {
+			t.Errorf("%s: the page says %q, want %q", name, got, sentence)
 		}
 	}
 }
