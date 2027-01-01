@@ -108,7 +108,8 @@ selects the map as text.
 
 ## Zoomed Out To Projects
 
-*Decided on 1 January. Nothing of this section runs yet, and it is a first design, kept loose until it has been used.
+*Decided on 1 January. The zoom itself runs since that day, and the rest does not yet. It is a first design, kept loose
+until it has been used.
 [What a project is](v2.md#what-a-project-is) has its own home. The [map of the plan](watching.md) at `/plan` is not it:
 that is a page of its own, one step beside the world.*
 
@@ -121,6 +122,9 @@ on these pages so far. A *request* is what a person or Denden asks for, and it c
 - **One smooth zoom,** from the steps of a job out to all projects. Farther out, all jobs shrink to small parts
   of one larger cell, their project. Nothing is exchanged for another picture on the way, and zooming never moves
   anything to another place.
+- **Each level is a stop.** Whoever looks closely and pulls back comes to rest at the whole map of the jobs, and
+  only a new movement goes on to the projects. The owner used it on the day it came: it took a few tries, was
+  found without help, and is to stay. Every later level, such as a branch that opens into its pieces, stops the same way.
 - **Every project is there,** each as a cell of its own, also when only one exists.
 - **A project has a body.** The goal is its center, each large part of the plan is a branch, and the pieces grow
   outward on it, as the steps of a job do. The body is small and dense, lies still in the middle, and stays when
