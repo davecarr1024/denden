@@ -1352,8 +1352,8 @@ The record of a review holds a verdict only on the rule about workers. These rul
 findings and nothing else.
 
 What a session or a person wrote is not reviewed inside Denden. Its pull request gives the
-verdicts, and `make submit` refuses to land it unless each rule of the file has one there. That
-a verdict is right, no script can tell.
+verdicts, and `make submit` refuses to land it unless each rule of the file has one there, and
+if one that blocks is broken. That a verdict is right, no script can tell.
 
 **The hierarchy of assurance.** Each rule is kept by the strongest of these means that fits it.
 A model judges only what no program can:
@@ -1364,6 +1364,9 @@ A model judges only what no program can:
 | Verify by a program before landing | Breaks that the structure shows | The core uses no application, each table has one owner, published contracts stay as they are, each rule has a verdict |
 | Judge by a model | What takes understanding | Workers do one job, `setbacks-wait`, `known-is-said` |
 | Measure in use | What only use shows | [How Denden is doing](watching.md), what became dearer or slower, whether a change was seen to work |
+
+A new rule is tried before it blocks. Version 2 of `setbacks-wait` had no trial of its own,
+because it only makes version 1 more exact, as I asked.
 
 A new rule says why no stronger means fits. If a part of it can be checked by a program, that
 part moves up. [What could move up](design-reviews.md#what-a-program-could-check) is listed.

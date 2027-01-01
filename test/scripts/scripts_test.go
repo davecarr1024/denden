@@ -85,9 +85,9 @@ func TestSubmitRefuses(t *testing.T) {
 
 	for name, body := range map[string]string{
 		"a pull request without verdicts":   "It is good.",
-		"one that leaves out a rule":        "- small-steps: pass\n- the rest: pass",
-		"one that only names a rule":        "- small-steps: pass\n- waits is a rule that others may pass over",
-		"one with a verdict in another row": "| small-steps | waits |\n| pass | pass |",
+		"one that leaves out a rule":        "- small-steps: pass\n- said: pass\n- the rest: pass",
+		"one that only names a rule":        "- small-steps: pass\n- said: pass\n- waits is a rule that others may pass over",
+		"one with a verdict in another row": "| small-steps | waits | said |\n| pass | pass | pass |",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -99,6 +99,25 @@ func TestSubmitRefuses(t *testing.T) {
 			out, ok := r.submit()
 
 			r.expectRefused(out, ok, "the pull request gives no verdict on")
+			r.expectNotChecked()
+		})
+	}
+
+	for name, body := range map[string]string{
+		"a break of the invariant":      "- small-steps: fail\n- waits: pass\n- said: pass",
+		"a break of a rule that blocks": "- small-steps: pass\n- waits: fail\n- said: pass",
+		"a break beside another answer": "- small-steps: pass\n- waits: pass\n- waits: fail\n- said: pass",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRepo(t)
+			p := r.pull()
+			p.Body = body
+			r.github("pulls", []pull{p})
+
+			out, ok := r.submit()
+
+			r.expectRefused(out, ok, "which blocks it")
 			r.expectNotChecked()
 		})
 	}
@@ -788,17 +807,10 @@ func newRepo(t *testing.T) *repo {
 	if err := os.MkdirAll(filepath.Join(r.dir, "work/.denden"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	r.write(".denden/invariants.json", `{"invariants": [
-    {
-      "name": "small-steps",
-      "version": 1
-    }],
-  "rules": [
-    {
-      "name": "waits",
-      "version": 1
-    }]
-}`)
+	r.write(".denden/invariants.json", `{"invariants": [{"name": "small-steps", "version": 1}], "rules": [
+    {"name": "waits", "version": 1, "rank": "blocking"},
+    {"name": "said", "version": 1, "rank": "should fix"}
+]}`)
 	r.git("init", "-q", "--bare", "-b", "main", r.bare("denden"))
 	r.git("init", "-q", "-b", "main")
 	r.git("remote", "add", "origin", address)
@@ -822,7 +834,7 @@ func newRepo(t *testing.T) *repo {
 }
 
 // verdicts is what a pull request says of the rules in the fixture's main.
-const verdicts = "- `small-steps`: pass, it does one thing.\r\n- waits: fail, it gives up.\r\n"
+const verdicts = "- `small-steps`: pass, it does one thing.\r\n- waits: unknown, nothing shows it.\r\n- said: fail, it guesses.\r\n"
 
 // pull is the open pull request for the branch.
 func (r *repo) pull() pull {
