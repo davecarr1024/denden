@@ -35,6 +35,8 @@ type Case struct {
 	// Phone says that the owner can do something about it, or loses something, so
 	// their phone is told. Every other case is listed only. It is needsOwner of the key.
 	Phone bool
+	// New says that it is a cause that came with the release.
+	New bool
 	// after is when the request of the task was last let go on. No wait counts
 	// from before it.
 	after time.Time
@@ -43,14 +45,16 @@ type Case struct {
 // signIn is in what a task waits for when a sign-in no longer works.
 const signIn = "login works"
 
-// repairPrefix names a request that a card started in words of Denden's own. It is not
-// the name of one from the box, which says that a person worded it.
+// repairPrefix names a request for a repair in words of Denden's own, which a card or
+// Denden itself started. It is not the name of one from the box, which says that a
+// person worded it.
 const repairPrefix = "fix-"
 
 // owners reports whether a request was started in Den, in its box or by a button of
-// a card. What is asked on GitHub is answered there, to whoever asked.
+// a card. What is asked on GitHub is answered there, to whoever asked, and nobody
+// asked for what Denden started by itself.
 func owners(id string) bool {
-	return strings.HasPrefix(id, "wish-") || strings.HasPrefix(id, repairPrefix)
+	return strings.HasPrefix(id, "wish-") || strings.HasPrefix(id, repairPrefix) && !byDenden(id)
 }
 
 var varying = regexp.MustCompile(`"[^"]*"|'[^']*'|\S*[0-9/]\S*`)

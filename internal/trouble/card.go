@@ -139,8 +139,12 @@ func (s *Service) follow(ctx context.Context, c row, settled bool) error {
 	case !settled:
 		return nil
 	case choice != "":
-		if err := s.act(ctx, c.Card, asked.Brief, choice, answer.Text); err != nil {
+		anew, err := s.actOnce(ctx, c, asked.Brief, choice, answer.Text)
+		if err != nil {
 			return err
+		}
+		if anew && c.Current {
+			return s.ask(ctx, c, false)
 		}
 		return s.settleCard(ctx, c, choice)
 	}
@@ -153,9 +157,19 @@ func (s *Service) follow(ctx context.Context, c row, settled bool) error {
 }
 
 // settleCard closes a card and notes what was chosen, unless another server did first.
+// The mark of an answered cause is seen at no end of time, so that no server forgets
+// it as an old case, also not one from before there were marks.
 func (s *Service) settleCard(ctx context.Context, c row, handled string) error {
-	_, err := s.pool.Exec(ctx, "UPDATE troubles SET card = '', handled = $3 WHERE key = $1 AND card = $2",
-		c.Key, c.Card, handled)
+	answered := ""
+	if why, ofCause := causeOf(c.Key); ofCause && handled != "" {
+		answered = s.answeredKey(why)
+	}
+	_, err := s.pool.Exec(ctx, `WITH settled AS (
+			UPDATE troubles SET card = '', handled = $3::text WHERE key = $1 AND card = $2 RETURNING key)
+		INSERT INTO troubles (key, title, task, found_at, seen_at, quiet, handled)
+		SELECT $4::text, '', '', now(), 'infinity'::timestamptz, true, $3::text FROM settled WHERE $4::text <> ''
+		ON CONFLICT (key) DO NOTHING`,
+		c.Key, c.Card, handled, answered)
 	return err
 }
 
@@ -176,9 +190,7 @@ func (s *Service) act(ctx context.Context, card string, b *decisionv1.Brief, cho
 	// What the owner wrote is never cut: only what Denden saw is.
 	wish := shown[whatAsked]
 	if choice == fix {
-		wish = "Something in Denden went wrong and needs a repair: " + b.Title +
-			"\n\nWhat happened:\n" + cut(shown[whatHappened], 3000) +
-			"\n\nStop it from happening again, or say why it should stay."
+		wish = repairWish(b.Title, shown[whatHappened])
 	}
 	if added != "" {
 		wish += "\n\nAlso said: " + added
@@ -190,11 +202,21 @@ func (s *Service) act(ctx context.Context, card string, b *decisionv1.Brief, cho
 	return s.Ask(ctx, prefix+name(card + choice)[:26], wish)
 }
 
+// repairWish words the request for a repair of what a card shows.
+func repairWish(title, happened string) string {
+	return "Something in Denden went wrong and needs a repair: " + title +
+		"\n\nWhat happened:\n" + cut(happened, 3000) +
+		"\n\nStop it from happening again, or say why it should stay."
+}
+
 // subject is what a case is about.
 type subject struct {
 	// wish is what the owner asked in the box, if the case is about that.
 	wish     string
 	happened string
+	// underWay is the task of the repair of its cause that Denden asked for by
+	// itself and that goes on, if one does.
+	underWay string
 }
 
 func (s *Service) about(ctx context.Context, c row) (subject, error) {
@@ -229,6 +251,9 @@ func (s *Service) about(ctx context.Context, c row) (subject, error) {
 		about.happened = plain(why)
 	} else if n := len(t.Attempts); n > 0 && t.Attempts[n-1].Explanation != "" {
 		about.happened = plain(t.Attempts[n-1].Explanation)
+	}
+	if why, ofCause := causeOf(c.Key); ofCause {
+		return s.aboutCause(ctx, c.Task, why, about)
 	}
 	return about, nil
 }
@@ -323,6 +348,9 @@ func (s *Service) brief(c row, about subject, more bool) *decisionv1.Brief {
 	if strings.HasPrefix(c.Key, back) {
 		b.Title, b.Summary = c.Title, "Den stays on the version before, and does not try this one again. "+suggestRepair
 	}
+	if about.underWay != "" {
+		b.Summary = underWayNote
+	}
 	b.Sections = []*decisionv1.Section{{Heading: whatHappened, Text: cut(about.happened, 4000)}}
 	if about.wish != "" {
 		b.Sections = append(b.Sections, &decisionv1.Section{Heading: whatAsked, Text: about.wish})
@@ -333,9 +361,15 @@ func (s *Service) brief(c row, about subject, more bool) *decisionv1.Brief {
 	if c.Task != "" {
 		b.Links = []*decisionv1.Link{{Label: "The work it is about", Target: &decisionv1.Link_Task{Task: c.Task}}}
 	}
+	if about.underWay != "" {
+		b.Links = append(b.Links, &decisionv1.Link{Label: "The repair that goes on", Target: &decisionv1.Link_Task{Task: about.underWay}})
+	}
 	if more {
-		b.Reply = "Open What happened and the work itself for all there is. I act only on a button; " +
-			"words you type beside one go with it."
+		words := "; words you type beside one go with it."
+		if about.underWay != "" {
+			words = "." // The summary says which words reach nobody.
+		}
+		b.Reply = "Open What happened and the work itself for all there is. I act only on a button" + words
 	}
 	// No task and nothing to start: the summary says it all.
 	if strings.HasPrefix(c.Key, short) {

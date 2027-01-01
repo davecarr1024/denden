@@ -51,7 +51,7 @@ func (r Release) Released(cases []Case, tasks []*taskv1.Task, now time.Time) []C
 	for i, c := range cases {
 		if rest, ok := strings.CutPrefix(c.Key, causePrefix); ok {
 			if _, why, _ := strings.Cut(rest, "|"); came[why] > 1 && !before[why] {
-				cases[i].Title = "New since the last release: " + c.Title
+				cases[i].Title, cases[i].New = "New since the last release: "+c.Title, true
 			}
 		}
 	}

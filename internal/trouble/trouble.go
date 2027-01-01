@@ -49,7 +49,8 @@ type Service struct {
 	LetGoOn func(ctx context.Context, root string) (time.Time, error)
 	// Alive is told after each look that succeeded, if it is set.
 	Alive func(context.Context) error
-	// Ask starts a request as the box would. With it, cases get cards.
+	// Ask starts a request as the box would. With it, cases get cards, and Denden
+	// asks by itself for the repair of what came with a release.
 	Ask func(ctx context.Context, key, wish string) error
 	// NoRequests says that no request can be started, so no card offers to.
 	NoRequests bool
@@ -62,7 +63,8 @@ type Service struct {
 	StopPage string
 	// Root is a path on the disk whose room is looked at.
 	Root string
-	// Settle is how long the service runs before it asks or cancels a card by itself.
+	// Settle is how long the service runs before it asks or cancels a card, or asks
+	// for a repair, by itself.
 	Settle  time.Duration
 	started time.Time
 	mu      sync.Mutex
@@ -137,13 +139,14 @@ func (s *Service) Look(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	var found []Case
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// A plan runs out by its readings, also while Denden is stopped.
 		running, err := shortfalls(ctx, tx, now)
 		if err != nil {
 			return err
 		}
-		found := Release{s.Commit, s.started}.Released(wrong, tasks, now)
+		found = Release{s.Commit, s.started}.Released(wrong, tasks, now)
 		if s.WentBack != "" {
 			commit, page, _ := strings.Cut(s.WentBack, " ")
 			why := "it did not start"
@@ -161,6 +164,8 @@ func (s *Service) Look(ctx context.Context) error {
 	})
 	if err == nil && s.Ask != nil {
 		s.cards(ctx)
+		// After the cards, so that an answer that was just taken counts.
+		s.repair(ctx, found)
 	}
 	return err
 }
