@@ -166,7 +166,7 @@ function lettering(name) {
   const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
   const size = parseFloat(style.fontSize);
   const column = getComputedStyle(name).flexDirection === "column";
-  const others = [...name.querySelectorAll(".held, .counts, .left-out, .more")]
+  const others = [...name.querySelectorAll(".held, .stands, .counts, .left-out, .more")]
     .filter(other => other.offsetWidth > 1)
     .map(other => ({width: other.offsetWidth, height: other.offsetHeight}));
   // Beside a short name stand the counts, on its line.
@@ -184,7 +184,7 @@ function lettering(name) {
 function heading({region, long}, far = false) {
   const name = region.querySelector("h2");
   const full = fullName(name.querySelector("a")).trim();
-  const others = [...name.querySelectorAll(".held, .counts, .left-out, .more")].map(other => other.textContent);
+  const others = [...name.querySelectorAll(".held, .stands, .counts, .left-out, .more")].map(other => other.textContent);
   return measure(JSON.stringify([long, far, full, others]), () => {
     const probe = element("div", undefined, long ? "region long" : "region");
     const copy = name.cloneNode(true);
@@ -1070,12 +1070,13 @@ function place() {
     }
     const path = svg("path", {d: outline(centre, cell(root), root)});
     if (ended) path.classList.add("ended");
+    if (region.dataset.stands) path.classList.add(region.dataset.stands);
     path.dataset.of = root;
     outlines.append(path);
     // One ended task may say the name already, where it is named.
     const called = fullName(region.querySelector("h2 a"));
     region.classList.toggle("alone", ended && own.length === 1 && own[0].title === called &&
-      !own[0].node.classList.contains("nameless"));
+      !own[0].node.classList.contains("nameless") && !region.dataset.stands);
     region.classList.add("placed");
   }
   join(before);
@@ -1273,10 +1274,10 @@ function label() {
       }
     }
     if (!found) {
-      // A held request keeps its word where its name has no room.
-      const held = !!name.querySelector(".held");
-      name.classList.toggle("unnamed", view.scale < 1 && !held);
-      name.classList.toggle("nameless", view.scale < 1 && held);
+      // A held or marked request keeps its word where its name has no room.
+      const worded = !!name.querySelector(".held, .stands");
+      name.classList.toggle("unnamed", view.scale < 1 && !worded);
+      name.classList.toggle("nameless", view.scale < 1 && worded);
       return;
     }
     name.style.top = found.y + "px";
@@ -1307,20 +1308,20 @@ function label() {
   scene.canvas.style.setProperty("--scale", view.scale);
   if (view.scale >= 1) return;
   const boxes = names.map(({name, rx}) =>
-    ({name, rx, held: name.querySelector(".held"), box: name.getBoundingClientRect()}));
+    ({name, rx, said: [...name.querySelectorAll(".held, .stands")], box: name.getBoundingClientRect()}));
   const taken = [];
-  // Held requests come first, so that other names give way to their word.
-  boxes.sort((a, b) => !!b.held - !!a.held).forEach(({name, rx, held, box}) => {
+  // Held and marked requests come first, so that other names give way to their words.
+  boxes.sort((a, b) => !!b.said.length - !!a.said.length).forEach(({name, rx, said, box}) => {
     const out = name.classList.contains("unnamed") || (2 * rx - 8) * view.scale < 30 || taken.some(other =>
       box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom);
     if (!out) {
       taken.push(box);
       return;
     }
-    // The word that a request is held stays, also where its name has to go.
-    name.classList.toggle("unnamed", !held);
-    name.classList.toggle("nameless", !!held);
-    if (held) taken.push(held.getBoundingClientRect());
+    // The words of a request stay, also where its name has to go.
+    name.classList.toggle("unnamed", !said.length);
+    name.classList.toggle("nameless", said.length > 0);
+    taken.push(...said.map(word => word.getBoundingClientRect()));
   });
 }
 
@@ -1769,10 +1770,11 @@ function draw(live) {
   const links = new Map();
   const regions = [...canvas.querySelectorAll(".region")].map(region => ({region, root: region.dataset.root,
     ended: !!region.dataset.ended,
-    // The word of a held request stands below its name, as part of a long one.
+    // The word of a held or marked request stands below its name, as part of a
+    // long one.
     long: region.classList.toggle("long", region.querySelector("h2 a").firstChild.textContent.length > 10 ||
-      !!region.querySelector("h2 .held")),
-    notes: region.querySelectorAll("h2 :is(.held, .left-out, .more)").length,
+      !!region.querySelector("h2 :is(.held, .stands)")),
+    notes: region.querySelectorAll("h2 :is(.held, .stands, .left-out, .more)").length,
     own: [...region.querySelectorAll(".point")].map(read).sort((a, b) => a.order - b.order),
     things: [...region.querySelectorAll(".thing")].map(node => ({node, task: node.dataset.thing,
       beside: node.dataset.beside, made: node.dataset.made,
@@ -1929,12 +1931,19 @@ function draw(live) {
       shown.forEach((a, i) => a.onclick = made[i].onclick);
       return;
     }
-    const focus = shown.indexOf(document.activeElement);
+    const had = shown.find(a => a === document.activeElement);
     const button = inspect.contains(document.activeElement) && document.activeElement.matches(".steer button")
       ? document.activeElement.value : undefined;
     inspect.written = into.innerHTML;
     inspect.replaceChildren(...into.childNodes);
-    made[focus]?.focus({preventScroll: true});
+    if (had) {
+      // Something new may stand before the link that had the keyboard, so it is
+      // found by what it is, not by where it was. Its words may change.
+      const leads = a => a.getAttribute("href") === had.getAttribute("href");
+      const says = a => leads(a) && a.textContent === had.textContent;
+      const again = is => made.filter(is)[shown.filter(is).indexOf(had)];
+      (again(says) ?? again(leads))?.focus({preventScroll: true});
+    }
     if (button) inspect.querySelector(`.steer button[value="${button}"]`)?.focus({preventScroll: true});
     localize();
   }
@@ -2224,7 +2233,8 @@ document.addEventListener("click", event => {
 // A task and a line are links of their own.
 document.addEventListener("click", event => {
   if (!scene || !event.target.closest?.(".viewport")) return;
-  const name = event.target.closest(".region h2 a");
+  // The word beside a name leads to its own page.
+  const name = event.target.closest(".region h2 > a:first-child");
   if (name) {
     // Held with a key, it opens its task as any link does.
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
