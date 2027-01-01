@@ -18,6 +18,9 @@
 {{end -}}
 <div class="viewport" tabindex="0" role="region" aria-label="Map">
 <div class="canvas">
+<div class="project"><svg aria-hidden="true"><path/></svg>
+<p class="project-name">Denden</p>
+<p class="project-line"><span class="stale">Old facts: </span>{{if .Incomplete}}Incomplete: {{end}}{{.Line}}</p></div>
 <svg class="outlines" aria-hidden="true"></svg>
 <svg class="wires" aria-label="Connections"></svg>
 {{range .Regions}}{{if .Live}}
