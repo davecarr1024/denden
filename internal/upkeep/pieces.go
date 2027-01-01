@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -50,12 +51,12 @@ func bounded(out *upkeepv1.Pieces) error {
 		if p.Name == "" || statesOf[p.Kind] == nil {
 			return fmt.Errorf("the piece %q has no name or no known kind", p.Heading)
 		}
-		size := 0
+		size := len(p.ShownBy)
 		for _, e := range p.Evidence {
 			size += len(e.Source) + len(e.Text)
 		}
 		if size > maxEvidence {
-			return fmt.Errorf("the evidence of %q has more than %d bytes", p.Name, maxEvidence)
+			return fmt.Errorf("the words and the evidence of %q have more than %d bytes", p.Name, maxEvidence)
 		}
 	}
 	return nil
@@ -120,6 +121,24 @@ func allSaid(out *upkeepv1.PieceVerdicts) error {
 // words returns a text with every stretch of white space as one space.
 func words(text string) string { return strings.Join(strings.Fields(text), " ") }
 
+// These are where a quote begins or ends with a part of a word.
+var (
+	beginsInWord = regexp.MustCompile(`^[\pL\pN]`)
+	endsInWord   = regexp.MustCompile(`[\pL\pN]$`)
+)
+
+// stands reports whether a quote stands in a text and neither begins nor ends within a word.
+func stands(quote, text string) bool {
+	pattern := regexp.QuoteMeta(quote)
+	if beginsInWord.MatchString(quote) {
+		pattern = `(?:^|[^\pL\pN])` + pattern
+	}
+	if endsInWord.MatchString(quote) {
+		pattern += `(?:[^\pL\pN]|$)`
+	}
+	return regexp.MustCompile(pattern).MatchString(text)
+}
+
 // weighed checks a verdict against the piece and the evidence that were shown.
 func weighed(in *upkeepv1.JudgePieceRequest, out *upkeepv1.PieceVerdict) error {
 	piece := in.Piece
@@ -134,7 +153,7 @@ func weighed(in *upkeepv1.JudgePieceRequest, out *upkeepv1.PieceVerdict) error {
 		for _, e := range piece.GetEvidence() {
 			if e.Source == out.Source {
 				shown = true
-				quoted = quoted || strings.Contains(words(e.Text), words(out.Quote))
+				quoted = quoted || stands(words(out.Quote), words(e.Text))
 			}
 		}
 		switch {

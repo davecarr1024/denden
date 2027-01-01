@@ -6,9 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
-
-	"connectrpc.com/connect"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	upkeepv1 "github.com/davecarr1024/denden/gen/denden/upkeep/v1"
@@ -20,21 +17,14 @@ import (
 const (
 	// roadmap is the document that has the pieces of the plan.
 	roadmap = "docs/roadmap.md"
-	// maxEvidence is the most bytes of the evidence of one piece, with the sources.
+	// maxEvidence is the most bytes of the evidence of one piece, with the sources and with
+	// what would show the piece.
 	maxEvidence = 60 << 10
 
 	kindLine  = "Kind: "
 	doneLine  = "Done when: "
 	holdsLine = "Holds while: "
 	seenLine  = "Seen: "
-
-	// answering is what GatherPieces waits for while its repository cannot be reached.
-	// The record of its attempts keeps it, so that how long that has lasted is read there.
-	answering = "the project's repository to answer"
-	// pause is how long one such wait lasts.
-	pause = 5 * time.Minute
-	// longestOutage is how long such waits go on before the error counts.
-	longestOutage = 24 * time.Hour
 )
 
 // markers begin the lines of a piece that say something of their own.
@@ -50,7 +40,7 @@ func Cut(r Repositories) work.Implementation {
 	return work.Implement(GatherPieces, "git", version, r.gatherPieces)
 }
 
-func (r Repositories) gatherPieces(ctx context.Context, t *work.Task, in *upkeepv1.GatherPiecesRequest) (work.Result[*upkeepv1.Pieces], error) {
+func (r Repositories) gatherPieces(ctx context.Context, _ *work.Task, in *upkeepv1.GatherPiecesRequest) (work.Result[*upkeepv1.Pieces], error) {
 	pieces, err := r.readPlan(ctx, in)
 	var refusal *workspace.Refusal
 	switch {
@@ -58,37 +48,10 @@ func (r Repositories) gatherPieces(ctx context.Context, t *work.Task, in *upkeep
 		return work.Result[*upkeepv1.Pieces]{}, &work.Failure{
 			Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "the pieces of the plan cannot be read: " + refusal.Error(),
 		}
-	case errors.Is(err, workspace.ErrUnreachable):
-		return work.Result[*upkeepv1.Pieces]{}, r.outlast(ctx, t.ID, err)
 	case err != nil:
 		return work.Result[*upkeepv1.Pieces]{}, err
 	}
 	return work.Return(pieces)
-}
-
-// outlast returns a postponement in the place of the error of a repository that could not
-// be reached. After a day of them, or if the task cannot be read, it returns the error,
-// which breaks the attempt, so that a lasting fault still ends the work.
-func (r Repositories) outlast(ctx context.Context, id string, failed error) error {
-	got, err := r.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: id}))
-	if err != nil {
-		return failed
-	}
-	since := time.Now()
-	for _, attempt := range slices.Backward(got.Msg.Task.GetAttempts()) {
-		// This attempt is still active. A broken one does not start the time again.
-		if attempt.State == taskv1.AttemptState_ATTEMPT_STATE_ACTIVE || attempt.State == taskv1.AttemptState_ATTEMPT_STATE_FAILED {
-			continue
-		}
-		if attempt.State != taskv1.AttemptState_ATTEMPT_STATE_POSTPONED || attempt.Explanation != answering {
-			break
-		}
-		since = attempt.EndedAt.AsTime()
-	}
-	if time.Since(since) >= longestOutage {
-		return fmt.Errorf("waited %s for %s: %w", longestOutage, answering, failed)
-	}
-	return &work.Postponement{Delay: pause, WaitingFor: answering}
 }
 
 func (r Repositories) readPlan(ctx context.Context, in *upkeepv1.GatherPiecesRequest) (pieces *upkeepv1.Pieces, err error) {
@@ -149,13 +112,27 @@ func after(text, marker string) (all []string) {
 // gathered returns the piece that a section of the roadmap is, with its evidence.
 func gathered(read func(file string) (string, error), section project.Piece) (*upkeepv1.Piece, error) {
 	kind, _, _ := strings.Cut(after(section.Text, kindLine)[0], "\n")
-	shownBy := strings.Join(slices.Concat(after(section.Text, doneLine), after(section.Text, holdsLine)), "\n")
+	done, holds := after(section.Text, doneLine), after(section.Text, holdsLine)
+	shownBy := strings.Join(slices.Concat(done, holds), "\n")
 	piece := &upkeepv1.Piece{Name: section.Name, Heading: section.Heading, Kind: pieceKinds[strings.TrimSuffix(kind, ".")], ShownBy: shownBy}
 	if piece.Name == "" || piece.Kind == upkeepv1.Piece_KIND_UNSPECIFIED {
 		return nil, &workspace.Refusal{Path: roadmap, Reason: fmt.Sprintf(
 			"has a piece %q without a name, or of a kind that is neither a development goal nor an operational goal", section.Heading)}
 	}
-	left := maxEvidence
+	// What is done one day does not say while what it holds, and the other way around.
+	right, wrong := done, holds
+	if piece.Kind == upkeepv1.Piece_KIND_OPERATIONAL_GOAL {
+		right, wrong = holds, done
+	}
+	if len(right) != 1 || len(wrong) != 0 {
+		return nil, &workspace.Refusal{Path: roadmap, Reason: fmt.Sprintf(
+			"has a piece %q without the one line that fits its kind: %q of a development goal, %q of an operational goal",
+			piece.Name, strings.TrimSpace(doneLine), strings.TrimSpace(holdsLine))}
+	}
+	left := maxEvidence - len(shownBy)
+	if left < 0 {
+		return nil, &workspace.Refusal{Path: roadmap, Reason: fmt.Sprintf("has a piece %q whose own words take more than %d bytes", piece.Name, maxEvidence)}
+	}
 	add := func(source, text string) {
 		switch size := len(source) + len(text); {
 		case size <= left:

@@ -164,6 +164,10 @@ func TestAPlanThatCannotBeJudgedFailsAndSaysSo(t *testing.T) {
 		"too many":     {map[string]string{"docs/roadmap.md": many.String()}, "has 13 pieces"},
 		"another kind": {map[string]string{"docs/roadmap.md": "<a name=\"a\"></a>\n## A\n\nKind: wish.\n"}, "neither"},
 		"no name":      {map[string]string{"docs/roadmap.md": "## A\n\nKind: development goal.\n"}, "without a name"},
+		"no line":      {map[string]string{"docs/roadmap.md": "<a name=\"a\"></a>\n## A\n\nKind: development goal.\n"}, "without the one line"},
+		"wrong line":   {map[string]string{"docs/roadmap.md": "<a name=\"a\"></a>\n## A\n\nKind: operational goal.\n\nDone when: it runs.\n"}, "without the one line"},
+		"both lines":   {map[string]string{"docs/roadmap.md": "<a name=\"a\"></a>\n## A\n\nKind: development goal.\n\nDone when: it runs.\n\nHolds while: it runs.\n"}, "without the one line"},
+		"many words":   {map[string]string{"docs/roadmap.md": "<a name=\"a\"></a>\n## A\n\nKind: development goal.\n\nDone when: " + strings.Repeat("x", 61<<10) + "\n"}, "own words take more"},
 		"a huge plan":  {map[string]string{"docs/roadmap.md": huge}, "is over"},
 		"a huge link":  {map[string]string{"docs/roadmap.md": fmt.Sprintf(piece, 1), "docs/large.md": huge}, "is over"},
 	} {
@@ -299,6 +303,9 @@ func TestAVerdictThatBreaksARuleIsNotTaken(t *testing.T) {
 		"a source not shown":    {development, func(o *v) { o.Source = "x" }, "was not shown"},
 		"a quote without one":   {development, func(o *v) { o.Source = "" }, "was not shown"},
 		"other words":           {development, func(o *v) { o.Quote = "three two" }, "does not stand in"},
+		"within a word":         {development, func(o *v) { o.Quote = "ne two" }, "does not stand in"},
+		"a word cut off":        {development, func(o *v) { o.Quote = "two thr" }, "does not stand in"},
+		"a later place":         {development, func(o *v) { o.Quote = "two" }, ""},
 		"no source":             {development, bare(upkeepv1.PieceVerdict_STATE_PARTLY), "needs a source"},
 		"no quote":              {development, func(o *v) { o.Quote = " " }, "needs a source"},
 		"a long quote":          {development, func(o *v) { o.Quote = strings.Repeat("q", 301) }, "at most 300 bytes"},
@@ -308,7 +315,7 @@ func TestAVerdictThatBreaksARuleIsNotTaken(t *testing.T) {
 		"nothing named":         {development, func(o *v) { o.Missing = "" }, "what is missing must have"},
 		"much missing":          {development, func(o *v) { o.Missing = "One. Two. Three." }, "at most two sentences"},
 	} {
-		text := "one two three " + strings.Repeat("q", 301)
+		text := "twofold one two three " + strings.Repeat("q", 301)
 		in := &upkeepv1.JudgePieceRequest{Piece: &upkeepv1.Piece{
 			Name: "a", Kind: c.kind, Evidence: []*upkeepv1.Evidence{{Source: "s", Text: text}},
 		}}
@@ -339,6 +346,7 @@ func TestGatheredPiecesThatBreakARuleAreNotTaken(t *testing.T) {
 		"no name":   {[]*upkeepv1.Piece{{Kind: good.Kind}}, "no name or no known kind"},
 		"no kind":   {[]*upkeepv1.Piece{{Name: "a"}}, "no name or no known kind"},
 		"too large": {[]*upkeepv1.Piece{large}, "more than"},
+		"too wordy": {[]*upkeepv1.Piece{{Name: "a", Kind: good.Kind, ShownBy: strings.Repeat("x", 61<<10)}}, "more than"},
 	} {
 		err := checked(t, upkeep.GatherPieces.Definition, &upkeepv1.GatherPiecesRequest{}, &upkeepv1.Pieces{Pieces: c.pieces})
 		if (err == nil) != (c.want == "") || err != nil && !strings.Contains(err.Error(), c.want) {

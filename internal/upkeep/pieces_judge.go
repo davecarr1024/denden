@@ -47,7 +47,8 @@ var pieceInstructions = fmt.Sprintf(`Judge whether one piece of the plan of the 
 the evidence for it.
 
 - state: for a development goal not_started, partly, done or unknown. For an operational goal
-  holds, does_not_hold or unknown. unknown is for when what was shown does not tell.
+  holds, does_not_hold or unknown. not_started is for when what was shown tells that nothing of
+  it is there yet. unknown is for when what was shown does not tell, also when nothing was shown.
 - why: at most two sentences.
 - source: the source of the best evidence, copied exactly.
 - quote: words from that source that show it, copied word for word, at most %d bytes.

@@ -2007,11 +2007,9 @@ acts on its answer.**
 reads `docs/roadmap.md` at that commit. A section with a line that begins with `Kind:` is a piece,
 a development goal or an operational goal. Its evidence is each of its `Seen:` lines, and each
 section of a document that its `Done when:` or `Holds while:` line links to. A link that leads to
-no section is left out. The evidence of one piece has at most 60 KB; what does not fit is left out
-whole and its source named. No piece, more than 12, a piece without a name or of another kind, or
-a document of more than 1 MB fails the task for good. While the repository
-[cannot be reached](#when-github-is-away), the gathering waits 5 minutes at a time and uses up no
-attempt. After 24 hours of that, or if the task cannot be read, the error breaks the attempt.
+no section is left out. The words and the evidence of one piece have at most 60 KB; what does not fit
+is left out whole and its source named. No piece, more than 12, a piece without a name, of another
+kind or without the one line that fits its kind, or a document of more than 1 MB fails the task for good.
 
 A model of either provider then judges each piece on its own. A development goal is not started,
 partly there or done, an operational goal holds or does not, and either may be unknown. The verdict
