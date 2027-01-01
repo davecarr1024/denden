@@ -213,8 +213,8 @@ Written and not sent, because they change the same files as a pull request that 
 
 - [A failure that came with the running release is repaired sooner](requests/cause2.txt), after #518
 
-Denden starts nothing of its own while the plans are heading to run out: #578 is written, and is repaired before it lands. An old
-reading of a plan must not hold work back, because a plan that nobody asks gets no new reading.
+Since #582 Denden starts nothing of its own while all plans are used up or heading to run out. The world does not name that wait yet,
+so it can show a next start that does not come.
 
 Of [the world's direction](world.md#order-of-work) the [zoom out to projects](world.md#zoomed-out-to-projects) comes first now. These pieces are
 open too: things that push each other, a text that I write to a
