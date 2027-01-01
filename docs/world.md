@@ -108,10 +108,10 @@ selects the map as text.
 
 ## Zoomed Out To Projects
 
-*Decided on 1 January. The zoom itself runs since that day, and the rest does not yet. It is a first design, kept loose
-until it has been used.
-[What a project is](v2.md#what-a-project-is) has its own home. The [map of the plan](watching.md) at `/plan` is not it:
-that is a page of its own, one step beside the world.*
+*Decided on 1 January. The zoom and the body with its branches run since that day, and the rest does not yet. It is a
+first design, kept loose until it has been used.
+[What a project is](v2.md#what-a-project-is) has its own home. The [map of the plan](watching.md) at `/plan` was the
+first try, a page of its own beside the world, and is going.*
 
 **A project is what should be true, and its jobs are what happens now.** The project is lasting: its goal, its plan
 and what was dropped. The jobs are a picture of this moment, and come and go around it.
@@ -160,7 +160,9 @@ few days of use it is judged by more than speed, since noticing, knowing one's w
 It stops or changes when what waits for the owner is found more slowly than before, or when jobs are often read as
 belonging to the wrong branch.
 
-Not decided: **what becomes of `/plan`** once the zoom leads to projects. The idea is that it becomes the tab.
+**The page `/plan` goes.** The owner decided so on 1 January, after a look at the live world: a branch has the title of
+its row beside it, a tap slides its details in beside the map, and no link leads from the world to a page of cells and back.
+An old address leads to the world.
 
 ## Reaching In
 
