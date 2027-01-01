@@ -69,8 +69,7 @@ func TestTheNamesOfDocumentsAreNeverBrokenAndLieOnNothing(t *testing.T) {
 	w := watch(t, s.URL+"/world")
 	w.Phone(390, 844)
 	w.Wait(`arranged?.width < 390 && document.querySelectorAll(".point.placed").length === 41 && ` + rested)
-	w.Tap(w.Middle(".region h2 a"))
-	w.Wait(`!!document.querySelector(".region.near") && ` + rested)
+	w.tapsName()
 
 	// The scales only grow, because a step back to the whole map's leaves it.
 	for _, scale := range []float64{1, 1.1, 1.25, 2} {

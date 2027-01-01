@@ -32,9 +32,35 @@ func (s *site) cites(documents ...string) watched {
 	w.Phone(390, 844)
 	w.Wait(fmt.Sprintf(`arranged?.width < 390 && document.querySelectorAll(".point.placed").length === %d && `,
 		2*len(documents)+1) + rested)
-	w.Tap(w.Middle(".region h2 a"))
-	w.Wait(`!!document.querySelector(".region.near") && ` + rested)
+	w.tapsName()
 	return w
+}
+
+// tapsName goes to the first request on the map with a tap on its name. If the
+// test then fails, there or later, it also says how the map was left and where
+// each tap went.
+func (w watched) tapsName() {
+	w.t.Helper()
+	browser.Eval[bool](w.Tab, `(() => {
+		window.taps = [];
+		for (const type of ["pointerdown", "click"]) {
+			addEventListener(type, (event) => taps.push(type + " at " + event.clientX + "," + event.clientY + " on " +
+				event.target.nodeName + " " + JSON.stringify(event.target.textContent.trim().slice(0, 60))), true);
+		}
+		return true;
+	})()`)
+	at := w.Middle(".region h2 a")
+	// This runs before the cleanup that closes the tab, which was registered first.
+	w.t.Cleanup(func() {
+		if !w.t.Failed() {
+			return
+		}
+		w.t.Logf("the name was tapped at %v; the map: %s", at, browser.Eval[string](w.Tab, `JSON.stringify({
+			closer: closer(), scale: view.scale, room: room(document.querySelector(".viewport")),
+			arranged: {width: arranged?.width, height: arranged?.height}, taps: window.taps})`))
+	})
+	w.Tap(at)
+	w.Wait(`!!document.querySelector(".region.near") && ` + rested)
 }
 
 // leaveDocumentsOut is JavaScript that has the names of documents take no part
