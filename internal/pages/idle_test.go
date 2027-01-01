@@ -193,23 +193,31 @@ func TestAnIdleWorldSaysThatAPlanOfTheWritersIsUsedUp(t *testing.T) {
 	for name, test := range map[string]struct {
 		readings []*planv1.Reading
 		want     string
+		short    bool
 	}{
-		"the only one":          {[]*planv1.Reading{claude}, claudeSaid},
-		"the other has room":    {[]*planv1.Reading{claude, reading("codex-plan", 10, time.Hour, 0)}, nothingOpen},
-		"the other resets soon": {[]*planv1.Reading{claude, reading("codex-plan", 90, 3*time.Hour, 0)}, "codex-plan is used up: its weekly window resets in 3 h 0 min."},
-		"the other resets late": {[]*planv1.Reading{claude, reading("codex-plan", 90, 60*time.Hour, 0)}, claudeSaid},
-		"only the other":        {[]*planv1.Reading{reading("codex-plan", 90, time.Hour, 0)}, nothingOpen},
-		"an old reading":        {[]*planv1.Reading{reading("claude-plan", 90, 50*time.Hour, 24*time.Hour)}, nothingOpen},
+		"the only one":          {[]*planv1.Reading{claude}, claudeSaid, true},
+		"the other has room":    {[]*planv1.Reading{claude, reading("codex-plan", 10, time.Hour, 0)}, nothingOpen, false},
+		"the other resets soon": {[]*planv1.Reading{claude, reading("codex-plan", 90, 3*time.Hour, 0)}, "codex-plan is used up: its weekly window resets in 3 h 0 min.", true},
+		"the other resets late": {[]*planv1.Reading{claude, reading("codex-plan", 90, 60*time.Hour, 0)}, claudeSaid, true},
+		// The writers are not said to be used up, but its own work waits.
+		"only the other": {[]*planv1.Reading{reading("codex-plan", 90, time.Hour, 0)}, nothingOpen, true},
+		"an old reading": {[]*planv1.Reading{reading("claude-plan", 90, 50*time.Hour, 24*time.Hour)}, nothingOpen, true},
 	} {
 		world := &clocked{}
 		world.set(noon)
 		api := around(idleWorld{recorded: recorded{clocked: world}})
 		api.Plans = planReadings{readings: test.readings}
-		// No other choice is promised while a plan is used up.
-		const again = "It may choose again within the hour"
-		want, not := []string{test.want, again}, []string(nil)
-		if test.want != nothingOpen {
-			want, not = []string{test.want, "of its own"}, []string{again}
+		// No other choice is promised while a plan is used up or its own work waits.
+		const (
+			again = "It may choose again within the hour"
+			waits = "Its own work waits because the model plans are heading to run out."
+		)
+		want, not := []string{test.want, again}, []string{waits}
+		switch {
+		case test.want != nothingOpen:
+			want, not = []string{test.want, "of its own"}, []string{again, waits}
+		case test.short:
+			want, not = []string{test.want, waits}, []string{again}
 		}
 		says(t, name, idleSays(t, api, ""), want, not)
 	}
@@ -218,6 +226,58 @@ func TestAnIdleWorldSaysThatAPlanOfTheWritersIsUsedUp(t *testing.T) {
 	api := around(idleWorld{recorded: recorded{clocked: world}})
 	api.Plans = planReadings{broken: true}
 	says(t, "unread", idleSays(t, api, ""), []string{"of its own"}, []string{nothingOpen, "is used up"})
+}
+
+func TestAnIdleWorldSaysThatItsOwnWorkWaitsForThePlans(t *testing.T) {
+	t.Parallel()
+	// Six days before its reset, 70 of 80 percent is heading to run out.
+	reading := func(plan string, used int32, age time.Duration) *planv1.Reading {
+		return &planv1.Reading{Plan: plan, StopPercent: 80, ReadAt: timestamppb.New(noon.Add(-age)), Windows: []*planv1.Window{
+			{Name: "weekly", UsedPercent: used, ResetsAt: timestamppb.New(noon.Add(6 * 24 * time.Hour))},
+		}}
+	}
+	const (
+		waits  = "Its own work waits because the model plans are heading to run out. A request still starts."
+		again  = "It may choose again within the hour"
+		nextAt = "It may start the next one after"
+	)
+	short := []*planv1.Reading{reading("claude-plan", 70, 0), reading("codex-plan", 70, 0)}
+	var started, told []*taskv1.Task
+	for i := range approval.Daily(denden.Project) {
+		started = append(started, madeChange(t, fmt.Sprintf("next-%d-change", i), time.Hour, 0))
+	}
+	var open []string
+	for number := range int32(3) {
+		told = append(told, madeChange(t, fmt.Sprintf("next-%d-change", number), 72*time.Hour, number+1))
+		open = append(open, fmt.Sprintf("#%d, Chosen", number+1))
+	}
+	told = append(told, madeChoice(t, "next-1", 48*time.Hour, true, open...))
+	for name, test := range map[string]struct {
+		readings         []*planv1.Reading
+		chosen           []*taskv1.Task
+		stopped, waiting bool
+	}{
+		"all short":             {readings: short, waiting: true},
+		"all short, at a limit": {readings: short, chosen: started, waiting: true},
+		"one has room":          {readings: []*planv1.Reading{short[0], reading("codex-plan", 10, 0)}},
+		"an old one has room":   {readings: []*planv1.Reading{short[0], reading("codex-plan", 70, 24*time.Hour)}},
+		"stopped":               {readings: short, stopped: true},
+		"a plan is used up":     {readings: []*planv1.Reading{reading("claude-plan", 90, 0)}},
+		"changes wait":          {readings: short, chosen: told},
+	} {
+		world := &clocked{}
+		world.set(noon)
+		api := around(idleWorld{recorded: recorded{clocked: world}, chosen: test.chosen})
+		api.Plans = planReadings{readings: test.readings}
+		if test.stopped {
+			api.Stopping = func(context.Context) (bool, time.Time, error) { return true, noon, nil }
+		}
+		want, not := []string{"of its own"}, []string{waits}
+		if test.waiting {
+			want, not = []string{"of its own", waits}, []string{again, nextAt}
+		}
+		says(t, name, idleSays(t, api, ""), want, not)
+	}
 }
 
 func TestAnIdleWorldSaysWhatDendenChose(t *testing.T) {
