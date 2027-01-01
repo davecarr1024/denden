@@ -152,7 +152,8 @@ Code: `internal/pages/steer.go`, `internal/pages/held.go`.
 - **The world** draws what is live among the requests of the overview as a map. A request
   fades as a whole, and not part by part. While it goes on, all its recorded tasks stay at full
   strength: those that ended, run, wait, or are blocked.
-  Nothing planned that is not yet submitted is shown. When the request itself has ended, all
+  No task that is planned and not yet submitted is shown: of the plan, the map has only the
+  [branches of the project](#how-the-map-is-arranged). When the request itself has ended, all
   of it fades together for 60 seconds, and then it is gone. A wait,
   an expired lease or a handoff is no end.
   Each shown request is a region, and each of its tasks a shape that differs for each sign,
@@ -192,8 +193,9 @@ Code: `internal/pages/short.go`, `internal/pages/world.html`, `internal/pages/st
   of* and the first 7 characters of its head. A long name is cut. A task is named by what it
   does, such as *Writing the change*. Task identifiers are in the inspector, not on the map,
   and where two names are the same, a screen reader is told them too.
-  **What goes on comes first.** Requests that have not ended have the top of the map, and
-  those that ended stand below, at the smallest size.
+  **What goes on comes first.** Requests that have not ended decide how closely the map draws
+  its shapes, and those that ended have the smallest size. They stand below, or, around the
+  body of the project, in the same room.
   **What waits for a person** in an open request stands above the map, also when nothing
   runs: what is asked, and which task of which request asks, the oldest first. Of more than
   three, the three oldest are shown, with how many more For you has. Over a map that fills
@@ -346,8 +348,8 @@ Code: `internal/pages/live.go`, `internal/pages/static/world.js`.
   A movement that comes to rest almost at the whole leaves it whole, and two fingers that lie
   still keep the map where it is. Where a request is held and also waits or is in trouble, only
   the latter is seen this far out, and both are read aloud. Without a pointer, `-` on the map
-  goes to the farthest view, and `+` leads back. To select a step or a line there by keyboard,
-  or a line by a tap, brings the whole map back first.
+  goes to the farthest view, also from halfway, and `+` leads back. To select a step or a line
+  there by keyboard, or a line by a tap, brings the whole map back first.
 
 Code: `internal/pages/static/world.js`, `internal/pages/static/world.css`.
 
@@ -370,8 +372,13 @@ Code: `internal/pages/static/world.js`, `internal/pages/static/world.css`.
   after a whole word. Looked at closely, the request has its shapes and outline as at full size.
   The map is arranged again when shapes or its room change. A shape stays near where it was where it
   can. Moving is no pulse. Reloading arranges the map anew.
+  **The project itself stands in the middle,** where the reader may see the plan: a goal, and a
+  branch to a numbered end for each row of the order, tinted where something is under way. No
+  request lies on it. One that Denden chose from a row starts on that side, with a stem from the
+  branch. The goal and each end lead to the map of the plan. With nothing running, the body stays,
+  and why nothing runs stands above it. Without the plan the map is as if there were no body.
 
-Code: `internal/pages/static/world.js`, `internal/pages/static/world.css`.
+Code: `internal/pages/body.go`, `internal/pages/world.html`, `internal/pages/static/world.js`, `internal/pages/static/world.css`.
 
 <a name="changes"></a>
 ## Changes
