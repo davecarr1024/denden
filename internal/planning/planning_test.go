@@ -137,6 +137,10 @@ func TestTheRepairOfAFindingIsPickedAndThenWorded(t *testing.T) {
 	if !strings.Contains(asked[0], finding) || !strings.Contains(asked[1], finding) || !strings.Contains(asked[1], "It is steady.\n\nIt repairs the finding f-1, which is below.\n") {
 		t.Errorf("asked %q", asked)
 	}
+	// Both are told of the findings that a review of the design makes.
+	if !strings.Contains(asked[0], "a review of what\nlanded says no longer holds") || !strings.Contains(asked[1], "changes nothing if it is not") {
+		t.Errorf("asked %q", asked)
+	}
 }
 
 func TestAPlanCanHaveNothingToDo(t *testing.T) {
