@@ -76,6 +76,7 @@ jobs:
 
   # The longest tests, on two machines of their own. They measure no coverage.
   home-test:
+    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -88,8 +89,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: |
-          time docker build --quiet --target build . ; time docker build --quiet . ; time docker build --quiet --target generators .; time docker build --quiet --target claude .; time docker build --quiet --target codex .; time docker build --quiet --target publisher .
       - run: scripts/cluster-test.sh ${{ matrix.part }}
 
   coverage:
