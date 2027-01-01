@@ -1,0 +1,91 @@
+package develop
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"connectrpc.com/connect"
+
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/work"
+)
+
+// cappedSince is the number of the first version that starts no repair that the
+// request's cap cannot pay for.
+const cappedSince = 18
+
+// overCap says why what is left of the request's cap cannot pay for the repair of a
+// further round. It returns "" if it can, or if that cannot be told.
+//
+// The price is the least that an attempt to write or to fix has set aside for this
+// request. What is left is the cap less what attempts have reported that they cost.
+// What is set aside and not yet reported is not taken off, because it can come back.
+//
+// taken is the key of the step that is submitted only if the cap can pay. If it is
+// there, an earlier attempt has decided. Of what the task submitted itself, only the
+// reviews count, and only if the decision comes after them: then an attempt that
+// starts over does not count what followed the decision.
+func overCap(ctx context.Context, t *work.Task, taken string, afterReview bool) (string, error) {
+	if older, err := begunBefore(ctx, t, cappedSince); err != nil || older {
+		return "", err
+	}
+	if _, err := t.Get(ctx, t.ID+"/"+taken); connect.CodeOf(err) != connect.CodeNotFound {
+		return "", err
+	}
+	// Where the first writer cost nothing, nothing else needs to be read.
+	first, err := firstWrite(ctx, t)
+	free := func(a *taskv1.Attempt) bool { return a.ReservedMicrodollars == 0 }
+	if err != nil || len(first.GetAttempts()) == 0 || slices.ContainsFunc(first.GetAttempts(), free) {
+		return "", err
+	}
+	root, _, _ := strings.Cut(t.ID, "/")
+	tasks, err := t.List(ctx, root)
+	if err != nil {
+		return "", err
+	}
+	var limit, spent int64
+	var prices []int64
+	for _, one := range tasks {
+		if one.Id == root {
+			limit = one.CapMicrodollars
+		}
+		if below, own := strings.CutPrefix(one.Id, t.ID+"/"); own {
+			step, _, _ := strings.Cut(below, "/")
+			if !afterReview || step != "review" && step != "second-opinion" {
+				continue
+			}
+		}
+		writes := one.Contract == WriteChange.Name || one.Contract == FixChange.Name
+		for _, attempt := range one.Attempts {
+			spent += attempt.Usage.GetMicrodollars()
+			if writes {
+				prices = append(prices, attempt.ReservedMicrodollars)
+			}
+		}
+	}
+	if len(prices) == 0 || slices.Min(prices) <= limit-spent {
+		return "", nil
+	}
+	return fmt.Sprintf("the cap cannot pay for another repair: %s was left of it, and the lowest price of an attempt to write or fix was %s",
+		dollars(max(limit-spent, 0)), dollars(slices.Min(prices))), nil
+}
+
+// firstWrite returns the task that first wrote the change of a request, or nil if
+// there is none above the given task.
+func firstWrite(ctx context.Context, t *work.Task) (*taskv1.Task, error) {
+	parts := strings.Split(t.ID, "/")
+	for i := range parts {
+		write, err := t.Get(ctx, strings.Join(parts[:i+1], "/")+"/write")
+		if connect.CodeOf(err) != connect.CodeNotFound {
+			return write, err
+		}
+	}
+	return nil, nil
+}
+
+// dollars writes an amount of millionths of a dollar, which is not negative.
+func dollars(microdollars int64) string {
+	return fmt.Sprintf("$%d.%06d", microdollars/1_000_000, microdollars%1_000_000)
+}
