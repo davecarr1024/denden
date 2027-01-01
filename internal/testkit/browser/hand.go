@@ -42,8 +42,8 @@ const answerLimit = 2 * time.Second
 // that got it is gone, and the browser may never answer. A page that works has handled
 // all that came before, so once it does, no answer is waited for.
 func (b *Tab) byHand(send func(context.Context) error) error {
-	answer := make(chan error, 1)
-	go func() { answer <- send(b.ctx) }()
+	answer, ctx := make(chan error, 1), b.ctx // An input left behind keeps its own.
+	go func() { answer <- send(ctx) }()
 	for {
 		select {
 		case err := <-answer:
