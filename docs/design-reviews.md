@@ -59,28 +59,25 @@ The daily review writes this anew, with its date: for each principle what the nu
 point, what would improve it most, and what has changed since the last judgment. It links what it rests on. It
 is an opinion and no measurement.
 
-*31 December 2026, by a session of Claude, at 44187e4.*
+*1 January 2027, by a session of Claude, at 6390b613.*
 
-- **Observability:** much better. Measurements have [a history](measuring.md), and *Bootstrap* says how fast the
-  plans are used, what cost time, and how long a change takes. The weakest point is that nothing records who noticed
-  a fault first, so the number above cannot be counted. Several faults of that very page were found by looking at it.
-  Recording each fault with who saw it first would improve it most.
-- **Controllability:** a request can be [held](design.md#holding-a-request) by the server, and the buttons for it are
-  under way. The weakest point is still that one plan cannot be paused alone.
-- **Graceful degradation:** much better. With Codex at its stop since midday, Claude stood in as reviewer and ordinary
-  changes went on landing without a session. The weakest point is that both plans used up at once has never been
-  tried on purpose. That exercise would improve it most.
-- **Scalability:** the second writer moved the limit. In the 24 hours before 19:15 UTC, waiting for GitHub's check
-  cost 26 h 33 min in 93 requests, and waiting for a writer 1 h 19 min in 19. The weakest point is the check, and
-  [a shorter one](#to-act-on) would improve it most.
-- **Replication:** an update now leaves pages away for seconds, and Knowledge is copied each night to a private
-  repository. The weakest point is that nothing was ever restored from that copy. Doing it once would improve it most.
+- **Observability:** the page of an idle world now says why nothing runs, and Bootstrap lists what ended without a pull
+  request. The weakest point is the same as yesterday: nothing records who noticed a fault first, so the number above
+  cannot be counted. Recording that would improve it most.
+- **Controllability:** one request can be held, gone on with and stopped from the map. The weakest point is still that
+  one plan cannot be paused alone.
+- **Graceful degradation:** workers wait out an outage by [one policy](design.md#outages), for up to a day. One of Codex
+  is not told from other failures. The weakest point is still that both plans used up at once was never tried on purpose.
+- **Scalability:** GitHub's check takes 314 seconds at the median, and took 391. Three run at once without waiting,
+  where it was four. The weakest point is now how fast Codex's week is used: 30 percent in its first 21 hours.
+- **Replication:** a program fills an empty Den from the nightly copy of Knowledge, and about once a month Den is to
+  restore it by itself. The weakest point is that no such restore was seen yet.
 
 ### Questions Of Alignment
 
-**Proposed, and not in force:** nine questions from my review of the architecture on 31 December 2026, which
-ask whether Denden is still the general system that I set out to build. They stand beside the five
-principles and are no rules of the project. A finding names its evidence, and says whether something is
+Nine questions from my review of the architecture on 31 December 2026 ask whether Denden is still the general
+system that I set out to build. They stand beside the five principles and are no rules of the project. Since 1 January
+Denden asks them [once a day](design.md#asking-whether-the-design-still-holds) if enough landed, and nothing acts on the answers yet. A finding names its evidence, and says whether something is
 only missing or breaks the idea. A tenth, the last row, asks about the documents.
 
 | What should hold | What a review asks |
@@ -121,31 +118,32 @@ six places where the core still uses an application.
 declare more than its parent. That each service that makes a change also checks this for the calling
 attempt is being built, apart from the rules above.
 
-## 31 December 2026
+## 1 January 2027
 
-*Reviewed: `8c563e8` to `44187e4`, 119 landings. Claude alone and only in part, because Codex is at its stop:
-the scheduler's changes #455 and #457, holding a request (#473), the parts of upkeep (#471, #485), what no
-code uses, and how the documents grew. Nothing wrong was found in the first three. What is hard to undo still
-waits for a reading by Codex.*
+*Reviewed: `44187e4` to `6390b613`, 117 landings. Codex read the riskiest change, by which
+[a model clears a change for landing](design.md#landing-ordinary-changes) (#633), without its documents and some
+of its tests. What no code uses was looked for in all of it, and nothing new was found.*
 
 ### Acted On
 
-- **The search for simplifications no longer reads all rule documents** (#390), as the last review asked.
-- **The review of alignment would have failed at its first run** (#485): it went back over 100 landings, which hold
-  267 commits, and its task refuses more than 200. It was asked for again.
-- **Codex's effort is `high` since #250.** Whether its findings got better was not measured, and waits until it
-  reviews again.
+- **The longest test of the check is cut in two,** and a check starts from what `main` compiled last (#592). It takes
+  314 seconds at the median of 30, and took 391.
+- **The documents were shortened** in seven changes. All the same the [design](design.md) grew from 129 to 143 KB
+  in the day, and [watching](watching.md) from 76 to 78.
+- **Reviews read less.** The long documents are cut to the sections that concern a change (#568), which spares
+  about 44,000 tokens in each question, and the patch of a single commit is shown once (#619).
 
 ### To Act On
 
-- **The test of a whole Den decides how long the check takes.** On #485 it took 7 min 41 s, and everything else had
-  ended after 4 min 40 s. A request waits for about two or three checks. Splitting that test into two parts on two
-  machines could save up to three minutes of each. Both parts have to fill and copy a Den first, so measure before
-  keeping it.
-- **The documents grow quickly.** In a day the [design](design.md) grew from 85 to 129 KB
-  and [watching](watching.md) from 28 to 76 KB, because each request adds its paragraph and none takes one away.
-  What a test already says could go, and so could how a page counts what it shows. A request may say that a document
-  is not to grow.
+- **A large change cannot be reviewed, because documents count that nobody is shown.** The material of a review
+  may take 768 KiB and holds the three long documents whole, of which about a fifth is shown. At least ten reviews
+  were refused since 30 December, and #633 was one of them. Cutting them where they are gathered would let most of
+  those in.
+- **A model's yes should count only where nothing else was said about the change.** In the steps of today nothing can land
+  wrongly through this, but the publisher is meant not to rely on them. A judgment whose input is not complete
+  is not counted beside another. A question that is open, or a no, holds a landing only if it is named. And a repair that
+  I asked for in words is neither judged again nor asked about where a model could approve it, so it is left
+  to a person.
 
 ### Put Off
 
@@ -159,7 +157,9 @@ waits for a reading by Codex.*
 - **Only tests use it:** `Edit` in `internal/workspace`.
 - **The rule of `JudgeChange` became stricter without a new version.** What was stored under the old rule stays, and
   may break what its version promises. A stricter rule needs a new version.
-- **A review of more than 768 KiB fails,** so none of Denden's own reviews has read #201 in one piece.
+- **A judge is told that the reviewers looked for faults,** also where a second review was left out.
+- **A judge that is away is not waited for.** That is meant, because a person is to be asked instead. But a change that
+  a model could approve is not asked about then, and waits as a pull request.
 
 ### Which Model
 
