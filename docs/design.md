@@ -1708,6 +1708,9 @@ Say here, in as many lines as it takes, what to change.
   between two full commit IDs.
 - `/denden propose -cap DOLLARS` has Denden [propose](#proposals) what to build next, or how
   to build what the lines below it wish for.
+- `/denden repair -cap DOLLARS` starts a change that goes on from the one that opened this pull request, with
+  the lines below it as a finding, its rights and review, and at most two rounds, in a pull request of its own.
+  A person lands it, as it did not begin with a request, and closes the old one. It is refused with the reason if that change was not found, was private or still goes on, or if the pull request is not open at the version that was opened.
 - `/denden status` counts unfinished tasks across Den, children included, at the
   database's time. It takes up to 200, starting with the requests that changed last,
   and says when the count is partial. The public reply gives fixed labels, counts, times and names that Denden made.

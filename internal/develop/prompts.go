@@ -89,7 +89,7 @@ reviewers found something. Repair it.
 - Judge each finding of the reviewers yourself, who saw only the change and can be wrong.
   Repair what is right and within the request. If the head failed after a repair, the
   findings are about the change before that repair, and stay repaired.
-- A finding from "` + byPerson + `" is a part of the request. Do what it asks.
+- A finding from "` + ByPerson + `" is a part of the request. Do what it asks.
 - Do not weaken a test to get past the check, and do not go beyond the request.
 ` + wayRule + lookRule + `- You cannot build or test. The check runs again afterwards.
 ` + compileRule + placeRule + `- Give the title and explanation of the whole change, not of this repair. End the

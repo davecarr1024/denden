@@ -663,8 +663,8 @@ func answered(ctx context.Context, t *work.Task, in *changev1.AnsweredRequest) (
 	return work.HandOff(work.Step(p, "next", NextStep, step), p.Err)
 }
 
-// byPerson is the source of a finding that is what the owner asks to have changed.
-const byPerson = "the person who decides"
+// ByPerson is the source of a finding that is what the owner asks to have changed.
+const ByPerson = "the person who decides"
 
 // wished returns the round that repairs what the owner asks for in an answer of words alone.
 // It returns nil for any other answer, and if there is no room to ask about the repair. A round
@@ -676,7 +676,7 @@ func wished(in *changev1.AnsweredRequest, t *work.Task) *changev1.DevelopChangeR
 		return nil
 	}
 	develop.Approved = in.Approved
-	wish := &changev1.Reviewed{Findings: []*reviewv1.Finding{{Rank: reviewv1.Rank_RANK_BLOCKING, Problem: said.GetText(), Source: byPerson}}}
+	wish := &changev1.Reviewed{Findings: []*reviewv1.Finding{{Rank: reviewv1.Rank_RANK_BLOCKING, Problem: said.GetText(), Source: ByPerson}}}
 	proto.Merge(wish, develop.LastReviewed)
 	develop.LastReviewed = wish
 	return develop

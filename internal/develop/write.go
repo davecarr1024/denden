@@ -145,8 +145,8 @@ func findings(all []*reviewv1.Finding) []finding {
 			rank = "blocking"
 		}
 		one := finding{Rank: rank, File: f.File, Problem: f.Problem}
-		if f.Source == byPerson {
-			one.From = byPerson
+		if f.Source == ByPerson {
+			one.From = ByPerson
 		}
 		shown = append(shown, one)
 	}
