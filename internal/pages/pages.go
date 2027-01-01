@@ -329,6 +329,9 @@ type request struct {
 	// the other tasks that it waits for.
 	Awaited     *node
 	AlsoAwaited int
+	// Branch is the branch of the plan, counted from 1, that it was chosen from,
+	// or 0. Only the map asks for it.
+	Branch int
 	counts
 }
 
@@ -436,6 +439,9 @@ type world struct {
 	Unwell bool
 	// Unsure says that it is not known whether anything is in trouble.
 	Unsure bool
+	// Body are the branches of the project in the middle of the map, if the plan
+	// can be read.
+	Body []planRow
 	counts
 }
 
@@ -540,6 +546,8 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	if !content.Live && !content.Incomplete {
 		content.Why = p.whyIdle(ctx, shown.Done)
 	}
+	// Read last, so that nothing else waits for it.
+	content.Body = p.projectBody(ctx, content.Regions)
 	made.Name, made.Content = "world", content
 	made.Title += " · World"
 	return made, nil
