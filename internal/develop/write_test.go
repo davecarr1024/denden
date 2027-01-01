@@ -209,6 +209,31 @@ func TestAFixerCanDeclineAChange(t *testing.T) {
 	}
 }
 
+func TestADeclineIsHeldToWhatItMayDo(t *testing.T) {
+	t.Parallel()
+	root, base, head := repository(t)
+	in := &changev1.FixChangeRequest{
+		Patch: &changev1.Patch{Request: asking(base), Title: "Keep me", Diff: "diff --git a/docs/new.md b/docs/new.md\n"},
+		Checked: &changev1.Checked{
+			Head: &changev1.Head{Repository: &changev1.Repository{Name: "o/r", Commit: head}, Base: base}, Result: passed,
+		},
+		Findings: []*reviewv1.Finding{{Rank: reviewv1.Rank_RANK_SHOULD_FIX, Problem: "a smaller thing"}},
+	}
+	secret := "ghp_" + strings.Repeat("a1B2", 9)
+	w := develop.Writer{Editor: &editor{script: "true", title: "Decline the whole change", explanation: "The key is " + secret}, LocalRepositories: root}
+
+	// What passed, with nothing blocking, is not lost by a title.
+	var failure *work.Failure
+	if _, _, err := run(t, w, develop.FixChange, in); errors.As(err, &failure) && failure.Reason == taskv1.Reason_REASON_NOT_POSSIBLE {
+		t.Errorf("a change that passed was declined: %v", err)
+	}
+	in.Findings[0].Rank = reviewv1.Rank_RANK_BLOCKING
+	_, _, err := run(t, w, develop.FixChange, in)
+	if !errors.As(err, &failure) || failure.Reason != taskv1.Reason_REASON_NOT_POSSIBLE || strings.Contains(failure.Explanation, secret) {
+		t.Errorf("declined with a secret in the explanation: %v; want a failure without it", err)
+	}
+}
+
 func TestAFixerIsToldHowManyLinesAChangeHas(t *testing.T) {
 	t.Parallel()
 	root, base, head := repository(t)

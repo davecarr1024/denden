@@ -79,8 +79,8 @@ const sizeRule = `- "changed_lines", where given, is how many lines the change a
     out what an earlier repair added.
   - Leave a finding that is not blocking, and not from a person, if its repair costs more
     than it is worth, and say so in the explanation.
-  - If the head failed, as "check_failed" says, or a finding is blocking, and no change of a
-    fitting size can do what is asked, decline the whole change: give exactly
+  - If "may_decline" is true, because the head failed or a finding is blocking, and no change
+    of a fitting size can do what is asked, decline the whole change: give exactly
     "` + declineTitle + `" as the title, change no file, or set edits to null if you
     answer in text, and say in the explanation why, and how to ask again more simply.
   None of this weakens a test or drops a part of the request.

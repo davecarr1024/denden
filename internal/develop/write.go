@@ -122,9 +122,13 @@ func (w Writer) fixChange(ctx context.Context, t *work.Task, in *changev1.FixCha
 		facts["changed_lines"] = changedLines(diff)
 	}
 	// The log alone does not say it: a failed check may have left none.
-	if result := in.Checked.GetResult(); result != changev1.Checked_RESULT_UNSPECIFIED {
-		facts["check_failed"] = result == changev1.Checked_RESULT_FAILED
+	failed := in.Checked.GetResult() == changev1.Checked_RESULT_FAILED
+	if failed || in.Checked.GetResult() == changev1.Checked_RESULT_PASSED {
+		facts["check_failed"] = failed
 	}
+	facts["may_decline"] = failed || slices.ContainsFunc(in.Findings, func(f *reviewv1.Finding) bool {
+		return f.GetRank() == reviewv1.Rank_RANK_BLOCKING
+	})
 	// An editor has only the files of the head, and the diff tells it what the
 	// change added to the base.
 	if w.Answerer != nil || len(diff) <= materialLimit && w.mayAsk(diff) {
@@ -179,11 +183,11 @@ func changedLines(diff string) int {
 // declineTitle is the title by which a fixer declines the whole change.
 const declineTitle = "Decline the whole change"
 
-// declines reports whether a repair, which has findings among its facts, is
-// declined by this title.
+// declines reports whether this title declines a repair that may be declined. A
+// change that passed, with nothing blocking, is not lost by it.
 func declines(facts map[string]any, title string) bool {
-	_, repair := facts["findings"]
-	return repair && strings.EqualFold(strings.TrimSuffix(strings.Join(strings.Fields(title), " "), "."), declineTitle)
+	may, _ := facts["may_decline"].(bool)
+	return may && strings.EqualFold(strings.TrimSuffix(strings.Join(strings.Fields(title), " "), "."), declineTitle)
 }
 
 // addDeleted gives an editor what a patch deleted, which is not among its files,
@@ -313,6 +317,10 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 		return nil, &work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: "the explanation of the patch holds the model's login"}
 	}
 	if declines(facts, patch.Title) {
+		// These words are stored and shown, and no publisher looks at them first.
+		if publish.HoldsSecret(patch.Explanation) {
+			patch.Explanation = "nothing that can be shown, because it looks like a secret"
+		}
 		return nil, &work.Failure{
 			Reason:      taskv1.Reason_REASON_NOT_POSSIBLE,
 			Explanation: "the fixer declines the whole change; it says: " + cmp.Or(patch.Explanation, "nothing"),

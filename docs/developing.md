@@ -82,8 +82,9 @@ repair added. A finding that is not blocking, and not from a person, it leaves i
 costs more than it is worth, and says so. If the head failed or a finding is blocking, and no
 change of a fitting size can do what is asked, it is to decline the whole change, with
 *Decline the whole change* as its title, and say how to ask again more simply. The repair then
-fails as not possible with the fixer's words, whatever it edited. No number of lines is a
-limit.
+fails as not possible with the fixer's words, unless what it edited is refused first. An earlier
+head that passed the check is still opened as a pull request, with what was found. No number of
+lines is a limit.
 
 **A patch repeats its request,** and the contract refuses one that does not, so a
 writer cannot widen what it may change.
