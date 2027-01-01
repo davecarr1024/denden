@@ -139,7 +139,7 @@ func (s *Service) follow(ctx context.Context, c row, settled bool) error {
 	case !settled:
 		return nil
 	case choice != "":
-		if err := s.act(ctx, c.Card, asked.Brief, choice, answer.Text); err != nil {
+		if err := s.actOnce(ctx, c, asked.Brief, choice, answer.Text); err != nil {
 			return err
 		}
 		return s.settleCard(ctx, c, choice)
@@ -154,8 +154,16 @@ func (s *Service) follow(ctx context.Context, c row, settled bool) error {
 
 // settleCard closes a card and notes what was chosen, unless another server did first.
 func (s *Service) settleCard(ctx context.Context, c row, handled string) error {
-	_, err := s.pool.Exec(ctx, "UPDATE troubles SET card = '', handled = $3 WHERE key = $1 AND card = $2",
-		c.Key, c.Card, handled)
+	answered := ""
+	if why, ofCause := causeOf(c.Key); ofCause && handled != "" {
+		answered = s.answeredKey(why)
+	}
+	_, err := s.pool.Exec(ctx, `WITH settled AS (
+			UPDATE troubles SET card = '', handled = $3::text WHERE key = $1 AND card = $2 RETURNING key)
+		INSERT INTO troubles (key, title, task, found_at, seen_at, quiet, handled)
+		SELECT $4::text, '', '', now(), now(), true, $3::text FROM settled WHERE $4::text <> ''
+		ON CONFLICT (key) DO NOTHING`,
+		c.Key, c.Card, handled, answered)
 	return err
 }
 
@@ -176,9 +184,7 @@ func (s *Service) act(ctx context.Context, card string, b *decisionv1.Brief, cho
 	// What the owner wrote is never cut: only what Denden saw is.
 	wish := shown[whatAsked]
 	if choice == fix {
-		wish = "Something in Denden went wrong and needs a repair: " + b.Title +
-			"\n\nWhat happened:\n" + cut(shown[whatHappened], 3000) +
-			"\n\nStop it from happening again, or say why it should stay."
+		wish = repairWish(b.Title, shown[whatHappened])
 	}
 	if added != "" {
 		wish += "\n\nAlso said: " + added
@@ -188,6 +194,13 @@ func (s *Service) act(ctx context.Context, card string, b *decisionv1.Brief, cho
 		prefix = repairPrefix
 	}
 	return s.Ask(ctx, prefix+name(card + choice)[:26], wish)
+}
+
+// repairWish words the request for a repair of what a card shows.
+func repairWish(title, happened string) string {
+	return "Something in Denden went wrong and needs a repair: " + title +
+		"\n\nWhat happened:\n" + cut(happened, 3000) +
+		"\n\nStop it from happening again, or say why it should stay."
 }
 
 // subject is what a case is about.

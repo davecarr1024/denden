@@ -876,14 +876,31 @@ says how much is used, when it resets, and what happens to work, and has one but
 going*. A case that is only listed gets a card
 when a person asks on the Trouble page. The card's text is made by rules, without a model, since
 what is wrong may be what keeps a model from answering. *Try again* and *Let Denden fix it*
-start a request as the box of a request does, with its cap, from what the card showed, and only
-on a person's press; a repair that Denden worded is not named as a request from the box. A case that was acted on or dismissed leaves the list, a card that is put
+start a request as the box of a request does, with its cap, from what the card showed, on a
+person's press; a repair that Denden worded is not named as a request from the box. While a
+repair that Denden started itself for a cause goes on, as below, the
+button for a repair starts no second one. A case that was acted on or dismissed leaves the list, a card that is put
 off comes again after all that wait, and an open card is withdrawn if its case goes away. If a
 case has no card 5 minutes after one could be asked, the phone gets the plain alert. In its
 first 10 minutes a server asks, withdraws, and acts on no card by itself, so that an upgrade can
 still go back.
 
-A case starts no work by itself. A server that hangs cannot report itself, so after each
+**One kind of case starts work by itself:** a cause that is new since the last release, which is
+probably in that release. The server asks for its repair as *Let Denden fix it* does, in the
+same words and with the same cap, with Denden as the origin. That is a proposal, so nothing is
+changed without the owner's yes, and the case stays listed. The failure's explanation goes into
+that request, and nothing of this is sent to GitHub before the owner's yes. The limits:
+
+- One at a time, and at most one in 24 hours by the database's clock. While one goes on or its
+  proposal waits for an answer, no other starts.
+- Once for each cause and commit of the server, which name the request.
+- Not for a case whose latest request is itself a repair that Denden worded, one that is over,
+  or one whose cause somebody dismissed or acted on with a card, at the same commit.
+- Not while Den is stopped, in the first 10 minutes of a server, or on a server that does not
+  know its commit.
+
+A request that cannot be started is tried again at the next look. No other case starts work. A
+server that hangs cannot report itself, so after each
 look that succeeded, Den can [tell a watcher outside](hosting.md#hear-when-den-is-silent) that it
 is alive. Only the copy that is relied on does.
 
