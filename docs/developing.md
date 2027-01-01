@@ -32,12 +32,12 @@ after the opened head, although later ones may have been tried. There are five r
 unless I ask for another number, up to six, which is what a tree has room for. A request that
 began with three by default keeps three.
 
-**It keeps up with `main`.** If `main` has moved, `NextStep` has the patch brought up to it
-before a head is reviewed, and again before a head without a blocking finding is opened.
-The new head is another commit, so it is checked and reviewed like any other, in the same
-round. That happens twice at most. After that the head is opened as it is, on its old base,
-and a person decides. The same happens if the new head comes to nothing, so what passed is
-not lost. So several changes can be under way at once, and usually all of them land.
+**It keeps up with `main`.** If `main` has moved, `NextStep` brings a head without a blocking
+finding up to it before opening it, once no repair is to follow, and after a second check also
+before the review. The new head is checked and reviewed like any other, in the same round.
+That happens twice at most. After that, or if the new head comes to nothing, the head is opened
+as it is, on its old base, and a person decides, so what passed is not lost. So several changes
+can be under way at once, and usually all of them land.
 
 **If both changed the same lines,** and a round and an update are left, the fixer repairs
 it. `UpdateChange` is asked once more to keep the conflict, and that patch is published,
