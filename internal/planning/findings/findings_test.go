@@ -90,6 +90,8 @@ func TestFind(t *testing.T) {
 	tests := []struct {
 		name     string
 		requests []findings.Request
+		// repaired are the first requests that began with a repair of what is dearer.
+		repaired int
 		want     []found
 	}{
 		{name: "nothing ended"},
@@ -156,13 +158,54 @@ func TestFind(t *testing.T) {
 				some(5, quick),
 				some(3, task(defects, unreported)),
 			),
-			// The cancelled and the unended request have a cost, but no time.
-			want: []found{
-				{dearer, "r3 r4 r5 r6 r7",
-					"Median cost of 7 of the latest 8 requests: $1.00. Of 5 of the 8 before them: $0.50."},
-				{slower, "r3 r4 r5 r6 r7",
-					"Median time of 6 of the latest 8 requests: 11m0s. Of the 8 before them: 5m0s."},
-			},
+			// The cancelled and the unended request have a cost, but no time. Only they have a
+			// cost among the latest, which is too few.
+			want: []found{{slower, "r3 r4 r5 r6 r7",
+				"Median time of 6 of the latest 8 requests: 11m0s. Of the 8 before them: 5m0s."}},
+		},
+		{
+			name: "a sum without the cost of one attempt is left out",
+			requests: numbered(some(3, task(defects, ran(time.Minute, 500_000)), task(defects, unreported)),
+				some(5, dear), some(5, cheap)),
+			want: []found{{dearer, "r3 r4 r5 r6 r7",
+				"Median cost of 5 of the latest 8 requests: $1.00. Of the 5 before them: $0.50."}},
+		},
+		{
+			name: "a sum without the time of one task is left out",
+			requests: numbered(some(3, task(defects, ran(time.Minute, 500_000)), task(defects, unended)),
+				some(5, slow), some(5, quick)),
+			want: []found{{slower, "r3 r4 r5 r6 r7",
+				"Median time of 5 of the latest 8 requests: 10m0s. Of the 5 before them: 5m0s."}},
+		},
+		{
+			name:     "a task that never ran is nothing",
+			requests: numbered(some(8, dear, task(defects)), some(5, cheap)),
+			want: []found{{dearer, all,
+				"Median cost of the latest 8 requests: $1.00. Of the 5 before them: $0.50."}},
+		},
+		{
+			name:     "too few began with the repair",
+			requests: numbered(some(3, dear), some(5, dear), some(9, cheap)),
+			repaired: 3,
+		},
+		{
+			name:     "a repair that helped",
+			requests: numbered(some(5, cheap), some(3, dear), some(9, cheap)),
+			repaired: 5,
+		},
+		{
+			name:     "a repair that did not help",
+			requests: numbered(some(5, dear), some(3, dear), some(9, cheap)),
+			repaired: 5,
+			want: []found{{dearer, "r0 r1 r2 r3 r4",
+				"Median cost of the latest 5 requests: $1.00. Of the 12 before them: $0.50."}},
+		},
+		{
+			name:     "a repair of something else",
+			requests: numbered(some(8, slow), some(5, quick)),
+			repaired: 1,
+			want: []found{{slower, all,
+				"Median time of the latest 8 requests: 10m0s. Of the 5 before them: 5m0s."}},
 		},
 		{
 			name:     "postponed attempts count in the time",
@@ -202,10 +245,14 @@ func TestFind(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
+			counts := func(what, request string) bool {
+				return test.repaired == 0 || what != dearer ||
+					slices.ContainsFunc(test.requests[:test.repaired], func(r findings.Request) bool { return r.ID == request })
+			}
 			// Maps are read in another order each time.
 			for range 20 {
 				var got []found
-				for _, f := range findings.Find(test.requests) {
+				for _, f := range findings.Find(test.requests, counts) {
 					if f.Id != "" {
 						t.Fatalf("the ID is for the caller to set, not %q", f.Id)
 					}

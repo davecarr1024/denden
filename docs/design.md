@@ -1727,8 +1727,8 @@ requests that changed last, so an approval waiting behind that many would be for
 `"planning": {"daily": 3}` in `.denden/project.json` lets the publisher start three changes of
 its own accord in 24 hours; without it, none. It asks for a choice only when at most one other
 change goes on and nothing that it chose does; a waiting proposal or a [held](#holding-a-request)
-request does not count, a change waiting for the owner's answer does. It asks at most once an hour, and in the last 24 hours, by
-the database's clock, at most once more than it may start changes. The setting is that of the
+request does not count, a change waiting for the owner's answer does. It asks at most once an
+hour, and in the last 24 hours, by the database's clock, at most once more than it may start changes. The setting is that of the
 publisher's commit, and a program built from none starts nothing. The choice, the plan it reads
 and its change start from the current `main`, even if Den is behind.
 
@@ -1739,10 +1739,19 @@ and its change start from the current `main`, even if Den is behind.
    otherwise only that it failed. If three changes that Denden chose wait for a person, it asks
    for nothing. A public request without a pull request counts as done if a person landed its
    last version on `main`. The same holds for changes that go on.
-2. **Findings.** A test that failed GitHub's check, or a way a task failed, in three of those 25
-   requests whose words were public is a finding. The choice sees the five most frequent, with
-   what was said the last time. More than five tests failing at once are left out, as one broken change explains them. Once a
-   repair is on `main`, only requests that began with it count.
+2. **Findings.** Of those 25 requests, the ones whose words were public show three kinds. In
+   three of them a test failed GitHub's check, or a task failed in the same way; more than five
+   tests failing at once are left out, as one broken change explains them. Or a kind of task
+   became much dearer or slower: of the latest 8 requests with it, the median cost or time is at
+   least half as much again as that of those before, and at least 20 cents or two minutes more,
+   with 5 known numbers on each side. A request does not count for the cost if an attempt of that
+   kind reported no usage, nor for the time if a task of that kind ran and its time is not known,
+   as with a cancelled one. Or three changes were left to somebody else for the same reason: one
+   stopped without a pull request, Denden did not land it, or a last repair came to nothing. What
+   is so on purpose, such as a wait for an approval, is none. The choice sees the five findings
+   with the most requests, with what was said last. Once a repair is on `main`, only requests
+   that began with it count, and a finding needs three. For the second kind they alone are then
+   the latest, so 5 of them need a known number.
 
    A test that failed the check on a commit that then passed it, within one request, fails by
    chance. Once is enough, and these come first. They come from public finished requests among
@@ -1755,8 +1764,10 @@ and its change start from the current `main`, even if Den is behind.
    decisions, or says that nothing fits. It has to quote the words that decide on the piece; a
    quote that the roadmap or that page does not hold, or on which work failed twice among those
    changes, is refused. It can instead name a finding to repair, before the plan, if it still
-   wastes work, adds no feature, and makes no test check less. After two repairs, on `main` or
-   not, a finding is not taken again. If it is still there, the publisher asks once for a
+   wastes work. The repair looks for the cause first, adds no feature, raises no limit, makes no
+   test check less, and leaves out no check or review. A rise that larger requests explain, or
+   what a person has to decide on purpose, is not picked. After two repairs, on `main` or not, a
+   finding is not taken again. If it is still there, the publisher asks once for a
    [proposal](#proposals) on it, capped at 5 dollars, for the owner to decide: at most once a
    day, and not while another proposal goes on or a repair waits to be landed.
 4. **Word.** A title that an earlier request had is refused, and so is a request that may change
@@ -1779,10 +1790,6 @@ old; one for an unmoved `main` is started even after days. If nothing was picked
 failed, or the quote was not found, the same commit is not weighed again for a day; once `main`
 moves, the next hour may choose again. The publisher sees the latest 200 choices and changes of
 this kind.
-
-The choice does not yet use two things: why changes were left to somebody else (reasons shared
-by three requests, not ones on purpose, such as waiting for approval), and which contracts'
-tasks became much dearer or slower (`internal/planning/findings`).
 
 <a name="asking-whether-the-design-still-holds"></a>
 ### Asking Whether The Design Still Holds

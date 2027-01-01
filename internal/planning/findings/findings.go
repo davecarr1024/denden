@@ -1,5 +1,5 @@
-// Package findings finds which kind of task has become much dearer or slower, from the
-// tasks of earlier requests.
+// Package findings says what goes wrong again and again in Denden's own record, and which
+// kind of task has become much dearer or slower.
 package findings
 
 import (
@@ -65,7 +65,10 @@ type side struct {
 // Find says of which contracts the tasks have become much dearer or slower. The requests
 // come with the latest first. The findings come with the most frequent first and then by
 // their words. Their ID stays empty: the caller sets it, from what they say is worse.
-func Find(requests []Request) []*planningv1.Finding {
+//
+// Counts reports whether a request says how things are now for a finding with these words.
+// One that began before a repair does not, so it is only among those compared with.
+func Find(requests []Request, counts func(what, request string) bool) []*planningv1.Finding {
 	// Each contract has the requests that have it, with only its tasks.
 	having := map[string][]Request{}
 	for _, request := range requests {
@@ -79,10 +82,18 @@ func Find(requests []Request) []*planningv1.Finding {
 	}
 	var all []*planningv1.Finding
 	for contract, with := range having {
-		latest := min(len(with), latestRequests)
 		for _, m := range measures {
-			if f := m.compare(m.side(with[:latest]), m.side(with[latest:])); f != nil {
-				f.What = shortName(contract) + " " + m.worse
+			what := shortName(contract) + " " + m.worse
+			var latest, before []Request
+			for _, request := range with {
+				if len(latest) < latestRequests && counts(what, request.ID) {
+					latest = append(latest, request)
+				} else {
+					before = append(before, request)
+				}
+			}
+			if f := m.compare(m.side(latest), m.side(before)); f != nil {
+				f.What = what
 				all = append(all, f)
 			}
 		}
@@ -99,19 +110,23 @@ func shortName(contract string) string {
 	return parts[0] + "." + parts[len(parts)-1]
 }
 
-// side adds up the measure for each request. One of which no task says anything is left out.
+// side adds up the measure for each request. A task that never ran is nothing. A request is
+// left out if none of its tasks ran, or if the measure of one that ran is not known, because
+// its sum would be too low.
 func (m measure) side(requests []Request) side {
 	s := side{all: len(requests), models: map[string]bool{}, implementations: map[string]bool{}}
 	for _, request := range requests {
 		var sum int64
-		known := false
+		ran, known := false, true
 		for _, t := range request.Tasks {
-			if n, ok := m.of(t); ok {
-				sum += n
-				known = true
+			if len(t.Attempts) == 0 {
+				continue
 			}
+			n, ok := m.of(t)
+			sum += n
+			ran, known = true, known && ok
 		}
-		if !known {
+		if !ran || !known {
 			continue
 		}
 		s.requests = append(s.requests, request.ID)
@@ -180,16 +195,15 @@ func median(numbers []int64) int64 {
 }
 
 // cost is what the reported usage of all attempts of a task adds up to, however they ended.
-func cost(t *taskv1.Task) (int64, bool) {
-	var sum int64
-	known := false
+// It is not known if one of them reported none.
+func cost(t *taskv1.Task) (sum int64, known bool) {
 	for _, a := range t.Attempts {
-		if a.Usage != nil {
-			sum += a.Usage.Microdollars
-			known = true
+		if a.Usage == nil {
+			return 0, false
 		}
+		sum += a.Usage.Microdollars
 	}
-	return sum, known
+	return sum, true
 }
 
 // duration goes from the start of the first attempt of a task to the end of its last one,
