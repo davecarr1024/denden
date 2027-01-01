@@ -124,6 +124,14 @@ name a task, as in `/world?id=…`.
   sentence above the map counts a held request with nothing running as held, not as waiting. After
   24 hours, *For you* lists it under *Waits for you* with how long and a link to it on the map, and
   it counts in what waits for you, until it goes on or ends. No phone alert is sent for it.
+- **A request that waits for you, or is in trouble,** stands out on the world by its whole cell:
+  a stronger outline, in the color of questions or of what is wrong, and *Waits for you* or
+  *In trouble* beside its name, which leads to *For you* or to [Trouble](#trouble). It waits for
+  you while a question of it does. It is in trouble while an open case of Trouble names one of
+  its tasks, and the inspector of each of its tasks then begins with the title of the case. With
+  both, the cell says *Waits for you* and the inspector says both. If Denden cannot read what is
+  wrong, or did not look lately, no cell is marked as in trouble, and the world does not say that
+  all is well.
 
 ## The World
 

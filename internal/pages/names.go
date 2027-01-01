@@ -208,7 +208,7 @@ func (w world) Glance() string {
 		said = fmt.Sprintf("%d requests are being worked on.", w.Working)
 	}
 	// Work that only waits may be held for long, so nothing says that all is well.
-	well := w.Idle == 0
+	well := w.Idle == 0 && !w.Unwell
 	switch {
 	case w.Idle == 1:
 		said += " 1 request waits, and nothing of it runs."
