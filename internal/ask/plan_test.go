@@ -300,7 +300,9 @@ func TestOnlySoManyChoicesComeToNothingInADay(t *testing.T) {
 func TestTheLastChoiceOfADayIsStillStarted(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 1)
-	p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "", "Ring")
+	// The choice of nothing leads to a proposal, of which the approved step is "Ring". No
+	// choice may ask for that title again.
+	p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "", "Shine")
 	for n := range 2 {
 		p.hub.Commit("docs/a.md", strings.Repeat("b", n+2))
 		stop := p.plans(p.hub.Base)
