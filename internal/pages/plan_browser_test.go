@@ -100,7 +100,7 @@ func workOnTheMapOfThePlan(t *testing.T, width, height int64, touch bool) {
 		const apart = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
 		return document.documentElement.classList.contains("planned") && cells.length === 7 &&
 			cells[0].innerText.includes("2 requests now") &&
-			document.querySelector(".requests-now")?.innerText === "1 request now is in no row of the plan" &&
+			document.querySelector(".requests-now")?.innerText === "1 request now is not matched to a row" &&
 			cells.every((cell, i) => {
 				const a = box(cell);
 				return a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight &&

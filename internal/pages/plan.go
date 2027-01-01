@@ -35,7 +35,7 @@ type planBoard struct {
 	Total, Under, Unlisted, Added int
 	Sources                       []planSource
 	// Only the map asks for these. Elsewhere counts the requests at work that
-	// are in no row, and Unread says that the requests are not known.
+	// are not matched to a row, and Unread says that the requests are not known.
 	Elsewhere int
 	Unread    bool
 }

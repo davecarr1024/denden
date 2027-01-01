@@ -418,7 +418,7 @@ func TestTheMapOfThePlanSaysWhatIsAtWork(t *testing.T) {
 		`<p class="why">Requests now</p><ul class="requests"><li><a href="/world?id=next-1-change">Wrapped words</a></li><li><a href="/world?id=next-2-change">Second for the first row</a></li></ul>`,
 		`<li value="2">`, `<li value="3">`, `<span class="why now">1 request now</span></summary>`,
 		`<a href="/world?id=next-3-change">For the stop</a>`, `<li value="4">`, `</ol>`,
-		`<p class="requests-now"><a href="/world">8 requests now are in no row of the plan</a></p>`,
+		`<p class="requests-now"><a href="/world">8 requests now are not matched to a row</a></p>`,
 		"From docs/roadmap.md",
 	)
 	for _, unwanted := range []string{"In no row", "By hand", "Over meanwhile", "Over already", "not known just now"} {
@@ -434,7 +434,7 @@ func TestTheMapOfThePlanSaysWhatIsAtWork(t *testing.T) {
 func TestOneRequestThatIsInNoRowOfThePlan(t *testing.T) {
 	t.Parallel()
 	work := plannedWork{open: []*taskv1.Task{asking(t, "job", "By hand", taskv1.State_STATE_READY)}}
-	shows(t, planRead(t, work, "ann"), `<a href="/world">1 request now is in no row of the plan</a>`)
+	shows(t, planRead(t, work, "ann"), `<a href="/world">1 request now is not matched to a row</a>`)
 }
 
 func TestTheMapOfThePlanSaysNothingWithoutARequest(t *testing.T) {
@@ -453,7 +453,7 @@ func TestTheMapOfThePlanSaysThatTheRequestsAreNotKnown(t *testing.T) {
 		work.chose(t, "next-1", "Wrapped words", quoting("roadmap.md", "I can stop."))
 		body := planRead(t, work, "ann")
 		shows(t, body, "Which requests are at work is not known just now.", "Only in the order", "From docs/roadmap.md")
-		for _, unwanted := range []string{"request now", "requests now", "in no row", "Wrapped words"} {
+		for _, unwanted := range []string{"request now", "requests now", "not matched", "Wrapped words"} {
 			if strings.Contains(body, unwanted) {
 				t.Errorf("%s: want no %q:\n%s", fails, unwanted, body)
 			}
