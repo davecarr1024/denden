@@ -78,7 +78,7 @@ func (o office) troubled(tasks taskv1connect.TaskServiceClient, repositories str
 	o.first.Stop()
 	o.first.Wait()
 	o.Worker("troubled", publish.Publisher{
-		Hub: client, Tasks: tasks, Wait: 50 * time.Millisecond, LocalRepositories: repositories, Stopped: working,
+		Hub: client, Tasks: tasks, Wait: 50 * time.Millisecond, LocalRepositories: repositories, Stopped: working, Held: unheld,
 		Now: func() time.Time { return time.Now().Add(o.later()) },
 	}.Implementations()...).Start()
 	return way

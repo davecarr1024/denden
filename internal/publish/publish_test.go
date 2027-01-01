@@ -59,6 +59,7 @@ func publishingTo(t *testing.T, files map[string]string) office {
 			}
 			return false, nil
 		},
+		Held: unheld,
 	}.Implementations()...).Start()
 	return o
 }

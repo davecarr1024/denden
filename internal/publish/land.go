@@ -85,18 +85,19 @@ func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChan
 		return work.Return(&changev1.Landing{Reasons: reasons})
 	}
 	// Asked last, so that a hold or a stop holds for a landing that was claimed before it.
-	if p.Held != nil {
-		root, _, _ := strings.Cut(t.ID, "/")
-		held, err := p.Held(ctx, root)
-		if err != nil {
-			// Nothing lands without an answer, and waiting for one costs no try.
-			return result, &work.Postponement{Delay: p.Wait, WaitingFor: "the server to say whether the request is held"}
-		}
-		if held {
-			// It lands after the request goes on, if everything still holds then. A server from
-			// before holds also makes it wait, so the words name both.
-			return result, &work.Postponement{Delay: p.Wait, WaitingFor: "the request to go on, or for a server that knows holds"}
-		}
+	if p.Held == nil {
+		return result, errors.New("there is no way to ask whether the request is held, so nothing lands")
+	}
+	root, _, _ := strings.Cut(t.ID, "/")
+	held, err := p.Held(ctx, root)
+	if err != nil {
+		// Nothing lands without an answer, and waiting for one costs no try.
+		return result, &work.Postponement{Delay: p.Wait, WaitingFor: "the server to say whether the request is held"}
+	}
+	if held {
+		// It lands after the request goes on, if everything still holds then. A server from
+		// before holds also makes it wait, so the words name both.
+		return result, &work.Postponement{Delay: p.Wait, WaitingFor: "the request to go on, or for a server that knows holds"}
 	}
 	if p.Stopped == nil {
 		return result, errors.New("there is no way to ask whether Denden is stopped, so nothing lands")
