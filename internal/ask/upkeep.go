@@ -2,6 +2,7 @@ package ask
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -28,8 +29,8 @@ const (
 
 // reviewAlignment has what landed judged by the questions of alignment, if the project
 // lets Denden start work of its own accord, the last review is a day old, and enough has
-// landed since its head. It waits for no other work, and nothing does anything with the
-// answer yet.
+// landed since its head. It waits for no other work. What the answer says breaks the idea
+// is a finding for the choice of the next work.
 //
 // A review is named after its hour, so of two desks only one starts it.
 func (d Desk) reviewAlignment(ctx context.Context) error {
@@ -71,19 +72,28 @@ func (d Desk) reviewAlignment(ctx context.Context) error {
 // lastReview returns the latest review of this repository, or nil if there was none, and
 // the time by the clock that says when it was asked for.
 func (d Desk) lastReview(ctx context.Context) (last *taskv1.Task, now time.Time, err error) {
+	found, now, err := d.reviews(ctx)
+	for _, t := range found {
+		// The names are in the order of their hours.
+		if t.Id > last.GetId() {
+			last = t
+		}
+	}
+	return last, now, err
+}
+
+// reviews lists the latest reviews of what landed in this repository, and the time by the
+// clock that says when each was asked for.
+func (d Desk) reviews(ctx context.Context) ([]*taskv1.Task, time.Time, error) {
 	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recent, IdPrefix: reviewStart}))
 	if err != nil {
 		return nil, time.Time{}, err
 	}
-	for _, t := range listed.Msg.Tasks {
+	found := slices.DeleteFunc(listed.Msg.Tasks, func(t *taskv1.Task) bool {
 		asked := &upkeepv1.ReviewAlignmentRequest{}
-		// The names are in the order of their hours.
-		if t.Contract == upkeep.ReviewAlignment.Name && t.Input.UnmarshalTo(asked) == nil &&
-			asked.Repository == d.Hub.Repository && t.Id > last.GetId() {
-			last = t
-		}
-	}
-	return last, listed.Msg.ReadAt.AsTime(), nil
+		return t.Contract != upkeep.ReviewAlignment.Name || t.Input.UnmarshalTo(asked) != nil || asked.Repository != d.Hub.Repository
+	})
+	return found, listed.Msg.ReadAt.AsTime(), nil
 }
 
 // firstParent returns the commit that is so many first parents before this one, or the

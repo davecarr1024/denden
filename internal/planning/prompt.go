@@ -71,7 +71,8 @@ var guarded = strings.Join(workspace.Guarded(), ", ")
 var pickInstructions = fmt.Sprintf(`Pick the next piece of work for the project below. It is started without asking anybody, so
 pick only what the owner has decided already, or the repair of a finding. A finding is
 something that went wrong, became much dearer or slower, or kept Denden from finishing by
-itself, in several requests. A program made them. Somebody else words the request.
+itself, in several requests. A finding can also be a part of the design that a review of what
+landed says no longer holds. A program made them all. Somebody else words the request.
 
 - reason: why this comes before anything else, or why there is nothing to do now.
 - work: whether there is a piece to do now. If not, the rest is empty.
@@ -95,6 +96,9 @@ How to pick:
   cheaper, faster or freer.
 - A finding is no fault, and is not picked, if larger requests explain a rise, or a person
   has to decide on purpose.
+- A part of the design that a review says no longer holds is no fault, and is not picked, if
+  the design documents or the decisions want it so, or if the repair would need a file that
+  Denden may not choose.
 - Take the smallest piece that is useful by itself and is used at once. If a part of the
   plan is large, take its first piece.
 - These are not free: what docs/standing.md has under "Not For Denden To Pick", calls under
@@ -131,6 +135,8 @@ cannot build, run, or look anything up, and cannot ask back.
   that no test is skipped or checks less, that no limit is raised, and that no check or review
   is left out to be cheaper, faster or freer. Put what the finding says into the text only as
   far as it helps, and name in may_change the test that fails, if one does.
+- For the repair of a finding that the design no longer holds, ask that the writer looks first
+  whether that is true, and changes nothing if it is not.
 - docs/standing.md lists what is open. If the piece is there, ask that the change also takes it out,
   wherever it stands as ready, next, or put off, and leaves the rest of that page as it is. If
   it stays, the same piece is picked again.
