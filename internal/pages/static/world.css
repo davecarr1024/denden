@@ -56,13 +56,16 @@ body:has(.world) { max-width: none; }
 .old .outlines path:is(.waits, .wrong) { stroke: var(--quiet); }
 /* The outline of a request of which a task runs breathes in the strength of its
    line, which needs no new layout, and stops where a halo does. Not all are in
-   step. A line that is plain otherwise is stronger, to be seen from afar. */
-body:not(.old) .outlines path.runs:not(.waits, .wrong) { stroke: #76855c; stroke-width: calc(3px / min(var(--scale, 1), 1)); }
-body:not(.old) .outlines path.runs { animation: breathe-line 3.6s ease-in-out infinite; }
-body:not(.old) .outlines path:nth-child(3n+2 of .runs) { animation-delay: -1.2s; }
-body:not(.old) .outlines path:nth-child(3n of .runs) { animation-delay: -2.4s; }
+   step. A line that is plain otherwise is stronger, to be seen from afar. The
+   line of a request that waits or is in trouble stays at full strength.
+   Each change paints the map anew, so the breath goes in steps. A third of it
+   is 8 steps, so that all outlines change at the same moments. The script sets
+   --breath, so that a new drawing goes on where the last one was. */
+body:not(.old) .outlines path.runs:not(.waits, .wrong) { stroke: #76855c; stroke-width: calc(3px / min(var(--scale, 1), 1)); animation: breathe-line 3.6s steps(12) infinite; animation-delay: var(--breath, 0s); }
+body:not(.old) .outlines path:nth-child(3n+2 of .runs:not(.waits, .wrong)) { animation-delay: calc(var(--breath, 0s) - 1.2s); }
+body:not(.old) .outlines path:nth-child(3n of .runs:not(.waits, .wrong)) { animation-delay: calc(var(--breath, 0s) - 2.4s); }
 @keyframes breathe-line { 50% { stroke-opacity: .3; } }
-@media (prefers-reduced-motion: reduce) { body:not(.old) .outlines path.runs { animation: none; } }
+@media (prefers-reduced-motion: reduce) { body:not(.old) .outlines path.runs:not(.waits, .wrong) { animation: none; } }
 /* A quiet request is a bit dimmer. Its words are as easy to read as any. */
 .outlines path.resting { stroke-opacity: .55; }
 .region.resting :is(.shape, .hex) { opacity: .6; }
@@ -379,6 +382,9 @@ html.planned, .planned body { height: 100vh; height: 100dvh; overflow: hidden; o
 /* Still read aloud. */
 .planned .plan-map > h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .planned .plan-map > .flag { margin: .3rem .6rem; }
+/* The revision that the plan is from, below the cells. */
+.plan-map > .source { font-size: .65rem; line-height: 1.3; }
+.planned .plan-map > .source { flex: none; margin: 0 .6rem; }
 /* Every row of the grid has an equal share of the height, so that more rows make
    smaller cells, down to the least that can be read. Beyond that they scroll. */
 .planned .plan-cells { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(7rem, 1fr); gap: .4rem; margin: 0; padding: .4rem; list-style: none; font-size: clamp(9px, min(3.4vw, 1.7vh), 15px); }
@@ -408,6 +414,11 @@ html.planned, .planned body { height: 100vh; height: 100dvh; overflow: hidden; o
   .planned .plan-row { position: fixed; top: auto; left: 0; width: auto; height: 50vh; height: 50dvh; border-left: 0; border-top: 1px solid var(--edge); border-radius: .8rem .8rem 0 0; }
   .planned .plan-cells:has(> li > details[open]) { margin-right: 0; margin-bottom: calc(50dvh - 3.5rem); }
   .planned body:has(.plan-cells > li > details[open]) #den { bottom: calc(50dvh + .3rem); }
+  /* The panel of a row lies where this stands, and the cells keep their room. */
+  .planned .plan-cells:has(> li > details[open]) ~ .source { display: none; }
+  /* The inspector takes the corner of the link to the plan. Above it, the link
+     would lie on the map. */
+  .mapped body:has(> aside:not(.closed)) .to-plan { visibility: hidden; }
 }
 
 /* Without the script, on a narrow screen the inspector and the legend stand below the map. */

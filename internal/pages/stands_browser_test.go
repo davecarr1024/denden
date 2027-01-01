@@ -208,18 +208,19 @@ func TestTheNameOfARequestThatIsGoneToStandsClearOfShowEverything(t *testing.T) 
 	}
 }
 
-// workAndQuiet serves a world with two requests at work and four of which
-// nothing runs: one that is quiet, one that waits for the owner, one in trouble
-// and one that is held.
+// workAndQuiet serves a world with two requests at work and two of which nothing
+// runs, one quiet and one held. A step also runs of one that waits for the owner
+// and of one in trouble.
 func workAndQuiet(t *testing.T) string {
 	t.Helper()
 	s := newSite(t, time.Hour)
-	for _, key := range []string{"job", "more"} {
+	for _, key := range []string{"job", "more", "stuck"} {
 		s.submit(nil, key, tt.Look("rail"))
 		s.claim("ann")
 	}
-	s.submit(nil, "ask", tt.Review("draft"))
-	for _, key := range []string{"idle", "stuck", "held"} {
+	s.submit(nil, "ask", tt.Look("rail"))
+	s.submit(s.claim("ann"), "asked", tt.Review("draft"))
+	for _, key := range []string{"idle", "held"} {
 		s.submit(nil, key, tt.Draft(key))
 	}
 	s.must(s.tasks.Hold(t.Context(), "held", 0, "ann"))
@@ -250,14 +251,41 @@ func TestTheOutlineOfARequestAtWorkBreathesAndAQuietOneIsDimmer(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w := watch(t, url)
 			screen(w)
-			w.Wait(`document.querySelectorAll(".point.placed").length === 6 && ` + rested)
+			w.Wait(`document.querySelectorAll(".point.placed").length === 7 && ` + rested)
+			// What waits or is in trouble does not breathe, also while it runs.
+			w.Wait(`document.querySelector('.outlines path[data-of="ask"]').matches(".runs.waits") &&
+				document.querySelector('.outlines path[data-of="stuck"]').matches(".runs.wrong")`)
 			w.Wait(breathing + ` === "job,more"`)
 			// The line itself gets weaker, and not both at the same moment.
 			w.Wait(`+getComputedStyle(document.querySelector('.outlines path[data-of="job"]')).strokeOpacity < .8`)
-			if !browser.Eval[bool](w.Tab, `new Set([...document.querySelectorAll(".outlines path.runs")]
-				.map((p) => getComputedStyle(p).animationDelay)).size === 2`) {
-				t.Error("the outlines breathe in step")
+			// Each change paints the map anew, so there are few, and all outlines
+			// change at the same ones.
+			if !browser.Eval[bool](w.Tab, `(() => {
+				const breaths = document.getAnimations().filter((a) => a.animationName === "breathe-line");
+				const delays = breaths.map((a) => a.effect.getTiming().delay);
+				const step = 3600 / 2 / 12;
+				return new Set(delays).size === 2 &&
+					delays.every((d) => Math.abs((d - delays[0]) / step - Math.round((d - delays[0]) / step)) < .01) &&
+					breaths.every((a) => getComputedStyle(a.effect.target).animationTimingFunction === "steps(12)");
+			})()`) {
+				t.Error("the outlines breathe in step, or not in steps that they share")
 			}
+			// A new drawing goes on with the breath by the clock of the page. It is
+			// drawn where a breath that began anew would be far from that.
+			w.Wait(`(() => {
+				const at = document.timeline.currentTime % 3600;
+				if (at < 1000 || at > 2600) return false;
+				window.before = document.querySelector('.outlines path[data-of="job"]');
+				place();
+				return true;
+			})()`)
+			w.Wait(`(() => {
+				const path = document.querySelector('.outlines path[data-of="job"]');
+				const breath = path.getAnimations().find((a) => a.animationName === "breathe-line");
+				if (path === window.before || breath?.currentTime == null) return false;
+				const off = breath.currentTime - breath.effect.getTiming().delay - document.timeline.currentTime;
+				return Math.abs(((off % 3600) + 5400) % 3600 - 1800) < 400;
+			})()`)
 			for _, root := range []string{"job", "more", "ask", "idle", "stuck", "held"} {
 				got := browser.Eval[[]float64](w.Tab, fmt.Sprintf(`(() => {
 					const root = %q, region = document.querySelector('.region[data-root="' + root + '"]');
