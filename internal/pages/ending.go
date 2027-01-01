@@ -166,5 +166,19 @@ func answerName(t *taskv1.Task) string {
 
 // reasonWords is why a task failed or was cancelled, in words.
 func reasonWords(reason taskv1.Reason) string {
-	return strings.ToLower(strings.ReplaceAll(strings.TrimPrefix(reason.String(), "REASON_"), "_", " "))
+	words := map[taskv1.Reason]string{
+		taskv1.Reason_REASON_UNSPECIFIED:              "no reason was given",
+		taskv1.Reason_REASON_INVALID_INPUT:            "what it was given was wrong",
+		taskv1.Reason_REASON_INSUFFICIENT_INFORMATION: "it was not told enough",
+		taskv1.Reason_REASON_NOT_POSSIBLE:             "what it was asked for cannot be done",
+		taskv1.Reason_REASON_NOT_PERMITTED:            "it may not do that",
+		taskv1.Reason_REASON_BUDGET_EXHAUSTED:         "there was not enough left to pay for it",
+		taskv1.Reason_REASON_ATTEMPTS_EXHAUSTED:       "no tries were left",
+		taskv1.Reason_REASON_DEPENDENCY_FAILED:        "a required step did not complete",
+		taskv1.Reason_REASON_CANCELLED:                "a required step was cancelled",
+	}
+	if phrase, ok := words[reason]; ok {
+		return phrase
+	}
+	return "a reason that this program does not know"
 }
