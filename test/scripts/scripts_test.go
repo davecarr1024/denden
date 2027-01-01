@@ -83,6 +83,64 @@ func TestSubmitRefuses(t *testing.T) {
 		r.expectNotChecked()
 	})
 
+	for name, body := range map[string]string{
+		"a pull request without verdicts":   "It is good.",
+		"one that leaves out a rule":        "- small-steps: pass\n- said: pass\n- the rest: pass",
+		"one that only names a rule":        "- small-steps: pass\n- said: pass\n- waits is a rule that others may pass over",
+		"one with a verdict in another row": "| small-steps | waits | said |\n| pass | pass | pass |",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRepo(t)
+			p := r.pull()
+			p.Body = body
+			r.github("pulls", []pull{p})
+
+			out, ok := r.submit()
+
+			r.expectRefused(out, ok, "the pull request gives no verdict on")
+			r.expectNotChecked()
+		})
+	}
+
+	for name, body := range map[string]string{
+		"a break of the invariant":      "- small-steps: fail\n- waits: pass\n- said: pass",
+		"a break of a rule that blocks": "- small-steps: pass\n- waits: fail\n- said: pass",
+		"a break beside another answer": "- small-steps: pass\n- waits: pass\n- waits: fail\n- said: pass",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRepo(t)
+			p := r.pull()
+			p.Body = body
+			r.github("pulls", []pull{p})
+
+			out, ok := r.submit()
+
+			r.expectRefused(out, ok, "which blocks it")
+			r.expectNotChecked()
+		})
+	}
+
+	t.Run("a change if main names no rules", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.git("switch", "-q", "main")
+		r.write(".denden/invariants.json", "{}")
+		r.git("commit", "-q", "-am", "no rules")
+		r.git("push", "-q", "origin", "main")
+		r.git("switch", "-q", branch)
+		r.git("rebase", "-q", "main")
+		r.git("push", "-q", "-f", "origin", branch)
+		r.base, r.commit = r.git("rev-parse", "main"), r.git("rev-parse", "HEAD")
+		r.github("pulls", []pull{r.pull()})
+
+		out, ok := r.submit()
+
+		r.expectRefused(out, ok, "main names no rules")
+		r.expectNotChecked()
+	})
+
 	t.Run("when origin has two push addresses", func(t *testing.T) {
 		t.Parallel()
 		r := newRepo(t)
@@ -217,6 +275,23 @@ func TestSubmitLands(t *testing.T) {
 	t.Run("the exact commit, and deletes the merged branch", func(t *testing.T) {
 		t.Parallel()
 		r := newRepo(t)
+
+		out, ok := r.submit()
+
+		expectSuccess(t, out, ok)
+		r.expectRefs(map[string]string{"main": r.commit})
+	})
+
+	t.Run("what Denden alone wrote without verdicts on the pull request", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.git("commit", "-q", "--amend", "--no-edit", "--author", "Denden <denden@example.invalid>")
+		r.git("push", "-q", "-f", "origin", branch)
+		r.commit = r.git("rev-parse", "HEAD")
+		r.github("runs", runs(r.commit, "success"))
+		p := r.pull()
+		p.Body = ""
+		r.github("pulls", []pull{p})
 
 		out, ok := r.submit()
 
@@ -671,6 +746,7 @@ type pull struct {
 	Number int    `json:"number"`
 	State  string `json:"state"`
 	Draft  bool   `json:"draft"`
+	Body   string `json:"body"`
 	Head   side   `json:"head"`
 	Base   side   `json:"base"`
 }
@@ -728,6 +804,13 @@ func newRepo(t *testing.T) *repo {
 		}
 		r.writeFile(filepath.Join("work", name), string(contents), 0o755)
 	}
+	if err := os.MkdirAll(filepath.Join(r.dir, "work/.denden"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r.write(".denden/invariants.json", `{"invariants": [{"name": "small-steps", "version": 1}], "rules": [
+    {"name": "waits", "version": 1, "rank": "blocking"},
+    {"name": "said", "version": 1, "rank": "should fix"}
+]}`)
 	r.git("init", "-q", "--bare", "-b", "main", r.bare("denden"))
 	r.git("init", "-q", "-b", "main")
 	r.git("remote", "add", "origin", address)
@@ -750,9 +833,12 @@ func newRepo(t *testing.T) *repo {
 	return r
 }
 
+// verdicts is what a pull request says of the rules in the fixture's main.
+const verdicts = "- `small-steps`: pass, it does one thing.\r\n- waits: unknown, nothing shows it.\r\n- said: fail, it guesses.\r\n"
+
 // pull is the open pull request for the branch.
 func (r *repo) pull() pull {
-	p := pull{Number: 7, State: "open", Head: side{Ref: branch, SHA: r.commit}, Base: side{Ref: "main", SHA: r.base}}
+	p := pull{Number: 7, State: "open", Head: side{Ref: branch, SHA: r.commit}, Base: side{Ref: "main", SHA: r.base}, Body: verdicts}
 	p.Head.Repo.Name = "dave/denden"
 	p.Base.Repo.Name = "dave/denden"
 	return p

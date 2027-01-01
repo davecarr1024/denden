@@ -54,6 +54,30 @@ base="$(git rev-parse origin/main)"
 git merge-base --is-ancestor "$base" "$commit" || { echo "main has moved: rebase first"; exit 1; }
 ready_pull_request >/dev/null
 
+# Denden's own reviews record their verdicts. For a commit that a session or a person wrote
+# only the pull request can say them, so there each rule of main needs its name with the
+# verdict right after it. Nothing lands with a break of a rule that blocks.
+authors="$(git log --no-merges --format=%ae "$base..$commit")"
+if grep -qvx 'denden@example\.invalid' <<<"$authors"; then
+  rules="$(git show "$base:.denden/invariants.json" | python3 -I -c 'import json, sys
+file = json.load(sys.stdin)
+for rule in file["invariants"]:
+    print(rule["name"], "blocking")
+for rule in file["rules"]:
+    print(rule["name"], rule["rank"])')" || rules=""
+  [ -n "$rules" ] || { echo "main names no rules in .denden/invariants.json"; exit 1; }
+  text="$(pulls open '.[0].body // ""')"
+  while read -r rule rank; do
+    given() { grep -qE "(^|[^[:alnum:]-])$rule[^[:alnum:]]+($1)([^[:alnum:]]|$)" <<<"$text"; }
+    given "pass|fail|unknown" ||
+      { echo "the pull request gives no verdict on $rule: add a line such as \"$rule: pass, REASON\""; exit 1; }
+    if [ "$rank" = blocking ] && given fail; then
+      echo "the pull request says that the change breaks $rule, which blocks it"
+      exit 1
+    fi
+  done <<<"$rules"
+fi
+
 # Prints the ID, ref, and result of each run of the check on this commit, or
 # nothing if GitHub did not answer. A failed request must print nothing, because
 # gh prints GitHub's error as if it were an answer.
