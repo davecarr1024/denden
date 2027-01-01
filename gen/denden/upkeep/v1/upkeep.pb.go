@@ -333,11 +333,16 @@ func (x *Question) GetAsks() string {
 	return ""
 }
 
-// ShownFile is how one file differs between the base and the head.
+// ShownFile is how one file differs between the base and the head. A document of the
+// project is also shown whole.
 type ShownFile struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	Difference    string                 `protobuf:"bytes,2,opt,name=difference,proto3" json:"difference,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// Empty for a document that does not differ.
+	Difference string `protobuf:"bytes,2,opt,name=difference,proto3" json:"difference,omitempty"`
+	// The text of a document as it is at the head. Empty for any other file. It is not
+	// declared "optional", so that unfinished tasks of version 1 go on.
+	Whole         string `protobuf:"bytes,3,opt,name=whole,proto3" json:"whole,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -382,6 +387,13 @@ func (x *ShownFile) GetPath() string {
 func (x *ShownFile) GetDifference() string {
 	if x != nil {
 		return x.Difference
+	}
+	return ""
+}
+
+func (x *ShownFile) GetWhole() string {
+	if x != nil {
+		return x.Whole
 	}
 	return ""
 }
@@ -581,12 +593,13 @@ const file_denden_upkeep_v1_upkeep_proto_rawDesc = "" +
 	"\rmore_left_out\x18\x05 \x01(\x05R\vmoreLeftOut\"4\n" +
 	"\bQuestion\x12\x14\n" +
 	"\x05holds\x18\x01 \x01(\tR\x05holds\x12\x12\n" +
-	"\x04asks\x18\x02 \x01(\tR\x04asks\"?\n" +
+	"\x04asks\x18\x02 \x01(\tR\x04asks\"U\n" +
 	"\tShownFile\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1e\n" +
 	"\n" +
 	"difference\x18\x02 \x01(\tR\n" +
-	"difference\"O\n" +
+	"difference\x12\x14\n" +
+	"\x05whole\x18\x03 \x01(\tR\x05whole\"O\n" +
 	"\x15JudgeAlignmentRequest\x126\n" +
 	"\blandings\x18\x01 \x01(\v2\x1a.denden.upkeep.v1.LandingsR\blandings\"?\n" +
 	"\tAlignment\x122\n" +
@@ -606,8 +619,8 @@ const file_denden_upkeep_v1_upkeep_proto_rawDesc = "" +
 	"\rUpkeepService\x12d\n" +
 	"\x0fReviewAlignment\x12(.denden.upkeep.v1.ReviewAlignmentRequest\x1a\x1b.denden.upkeep.v1.Alignment\"\n" +
 	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x02\x12`\n" +
-	"\x0eGatherLandings\x12'.denden.upkeep.v1.GatherLandingsRequest\x1a\x1a.denden.upkeep.v1.Landings\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x01\x12a\n" +
-	"\x0eJudgeAlignment\x12'.denden.upkeep.v1.JudgeAlignmentRequest\x1a\x1b.denden.upkeep.v1.Alignment\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02B>Z<github.com/davecarr1024/denden/gen/denden/upkeep/v1;upkeepv1b\x06proto3"
+	"\x0eGatherLandings\x12'.denden.upkeep.v1.GatherLandingsRequest\x1a\x1a.denden.upkeep.v1.Landings\"\t\xa2\xbb\x18\x05\b\x02\x1a\x01\x01\x12a\n" +
+	"\x0eJudgeAlignment\x12'.denden.upkeep.v1.JudgeAlignmentRequest\x1a\x1b.denden.upkeep.v1.Alignment\"\t\xa2\xbb\x18\x05\b\x02\x1a\x01\x02B>Z<github.com/davecarr1024/denden/gen/denden/upkeep/v1;upkeepv1b\x06proto3"
 
 var (
 	file_denden_upkeep_v1_upkeep_proto_rawDescOnce sync.Once

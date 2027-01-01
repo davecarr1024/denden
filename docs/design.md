@@ -1962,8 +1962,10 @@ reads it in Den and with `/denden task`.
 
 `ReviewAlignment` takes a repository, a base and a head, which are full commit IDs on `main`;
 whoever asks sees to that, and nothing checks it. A program gathers the commit subjects, the
-table of questions at the head, and the `.proto` and Go differences (no tests, `gen/` or
-documents), at most 300 KB; files that do not fit are left out whole and named or counted. It
+table of questions at the head, `AGENTS.md`, `docs/decisions.md` and `docs/standing.md` whole
+with their differences, and then the `.proto` and Go differences (no tests or `gen/`), at most
+300 KB; files that do not fit are left out whole and named or counted. One question asks
+whether those three documents keep up with each other and with what landed. It
 fails without the table, if the base is no ancestor of the head, for more than 200 commits, or
 for text that is not UTF-8. A model of either provider then answers every question once: it
 holds, something is only missing, the idea is broken, or it cannot be told. At most three

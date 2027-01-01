@@ -28,6 +28,10 @@ const (
 	heading  = "Questions Of Alignment"
 )
 
+// documents are shown whole, before any file, so that a judge can tell whether they keep
+// up with each other and with what landed.
+var documents = []string{"AGENTS.md", "docs/decisions.md", "docs/standing.md"}
+
 // Repositories says where the projects are read from.
 type Repositories struct {
 	// Local is for tests only, as in workspace.Source.
@@ -87,10 +91,23 @@ func (r Repositories) read(ctx context.Context, in *upkeepv1.GatherLandingsReque
 	if err == nil {
 		difference, err = w.Difference(ctx, maxRead)
 	}
+	var whole []*upkeepv1.ShownFile
+	for i := 0; err == nil && i < len(documents); i++ {
+		var text string
+		var found bool
+		var tooLarge *workspace.Refusal
+		text, found, err = w.File(ctx, in.Head, documents[i], maxShown)
+		switch {
+		case errors.As(err, &tooLarge):
+			landings.LeftOut, err = append(landings.LeftOut, documents[i]), nil
+		case found:
+			whole = append(whole, &upkeepv1.ShownFile{Path: documents[i], Whole: text})
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
-	show(landings, difference, left)
+	show(landings, whole, difference, left)
 	return landings, nil
 }
 
@@ -116,15 +133,29 @@ func questions(text string) (all []*upkeepv1.Question) {
 	return all
 }
 
-// show adds what differs in the files that the questions are about, as long as there is
-// room: contracts first, then new Go files, then changed ones. A file is never cut.
-func show(landings *upkeepv1.Landings, difference string, left int) {
+// show adds the documents, and then what differs in the files that the questions are
+// about, as long as there is room: contracts first, then new Go files, then changed ones.
+// A file is never cut.
+func show(landings *upkeepv1.Landings, whole []*upkeepv1.ShownFile, difference string, left int) {
 	const header = "diff --git "
 	var ranked [3][]*upkeepv1.ShownFile
 	// No line of a file begins like this, because each has a sign before it.
 	for _, section := range strings.Split("\n"+difference, "\n"+header)[1:] {
 		first, rest, _ := strings.Cut(section, "\n")
 		path := pathOf(first)
+		shown := &upkeepv1.ShownFile{Path: path, Difference: header + strings.TrimSuffix(section, "\n") + "\n"}
+		if i := slices.IndexFunc(whole, func(d *upkeepv1.ShownFile) bool { return d.Path == path }); i >= 0 {
+			whole[i].Difference = shown.Difference
+			continue
+		}
+		// A document that is gone has only its difference. One that was too large to be
+		// read stays left out.
+		if slices.Contains(documents, path) {
+			if !slices.Contains(landings.LeftOut, path) {
+				whole = append(whole, shown)
+			}
+			continue
+		}
 		rank := 2
 		switch {
 		case strings.HasPrefix(path, "gen/") || strings.HasPrefix(path, "internal/testkit/") || strings.HasSuffix(path, "_test.go"):
@@ -136,11 +167,12 @@ func show(landings *upkeepv1.Landings, difference string, left int) {
 		case strings.HasPrefix(rest, "new file mode "):
 			rank = 1
 		}
-		ranked[rank] = append(ranked[rank], &upkeepv1.ShownFile{Path: path, Difference: header + strings.TrimSuffix(section, "\n") + "\n"})
+		ranked[rank] = append(ranked[rank], shown)
 	}
-	named := 0
-	for _, f := range slices.Concat(ranked[0], ranked[1], ranked[2]) {
-		switch size := len(f.Path) + len(f.Difference); {
+	// What was too large to be read is named already.
+	named := len(strings.Join(landings.LeftOut, ""))
+	for _, f := range slices.Concat(whole, ranked[0], ranked[1], ranked[2]) {
+		switch size := len(f.Path) + len(f.Whole) + len(f.Difference); {
 		case size <= left:
 			left -= size
 			landings.Files = append(landings.Files, f)
