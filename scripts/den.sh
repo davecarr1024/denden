@@ -377,7 +377,19 @@ SELECT format('database %s; largest: %s', pg_size_pretty(pg_database_size(curren
 FROM (SELECT relname, pg_total_relation_size(relid) AS bytes FROM pg_stat_user_tables
   ORDER BY bytes DESC, relname LIMIT 3) AS largest
 END
-)" && dumped="$(du -h "$1/database" | cut -f1)" && echo "backup $dumped, $database"
+)" && dumped="$(du -h "$1/database" | cut -f1)" && echo "backup $dumped, $database$(stalled)"
+}
+
+# stalled says for how much of the last five minutes something on this machine waited
+# for the processor, for memory and for the disk, where the kernel counts it.
+stalled() {
+  local kind share said=""
+  for kind in cpu:cpu memory:mem io:io; do
+    share="$(sed -n 's/^some .*avg300=\([0-9]*\).*/\1/p' "/proc/pressure/${kind%:*}" 2>/dev/null)"
+    [ -n "$share" ] || return 0
+    said="$said ${kind#*:} $share%"
+  done
+  echo "; waited:$said"
 }
 
 # uses_volume tells whether the copy's database really keeps its data in the new volume.

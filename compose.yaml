@@ -33,6 +33,10 @@ services:
       POSTGRES_USER: denden
       POSTGRES_PASSWORD: development-only
       POSTGRES_DB: denden
+    # Large records are most of Den's data. lz4 compresses and reads them in a
+    # third to two thirds of the time of the default, so a backup is restored and
+    # compared sooner. It applies to what is written from now on, and to every copy.
+    command: [postgres, -c, default_toast_compression=lz4]
     networks: [database]
     volumes:
       - postgres-data:/var/lib/postgresql/data

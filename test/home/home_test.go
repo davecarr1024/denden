@@ -501,7 +501,7 @@ PATH="${PATH#*:}" exec docker "$@"
 			t.Errorf("the parts of the upgrade are not noted: %q, %v", times, err)
 		}
 		sizes, err := os.ReadFile(filepath.Join(h.dir, "home", "sizes"))
-		said := `^backup [0-9.]+[KMG], database [0-9]+ [kMG]B; largest: (\w+ [0-9]+ [kMG]B(, )?){3}\n$`
+		said := `^backup [0-9.]+[KMG], database [0-9]+ [kMG]B; largest: (\w+ [0-9]+ [kMG]B(, )?){3}(; waited: cpu [0-9]+% mem [0-9]+% io [0-9]+%)?\n$`
 		if err != nil || !regexp.MustCompile(said).Match(sizes) {
 			t.Errorf("the sizes of the data are not noted: %q, %v", sizes, err)
 		}
