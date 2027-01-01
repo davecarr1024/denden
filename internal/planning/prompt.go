@@ -122,6 +122,13 @@ cannot build, run, or look anything up, and cannot ask back.
   change, which tests show it, and which document describes it. Leave the way to the writer
   unless the plan prescribes one. Name a file only if you are sure of it. Ask for no more
   than the aim, and for the simplest thing that reaches it.
+  Only if Den by itself will show that it works, add to text one line, alone, in one of the
+  two forms below. The first is for a contract whose tasks could not succeed before the change,
+  by its full name, such as denden.change.v1.ChangeService.WriteChange. The second is for the
+  repair of a task that failed: at least three words in a row that it said, copied from the
+  finding, and not what a test or a check said. Any other change gets no such line.
+Shows: CONTRACT succeeds
+Shows: "WORDS" ends
 %s- Also name in may_change every existing test that the change is likely to break. The
   writer refuses if one is missing. Never name a file in %s,
   and none of %s.

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +19,7 @@ import (
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/task"
@@ -88,6 +90,19 @@ func claims(text string) (found []claim, unreadable string) {
 		}
 	}
 	return found, unreadable
+}
+
+// checkable is a text without the lines that start as one that says what will show that
+// a change works, and for which nothing could be looked up.
+func checkable(text string) string {
+	return strings.Join(slices.DeleteFunc(strings.Split(text, "\n"), func(line string) bool {
+		found, unreadable := claims(line)
+		if len(found) == 0 || found[0].contract == "" {
+			return unreadable != ""
+		}
+		_, err := contract.Find(found[0].contract)
+		return err != nil
+	}), "\n")
 }
 
 // spaced puts one space between the words of a text, so that a line break in an
