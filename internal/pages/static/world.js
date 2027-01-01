@@ -1071,6 +1071,11 @@ function place() {
     const path = svg("path", {d: outline(centre, cell(root), root)});
     if (ended) path.classList.add("ended");
     if (region.dataset.stands) path.classList.add(region.dataset.stands);
+    // The outline of a request at work breathes, and a quiet request is a bit
+    // dimmer. A reading of an older server says neither.
+    if (region.dataset.runs === "yes") path.classList.add("runs");
+    const resting = region.dataset.runs === "no" && !ended && !region.dataset.stands && !region.querySelector("h2 .held");
+    for (const drawn of [region, path]) drawn.classList.toggle("resting", resting);
     path.dataset.of = root;
     outlines.append(path);
     // One ended task may say the name already, where it is named.
