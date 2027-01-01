@@ -374,12 +374,19 @@ Code: `internal/pages/static/world.js`, `internal/pages/static/world.css`.
   can. Moving is no pulse. Reloading arranges the map anew.
   **The project itself stands in the middle,** where the reader may see the plan: a goal, and a
   branch to a numbered end for each row of the order, tinted where something is under way, and
-  dashed where the table that says so cannot be read. A single row that the table lacks is not
-  marked yet. No request lies on it. One that Denden chose from a row starts on that side, with a stem from the
-  branch. The goal and each end lead to the map of the plan. With nothing running, the body stays,
-  and why nothing runs stands above it, out of the way while the map is looked at closer.
-  Without the plan the map is as if there were no body. A request that has ended and finds no room
-  around the body stands below the window, where it is not seen, until it is gone.
+  dashed where the table that says so cannot be read or lacks the row. No request lies on it. One
+  that Denden chose from a row starts on that side, with a stem from the edge of its end. With
+  nothing running, the body stays, and why nothing runs stands above it, out of the way while the
+  map is looked at closer. Without the plan the map is as if there were no body. A request that has
+  ended and finds no room around the body leaves the map at once, unless something of it is
+  selected.
+  **The center and each end open in the inspector's panel.** An end shows its row and the requests
+  that are not over and were chosen for it, each leading to its place on the map. The center shows
+  the goal in the words of the roadmap, how many requests are not over, how many of those have no
+  recorded place in the plan, and a link to the map of the plan. The panel of a task says which row
+  its request was chosen for, or that none is recorded. The address names what is open. From
+  farther out, a tap on the body opens the center and the map stays there. Without scripts, the
+  center and the ends lead to the map of the plan, an end to its row.
 
 Code: `internal/pages/body.go`, `internal/pages/world.html`, `internal/pages/static/world.js`, `internal/pages/static/world.css`.
 
