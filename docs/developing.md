@@ -19,6 +19,9 @@ check, and was reviewed. It works in rounds, and each step is a task:
    repairs nothing, the head before it goes on. The fixer is shown the patch, the cleaned log
    of the check, and the findings that are more than minor.
 
+`CheckQuickly` can ask for GitHub's quick check of a head, but no round does yet: each head
+still goes to the full check before its review.
+
 **Everything a round knows is in its input,** the finished rounds included, so an
 attempt that starts over decides the same. No worker is held while a check runs
 elsewhere in the tree, and a worker that stops loses no patch that was paid for.

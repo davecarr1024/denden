@@ -71,3 +71,4 @@ denden.change.v1.ChangeService.LandChange 7 +60b434718ab5
 denden.change.v1.ChangeService.NextStep 11 +60b434718ab5
 denden.decision.v1.DecisionService.Decide 2 +bab6b8b149b3
 denden.review.v1.ReviewService.PrepareReview 2
+denden.change.v1.ChangeService.CheckQuickly 1 02e138857f8f 0d4331f48aa7 1210fa20e0a2 25e4435b62f2 25f0b452f647 7b380ba3b34b 93b740acb862 b214648069a5 b21ec821eb6e b842f88780b3 cc00eae5c34b cc05ee22fae1 dfc70c860ab9 e2a3dda7d5ec e63e60cfc118 ef70cad352d2 f24377398fe9
