@@ -11,5 +11,9 @@ go mod tidy -diff
 
 fresh="$(mktemp -d)"
 trap 'rm -rf "$fresh"' EXIT
+# buf starts one of these for each part at once. With nothing in the build cache each would
+# build the tool and could start it while another still writes it, so each is built first.
+go tool -n protoc-gen-go > /dev/null
+go tool -n protoc-gen-connect-go > /dev/null
 buf generate --output "$fresh"
 diff -r gen "$fresh/gen" || { echo "generated code is out of date: run make generate"; exit 1; }
