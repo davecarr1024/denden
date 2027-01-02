@@ -22,6 +22,10 @@ const quotaLimit = time.Minute
 // replyLimit is how many bytes of the server's replies are read.
 const replyLimit = 4 << 20
 
+// weeklyName ends the name of every window that is a week long, and unknownName
+// of every window whose length the program does not say.
+const weeklyName, unknownName = "weekly", "window"
+
 // readQuota asks the program's app server how full the plan is. It asks no
 // model, so it uses none of the plan.
 const readQuota = `{"id":1,"method":"initialize","params":{"clientInfo":{"name":"denden","version":"1"}}}
@@ -121,11 +125,11 @@ func (c CLI) askAppServer(ctx context.Context) (reply, error) {
 func (w window) name() string {
 	switch {
 	case w.Minutes == nil:
-		return "window"
+		return unknownName
 	case *w.Minutes == 5*60:
 		return "5-hour"
 	case *w.Minutes == 7*24*60:
-		return "weekly"
+		return weeklyName
 	default:
 		return strconv.Itoa(*w.Minutes) + "-minute"
 	}
