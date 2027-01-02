@@ -1,4 +1,4 @@
-name: presubmit
+name: trial
 
 # Only scripts/submit.sh and Denden's publisher start this, for the exact commit that
 # would land. A run
@@ -7,7 +7,7 @@ name: presubmit
 # compiles what the next check can use, in fill-cache.yml.
 on:
   push:
-    branches: ["presubmit/**"]
+    branches: [claude/fail-early-trial]
 
 permissions:
   contents: read
@@ -97,7 +97,7 @@ jobs:
 
   # The one check that main requires. It always runs, because GitHub treats a
   # skipped required check as passed.
-  presubmit:
+  trial-result:
     if: always()
     needs: [test, cluster-test, home-test, coverage]
     runs-on: ubuntu-24.04
