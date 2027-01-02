@@ -257,10 +257,19 @@ To be built, in this order:
    full check. That one stays the only gate to `main`, and the last version is still reviewed.
    - *Proof:* the quick check takes under 3 minutes at the median and finds most of what the full one would. On the next
      30 changes the full check runs at most twice at the mean, and the time to a finished change falls.
-2. **Denden lands finished changes together,** checked once as one. Not decided: a review would have to count on
-   after a join without a conflict.
-3. **A release that leaves the database as it is skips the rehearsal on a copy.** Not decided: it gives up a safeguard.
-4. **More changes side by side,** once the second point works. Not decided: it raises a limit.
+2. **Denden lands finished changes together.** It joins those that fit without a conflict, has the result checked once,
+   and moves `main` to exactly that. Each keeps its review. A join that fails is split until the change at fault is found,
+   and that one goes back to be repaired. What only I may approve still waits for me.
+   - *Proof:* five changes land in two joins with no session, and one that breaks a join is found and left out.
+3. **A release that leaves the database as it is skips the rehearsal on a copy.** It still makes a backup, loads the
+   pages, and goes back by itself if they fail. A change to the data keeps the whole rehearsal. That a backup can be
+   restored is then tried each night instead of at each release. What changes nothing that runs is not released.
+   - *Proof:* such a release takes under 10 minutes, and one that is broken on purpose goes back by itself.
+4. **The use of the plans sets how much goes on,** instead of a fixed number a day or side by side. Each plan has a
+   target below its stop. While its use is behind an even line to that target at its reset, Denden starts more of its own
+   work. While it is ahead, Denden starts one change at a time, and none once the plans are heading to run out. The stops stay.
+   My requests go first. Later each scarce resource is read the same way, and the tightest one decides.
+   - *Proof:* over a week the use ends within 10 points of its target, and no plan is at its stop for 12 hours.
 
 <a name="claude-and-codex-are-interchangeable"></a>
 ### Claude And Codex Are Interchangeable
