@@ -25,7 +25,7 @@
 <p class="project-line"><span class="stale">Old facts: </span>{{if .Incomplete}}Incomplete: {{end}}{{.Line}}</p></div>
 {{with .Plan}}<svg class="core" aria-hidden="true"></svg>
 <ul class="branches" aria-label="The project">
-<li><a class="goal" href="/bootstrap#plan"{{if .Unread}} data-unread="yes"{{end}}><span>The plan</span></a><template>
+<li><a class="goal" href="/project#plan"{{if .Unread}} data-unread="yes"{{end}}><span>The plan</span></a><template>
 <h3>The goal</h3>
 {{range $.Goal}}<p>{{text .Text}}</p>
 {{else}}<p>{{if .Roadmap}}docs/roadmap.md states no goal.{{else}}The goal is not known.{{end}}</p>
@@ -36,16 +36,16 @@
 {{range .Now}}<p><a data-go="{{.ID}}" href="{{link .ID}}">{{text .Name}}</a></p>
 {{end}}{{template "planrow" .}}</details>
 {{end}}{{end}}{{range .Sources}}<p class="why">From {{.Path}} on main at revision {{text .Revision}}, read {{template "time" .ReadAt}}.</p>
-{{end}}<p><a class="details" href="/bootstrap#plan">The whole plan →</a></p>
+{{end}}<p><a class="details" href="/project#plan">The whole plan →</a></p>
 </template></li>
-{{range $.Body}}<li><a href="/bootstrap?row={{.Number}}#plan" data-number="{{.Number}}"{{if .UnderWay}} data-under="yes"{{end}}{{if not .Lines}} data-unknown="yes"{{end}}><span>{{text .Title}}</span>{{if not .Lines}}<span>: what is under way is not known</span>{{end}}</a><template>
+{{range $.Body}}<li><a href="/project#row-{{.Number}}" data-number="{{.Number}}"{{if .UnderWay}} data-under="yes"{{end}}{{if not .Lines}} data-unknown="yes"{{end}}><span>{{text .Title}}</span>{{if not .Lines}}<span>: what is under way is not known</span>{{end}}</a><template>
 <h3>{{.Number}}. {{text .Title}}</h3>
 {{if .Now}}<p class="why">Requests now</p>
 {{range .Now}}<p><a data-go="{{.ID}}" href="{{link .ID}}">{{text .Name}}</a></p>
 {{end}}{{with $.Unknown}}<p>The row of {{.}} other {{if eq . 1}}request{{else}}requests{{end}} is not known.</p>
 {{end}}{{else}}<p>No request is {{if or $.Unstated $.Unknown}}known to be {{end}}at work on this row.</p>
 {{end}}{{if and (not .Lines) (not $.Unstated)}}<p>{{.Where}}.</p>
-{{end}}{{template "planrow" .}}</template></li>
+{{end}}{{template "planrow" .}}<p><a class="details" href="/project#row-{{.Number}}">This row on Project →</a></p></template></li>
 {{end}}</ul>
 {{end -}}
 <svg class="outlines" aria-hidden="true"></svg>

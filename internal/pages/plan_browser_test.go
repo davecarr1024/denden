@@ -139,7 +139,7 @@ func rowOfThePlanStaysOpen(t *testing.T, width, height int64, touch bool) {
 	api.Knowledge = current{of: changes}
 	server := httptest.NewServer(pages.Handler(api, "denden", "", slog.New(slog.DiscardHandler)))
 	t.Cleanup(server.Close)
-	tab := browser.Open(t, server.URL+"/bootstrap")
+	tab := browser.Open(t, server.URL+"/project")
 	if touch {
 		tab.Phone(width, height)
 	} else {
@@ -166,7 +166,7 @@ func rowOfThePlanStaysOpen(t *testing.T, width, height int64, touch bool) {
 	// The words unfold the line too, and the link to the map is its first line.
 	tab.Wait(`!document.querySelector("#plan summary a")`)
 	tap(`#plan > details > summary h2`)
-	tab.Wait(`location.pathname === "/bootstrap" && document.querySelector("#plan > details").open && ` +
+	tab.Wait(`location.pathname === "/project" && document.querySelector("#plan > details").open && ` +
 		`!!document.querySelector('#plan > details > summary + p > a[href="/world"]')?.checkVisibility() && ` + within)
 	// The closed row says what is under way.
 	tab.Wait(`document.querySelector('` + row + ` > summary').innerText.includes("Under way: the first step")`)
