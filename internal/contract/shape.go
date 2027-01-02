@@ -49,6 +49,12 @@ var shapes = sync.OnceValue(func() *sync.Map {
 // ReadShapes returns the parts of each version that a list holds, in order and
 // keyed by "name version".
 func ReadShapes(list string) map[string][]string {
+	return shapesOf(list, func(string, string) bool { return true })
+}
+
+// shapesOf is ReadShapes for the versions that keep names. All versions of a list
+// can take memory that grows with the square of its length.
+func shapesOf(list string, keep func(name, version string) bool) map[string][]string {
 	found := map[string][]string{}
 	last := map[string][]string{}
 	for line := range strings.Lines(list) {
@@ -57,7 +63,7 @@ func ReadShapes(list string) map[string][]string {
 			continue
 		}
 		name := fields[0]
-		parts := slices.Clone(last[name])
+		parts := last[name]
 		for _, entry := range fields[2:] {
 			if gone, ok := strings.CutPrefix(entry, "-"); ok {
 				parts = slices.DeleteFunc(parts, func(p string) bool { return p == gone })
@@ -65,8 +71,12 @@ func ReadShapes(list string) map[string][]string {
 				parts = append(parts, strings.TrimPrefix(entry, "+"))
 			}
 		}
-		slices.Sort(parts)
-		last[name], found[name+" "+fields[1]] = parts, parts
+		last[name] = parts
+		if keep(name, fields[1]) {
+			kept := slices.Clone(parts)
+			slices.Sort(kept)
+			found[name+" "+fields[1]] = kept
+		}
 	}
 	return found
 }
@@ -145,12 +155,17 @@ func onlyAdds(old []string, parts []part) bool {
 // Shape returns the parts of a contract as this program has it, in order.
 func Shape(name string) ([]string, error) {
 	parts, err := partsOf(name)
+	return hashesOf(parts), err
+}
+
+// hashesOf returns the hashes of the parts, in order.
+func hashesOf(parts []part) []string {
 	var hashes []string
 	for _, p := range parts {
 		hashes = append(hashes, p.hash)
 	}
 	slices.Sort(hashes)
-	return hashes, err
+	return hashes
 }
 
 type part struct {
@@ -169,6 +184,12 @@ func partsOf(name string) ([]part, error) {
 	if !ok || !proto.HasExtension(method.Options(), contractv1.E_Contract) {
 		return nil, fmt.Errorf("%q is not a contract", name)
 	}
+	return partsIn(method)
+}
+
+// partsIn returns the parts of a contract's method, which need not be one that
+// this program was built with.
+func partsIn(method protoreflect.MethodDescriptor) ([]part, error) {
 	var parts []part
 	seen := map[protoreflect.FullName]bool{}
 	// Descriptors that were linked into the program can always be written out.

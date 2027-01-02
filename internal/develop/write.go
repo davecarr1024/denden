@@ -401,9 +401,10 @@ func (w Writer) generator(ctx context.Context, named []string) (*workspace.Gener
 	}
 	return &workspace.Generator{Makes: workspace.Generated(named), Command: func(to string) *exec.Cmd {
 		command := exec.CommandContext(ctx, program, "generate", "--template", generation, "--output", to)
-		// Nothing else of the worker's settings, some of which are secret.
-		command.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME")}
+		command.Env = bufEnvironment()
 		return command
+	}, Add: func(ctx context.Context, files *os.Root) error {
+		return addLines(ctx, program, files, named)
 	}}, nil
 }
 
@@ -724,6 +725,16 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 		}
 		return said{}, nil, unavailable
 	}
+	// What changes in a list of contracts once the program runs is its own work,
+	// which nobody has to have seen. The edits are judged before that.
+	adding := false
+	if generator != nil {
+		add := generator.Add
+		generator.Add = func(ctx context.Context, written *os.Root) error {
+			adding = true
+			return add(ctx, written)
+		}
+	}
 	allow := rules.Allow
 	diff, _ := facts["diff"].(string)
 	gone := workspace.Deletions([]byte(diff))
@@ -733,7 +744,8 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 		// What the incoming patch deletes, the writer saw in it.
 		_, deleted := gone[c.Path]
 		seen = seen || deleted
-		if _, made := edits[c.Path]; !seen && (!made || !c.Added) && (generator == nil || !generator.Makes(c.Path)) {
+		listed := adding && (c.Path == shapesList || c.Path == publishedList)
+		if _, made := edits[c.Path]; !seen && !listed && (!made || !c.Added) && (generator == nil || !generator.Makes(c.Path)) {
 			return &workspace.Refusal{Reason: "the change includes a file outside the material"}
 		}
 		return allow(c)
