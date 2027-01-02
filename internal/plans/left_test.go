@@ -40,6 +40,67 @@ func TestAtResetFollowsThePaceOfAWindow(t *testing.T) {
 	}
 }
 
+func TestWhatHoldsDendenBackFollowsTheUseOfThePlans(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	const day = 24 * time.Hour
+	window := func(name string, used int32, resets time.Duration) *planv1.Window {
+		return &planv1.Window{Name: name, UsedPercent: used, ResetsAt: timestamppb.New(now.Add(resets))}
+	}
+	// reading is of a plan that stops at so much, with half of its week passed, so that
+	// the line of a target of 95 is at 47.5, and of 78 at 39.
+	reading := func(plan string, stop, used int32, more ...*planv1.Window) *planv1.Reading {
+		return &planv1.Reading{
+			Plan: plan, StopPercent: stop, ReadAt: timestamppb.New(now),
+			Windows: append([]*planv1.Window{window("weekly", used, 7*day/2)}, more...),
+		}
+	}
+	claude, codex := reading("claude-plan", 100, 47), reading("codex-plan", 100, 38)
+	old := reading("codex-plan", 100, 60)
+	old.ReadAt = timestamppb.New(now.Add(-time.Hour))
+	fresh := reading("claude-plan", 100, 0)
+	fresh.Windows[0] = window("weekly", 0, 7*day)
+	both := []*planv1.Reading{claude, codex}
+	beside := plans.Going{Own: 1}
+	for name, test := range map[string]struct {
+		readings []*planv1.Reading
+		going    plans.Going
+		held     plans.Held
+	}{
+		"behind on both":                   {both, beside, ""},
+		"behind on one only":               {[]*planv1.Reading{claude, reading("codex-plan", 100, 39)}, beside, plans.HeldByPlan},
+		"ahead":                            {[]*planv1.Reading{reading("claude-plan", 100, 48)}, beside, plans.HeldByPlan},
+		"ahead, with nothing going on":     {[]*planv1.Reading{reading("claude-plan", 100, 48)}, plans.Going{Others: 1}, ""},
+		"the stop is below the target":     {[]*planv1.Reading{reading("claude-plan", 80, 40)}, beside, plans.HeldByPlan},
+		"below the stop as target":         {[]*planv1.Reading{reading("claude-plan", 80, 39)}, beside, ""},
+		"a plan without a target":          {[]*planv1.Reading{reading("other-plan", 80, 36)}, beside, plans.HeldByPlan},
+		"below nine tenths of the stop":    {[]*planv1.Reading{reading("other-plan", 80, 35)}, beside, ""},
+		"an old reading does not count":    {[]*planv1.Reading{claude, old}, beside, ""},
+		"only an old reading":              {[]*planv1.Reading{old}, beside, plans.HeldByWork},
+		"no reading":                       {nil, beside, plans.HeldByWork},
+		"a week that has just reset":       {[]*planv1.Reading{fresh}, beside, plans.HeldByPlan},
+		"no weekly window":                 {[]*planv1.Reading{{Plan: "claude-plan", StopPercent: 80, ReadAt: timestamppb.New(now)}}, beside, plans.HeldByPlan},
+		"a 5-hour window with room":        {[]*planv1.Reading{reading("claude-plan", 80, 10, window("5-hour", 1, time.Hour))}, beside, ""},
+		"a 5-hour window that runs out":    {[]*planv1.Reading{codex, reading("claude-plan", 80, 10, window("5-hour", 70, 4*time.Hour))}, beside, plans.HeldByPlan},
+		"every plan runs out":              {[]*planv1.Reading{reading("claude-plan", 80, 10, window("5-hour", 70, 4*time.Hour))}, plans.Going{}, plans.HeldByPlan},
+		"two of its own":                   {both, plans.Going{Own: 2}, plans.HeldByWork},
+		"one of its own and one of others": {both, plans.Going{Own: 1, Others: 1}, ""},
+		"the owner takes the last place":   {both, plans.Going{Own: 1, Others: 2}, plans.HeldByWork},
+		"a choice":                         {both, plans.Going{Choosing: true}, plans.HeldByWork},
+		"two others, one at a time":        {nil, plans.Going{Others: 2}, plans.HeldByWork},
+		"three wait":                       {both, plans.Going{Waiting: 3}, plans.HeldByWaiting},
+		"what goes on may come to wait":    {both, plans.Going{Own: 1, Waiting: 2}, plans.HeldByWaiting},
+		"two wait":                         {both, plans.Going{Waiting: 2}, ""},
+		"the choice of this hour":          {both, plans.Going{Chosen: true, Nothing: true}, plans.HeldByHour},
+		"nothing left to choose":           {both, plans.Going{Nothing: true}, plans.HeldByNothing},
+	} {
+		listed := &planv1.ListReadingsResponse{ReadAt: timestamppb.New(now), Readings: test.readings}
+		if got := plans.Holds(listed, test.going); got != test.held {
+			t.Errorf("%s: held by %q, want %q", name, got, test.held)
+		}
+	}
+}
+
 func TestPlansAreShortOnlyIfEachOfThemSurelyIs(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
