@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/task"
@@ -191,6 +192,7 @@ func TestLargeValuesAreNotKept(t *testing.T) {
 		}
 		return packed
 	}
+	review := pack(&reviewv1.ReviewChangeRequest{})
 	asked, patch := pack(&changev1.DevelopChangeRequest{}), pack(&changev1.Patch{Diff: "much"})
 	value := func(of *anypb.Any) *taskv1.Outcome { return &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: of}} }
 	failed := &taskv1.Outcome{Kind: &taskv1.Outcome_Failure{Failure: &taskv1.Failure{Explanation: "no"}}}
@@ -199,6 +201,7 @@ func TestLargeValuesAreNotKept(t *testing.T) {
 		{&taskv1.Task{Id: "ask-1", Input: asked, CompleteInput: asked, Outcome: developed}, &taskv1.Task{Id: "ask-1", Input: asked, Outcome: developed}},
 		{&taskv1.Task{Id: "ask-1", Input: patch, Outcome: value(patch)}, &taskv1.Task{Id: "ask-1"}},
 		{&taskv1.Task{Id: "ask-1/write", Input: asked, Outcome: developed}, &taskv1.Task{Id: "ask-1/write"}},
+		{&taskv1.Task{Id: "ask-1/review", Input: review}, &taskv1.Task{Id: "ask-1/review", Input: review}},
 		{&taskv1.Task{Id: "ask-1/write", Input: asked, Outcome: failed}, &taskv1.Task{Id: "ask-1/write", Outcome: failed}},
 	} {
 		if got := needed(test.of); !proto.Equal(got, test.want) {

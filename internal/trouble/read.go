@@ -170,13 +170,17 @@ func needed(t *taskv1.Task) *taskv1.Task {
 	if failure := t.GetOutcome().GetFailure(); failure != nil {
 		kept.Outcome = t.Outcome
 	}
+	// The review inside a change can make up for a lost one.
+	if t.Input.MessageIs(&reviewv1.ReviewChangeRequest{}) {
+		kept.Input = t.Input
+	}
 	if t.Id != task.Root(t.Id) {
 		return kept
 	}
 	if t.GetOutcome().GetValue().MessageIs(&changev1.Developed{}) {
 		kept.Outcome = t.Outcome
 	}
-	if slices.ContainsFunc([]proto.Message{&changev1.DevelopChangeRequest{}, &proposalv1.ProposeRequest{}, &reviewv1.ReviewChangeRequest{}}, t.Input.MessageIs) {
+	if t.Input.MessageIs(&changev1.DevelopChangeRequest{}) || t.Input.MessageIs(&proposalv1.ProposeRequest{}) {
 		kept.Input = t.Input
 	}
 	return kept
