@@ -175,7 +175,8 @@ comes back goes into the task that asked. There is no second way beside that one
 a setting says otherwise. Waiting spends nothing. Expiry is never a yes. The request then
 closes with a note that says why, and can be opened again with its text and its context. The
 [question about an unclear request from the box](design.md#proposals) now expires after a week and
-cancels its request with a note. Other questions, the setting and opening again are not there yet, and
+cancels its request with a note, and For you can [send it again](watching.md#asking-for-something).
+Other questions and the setting are not there yet, and
 [other decisions wait without a limit](design.md#tasks-execution-rules).
 
 It starts with a request from the box. I sent one without meaning, and Denden made a proposal of it.

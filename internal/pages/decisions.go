@@ -15,6 +15,8 @@ import (
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/authority"
+	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/propose"
@@ -57,6 +59,8 @@ type undecided struct {
 	Start string
 	// Sign says how it ended, if it did.
 	Sign sign
+	// Again is the key under which it can be sent again, or "" if it is not offered.
+	Again string
 }
 
 // wishStart is how many characters of what a request asked for a page shows.
@@ -138,6 +142,8 @@ func (p pages) forYou(ctx context.Context, r *http.Request) (page, error) {
 	if sent := started[r.URL.Query().Get("sent")]; sent.GetContract() == propose.Propose.Name {
 		content.Sent = sent.Id
 	}
+	// Only somebody who may act can send a request, to a server that knows its commit.
+	sends := build.Commit() != build.Unknown && !authority.Reader(ctx)
 	for _, t := range roots.Tasks {
 		end := &proposalv1.Decided{}
 		switch {
@@ -154,9 +160,16 @@ func (p pages) forYou(ctx context.Context, r *http.Request) (page, error) {
 				made.Steps = append(made.Steps, one)
 			}
 			content.Decided = append(content.Decided, made)
-		// One whose question lapsed leaves the page, and asks nothing more of anybody.
-		case (t.State == taskv1.State_STATE_FAILED || t.State == taskv1.State_STATE_CANCELLED) && propose.FromBox(t.Id) && !p.lapsed(ctx, t):
-			content.Unprepared = append(content.Unprepared, undecided{ID: t.Id, Start: startOf(t), Sign: signOf(task.NewTree(t), t, roots.ReadAt.AsTime())})
+		case (t.State == taskv1.State_STATE_FAILED || t.State == taskv1.State_STATE_CANCELLED) && propose.FromBox(t.Id):
+			one := undecided{ID: t.Id, Start: startOf(t), Sign: signOf(task.NewTree(t), t, roots.ReadAt.AsTime())}
+			// One whose question lapsed stays only while it can be sent again, and was not.
+			if p.lapsed(ctx, t) {
+				one.Again = propose.AgainKey(t.Id)
+				if !sends || started[one.Again] != nil {
+					continue
+				}
+			}
+			content.Unprepared = append(content.Unprepared, one)
 		}
 	}
 	title := "For you"
@@ -185,13 +198,7 @@ func (p pages) lapsed(ctx context.Context, root *taskv1.Task) bool {
 		return false
 	}
 	got, err := p.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: cause}))
-	return err == nil && lapsedQuestion(got.Msg.Task)
-}
-
-// lapsedQuestion reports whether a task is a question that lapsed, which cancels its
-// request and is named as the cause. It reads no text, because a reader sees none.
-func lapsedQuestion(t *taskv1.Task) bool {
-	return t.GetState() == taskv1.State_STATE_CANCELLED && t.GetExpiresAt() != nil
+	return err == nil && propose.LapsedQuestion(got.Msg.Task)
 }
 
 // questionOf reports whether a task asks for a decision, and which.

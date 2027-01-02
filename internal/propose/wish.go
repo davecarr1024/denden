@@ -96,7 +96,8 @@ func wished(ctx context.Context, tasks taskv1connect.TaskServiceClient, key, wis
 }
 
 // WishHandler takes what a person wishes for on a page, and asks for a proposal about
-// this project at the commit that the server was built from.
+// this project at the commit that the server was built from. A form that names an expired
+// request sends that one again, with the text and the page that are recorded on it.
 //
 // It is apart from the pages, which Denden may change by itself.
 func WishHandler(tasks taskv1connect.TaskServiceClient, commit string, log *slog.Logger) http.Handler {
@@ -114,13 +115,14 @@ func WishHandler(tasks taskv1connect.TaskServiceClient, commit string, log *slog
 		key := r.PostFormValue("key")
 		// A browser sends each line break as two bytes.
 		wish := strings.TrimSpace(strings.ReplaceAll(r.PostFormValue("wish"), "\r\n", "\n"))
+		again := r.PostFormValue("again")
 		var refused string
 		switch {
 		case commit == build.Unknown:
 			refused = "Denden takes no request here, because this server does not know which commit it was built from."
-		case !wishKey.MatchString(key):
+		case !wishKey.MatchString(key) || again != "" && key != AgainKey(again):
 			refused = "This is not a form of Denden's. Load a page of Den again, and send your request from there."
-		case wish == "":
+		case again == "" && wish == "":
 			refused = "The request is empty. Go back, and write it."
 		case len(wish) > maxWish:
 			refused = fmt.Sprintf("A request has at most %d bytes. Go back, and shorten it.", maxWish)
@@ -131,11 +133,26 @@ func WishHandler(tasks taskv1connect.TaskServiceClient, commit string, log *slog
 		}
 		// The page says from this that it was taken. The key has the form checked above.
 		taken := "/for-you?sent=" + key
-		// Only the address comes from the browser, and only what is a page of Den is kept.
-		// A form that is sent again keeps the page that was taken first, because wished
-		// does not compare it.
-		page := PageAt(r.PostFormValue("page"))
-		lookUpName(r.Context(), tasks, page)
+		var page *proposalv1.Page
+		if again == "" {
+			// Only the address comes from the browser, and only what is a page of Den is kept.
+			// A form that is sent again keeps the page that was taken first, because wished
+			// does not compare it.
+			page = PageAt(r.PostFormValue("page"))
+			lookUpName(r.Context(), tasks, page)
+		} else {
+			asked, err := expired(r.Context(), tasks, again)
+			switch {
+			case connect.CodeOf(err) == connect.CodeNotFound || err == nil && asked == nil:
+				http.Error(w, "There is no expired request to send again. Load For you again.", http.StatusConflict)
+				return
+			case err != nil:
+				log.WarnContext(r.Context(), "an expired request could not be read", "key", key, "code", connect.CodeOf(err).String())
+				http.Error(w, "Denden could not read the expired request. Reload this page to try again.", http.StatusServiceUnavailable)
+				return
+			}
+			wish, page = asked.Wish, asked.Page
+		}
 		_, err := work.Submit(r.Context(), boxClient(tasks), key, Propose,
 			&proposalv1.ProposeRequest{Repository: &changev1.Repository{Name: project.Repository, Commit: commit}, Wish: wish, Page: page})
 		if err != nil {
