@@ -2,7 +2,7 @@
 <h1>The project</h1>
 {{with .Goal}}<p>{{text .}}</p>
 {{end}}{{if .Plan.Stands}}<p>{{template "planunder" .Plan}}</p>
-{{end}}{{with .Standing}}<p>{{.}}{{with $.Check.Day}}, by the check of {{.}}{{end}}.</p>
+{{end}}{{with .Standing}}<p>{{.}}.{{if $.Judged}} The check of {{$.Check.Day}} judged {{$.Judged}} of them.{{end}}</p>
 {{end}}{{if .Uncounted}}<p class="flag">The requests cannot be read now, so those under way are not known.</p>
 {{end}}{{if .Counted}}<p>{{.Open}} {{if eq .Open 1}}request{{else}}requests{{end}} now, {{.Unplaced}} of them with no recorded place in the plan.{{with .Unknown}} For {{.}} of them the place is not known.{{end}}</p>
 {{end}}{{if .NoDocuments}}<p class="flag">The project documents cannot be read, as these pages are served without Knowledge.</p>

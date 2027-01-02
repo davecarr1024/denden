@@ -24,7 +24,7 @@
 {{/* The live script keeps each row open by data-fold, as what it says changes. */}}
 {{define "plan"}}
 <section id="plan">
-<details data-fold="plan"><summary><h2>The plan</h2></summary>
+<details data-fold="plan" open><summary><h2>The plan</h2></summary>
 <p><a href="/world">The map of the plan</a></p>
 <span id="plan-rows"></span>{{/* Inside the fold, so that the world's link opens it without scripts. */}}
 {{range .Problems}}<p class="flag">{{.}}</p>

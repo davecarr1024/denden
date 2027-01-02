@@ -66,7 +66,7 @@ func TestThePlanIsShownRowByRow(t *testing.T) {
 	body := projectWith(t, planDocuments(t, planOrderText, planStandsText))()
 	part := planOf(t, body)
 	inOrder(t, part,
-		`<details data-fold="plan"><summary><h2>The plan</h2></summary>`,
+		`<details data-fold="plan" open><summary><h2>The plan</h2></summary>`,
 		`<p><a href="/world">The map of the plan</a></p>`,
 		`<li value="1"><details data-fold="plan 1"><summary>What is in review <span class="why">— Under way: the trial</span></summary>`,
 		`<p class="why">To deliver</p><p>A task ends once for &lt;good&gt;.</p>`,

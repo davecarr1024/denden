@@ -46,6 +46,8 @@ type projectPage struct {
 	Uncounted, NoDocuments bool
 	// Standing says in words how the pieces stand, and is "" without any.
 	Standing string
+	// Judged counts the pieces that the check judged as they are written now.
+	Judged int
 	// Rules are the approvals and limits in plain words.
 	Rules                   []string
 	RulesProblem            string
@@ -118,7 +120,7 @@ func (p pages) project(ctx context.Context, _ *http.Request) (page, error) {
 			}
 		}
 		content.Check = p.addPieces(ctx, &content.Plan, planned[0])
-		content.Standing = piecesStanding(content.Plan.Rows)
+		content.Standing, content.Judged = piecesStanding(content.Plan.Rows)
 	}
 	made.Name, made.Content = "project", content
 	made.Title = strings.TrimSuffix(made.Title, " · World") + " · Project"
@@ -178,8 +180,10 @@ var standingSaid = map[string]string{
 	"holds": "holding", "does not hold": "not holding", newState.Words: "in a state that this version does not know",
 }
 
-// piecesStanding counts the pieces by their states, each piece once.
-func piecesStanding(rows []planRow) string {
+// piecesStanding counts the pieces by their states, each piece once,
+// and those of them that have a verdict on the words they have now.
+func piecesStanding(rows []planRow) (string, int) {
+	judged := 0
 	counted, seen := map[string]int{}, map[[3]string]bool{}
 	for _, row := range rows {
 		for _, piece := range row.Shown {
@@ -187,6 +191,9 @@ func piecesStanding(rows []planRow) string {
 			if key := [3]string{piece.Name, piece.Title, piece.Says}; !seen[key] {
 				seen[key] = true
 				counted[piece.Mark.Words]++
+				if piece.Now != nil {
+					judged++
+				}
 			}
 		}
 	}
@@ -203,13 +210,13 @@ func piecesStanding(rows []planRow) string {
 		parts = append(parts, strconv.Itoa(n)+" "+said)
 	}
 	if len(parts) == 0 {
-		return ""
+		return "", 0
 	}
 	all := parts[len(parts)-1]
 	if len(parts) > 1 {
 		all = strings.Join(parts[:len(parts)-1], ", ") + " and " + all
 	}
-	return "Of " + strconv.Itoa(len(seen)) + " " + plural(len(seen), "piece") + " " + all
+	return "Of " + strconv.Itoa(len(seen)) + " " + plural(len(seen), "piece") + " " + all, judged
 }
 
 // decisionsOf returns the latest decisions of the tables of docs/decisions.md.

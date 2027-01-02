@@ -118,7 +118,6 @@ addEventListener("hashchange", () => {
   unopened = true;
   openNamed();
 });
-openNamed();
 // The addresses for which the fold was opened. A person who closes it again is
 // not overruled.
 const broughtBack = new Set();
@@ -140,6 +139,9 @@ function replace(html, compared) {
   // A principle and a folded part are known by name, as what they say changes.
   const known = (part) => part.dataset.principle || part.dataset.fold || part.textContent;
   const opened = new Set(read().filter((part) => part.open).map(known));
+  // The plan is open at first, so what is kept of it is that the reader closed it.
+  const plan = () => main.querySelector('details[data-fold="plan"]');
+  const shut = plan()?.open === false;
   // So do the folds of a task's page: its history, which grows while it runs,
   // its result and its input. And those of the page of changes.
   noteFound();
@@ -156,6 +158,7 @@ function replace(html, compared) {
   unfolded.forEach((id) => fold(id) && (fold(id).open = true));
   shown = compared;
   read().forEach((part) => opened.has(known(part)) && (part.open = true));
+  if (shut && plan()) plan().open = false;
   // Newer rows may have pushed the row that the address names out of the latest.
   if (latest && named()?.closest("#older") && !broughtBack.has(location.hash)) {
     olderFold().open = true;
@@ -470,6 +473,7 @@ forgetDecided(document);
 restore();
 forgetTaken(); // Before the text is put back.
 restoreRequest();
+openNamed(); // After the text is put back, which may make the header taller.
 old(document.hidden);
 checkAge(); // The page itself may have been slow to arrive.
 setInterval(checkAge, 500);

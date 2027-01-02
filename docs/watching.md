@@ -860,14 +860,15 @@ Code: `internal/pages/next.go`.
 
 The tab *Project*, at `/project`, is the project as a whole: the world is its picture. It begins with
 a summary: the first sentence of *The Goal*, how many rows of the plan have something under way, how
-the pieces stand in words and by the check of which day, how many requests are open and how many of
+the pieces stand in words, of which day the latest check is and how many of them it judged, how many requests are open and how many of
 them have no recorded place. It
 gives no percentage, and says nothing is done because a request succeeded. The page reads only what
 it shows: where the requests cannot be read, it says so and the rest stands, and without Knowledge it
 says that the documents cannot be read, and keeps its links to the world, the decisions and the
 invariants.
 
-*The plan* links to the world. It has one line for each row of [the order](roadmap.md#the-order), which says in words where
+*The plan* is open at first, and stays closed once the reader closed it, until the page is loaded
+again. It links to the world. It has one line for each row of [the order](roadmap.md#the-order), which says in words where
 the row stands: *Under way:* and the first words of that cell, else *Next:* and those of that one, or
 that no work is named under way or next. Of several lines with one number, the first that has such a
 cell counts. It opens for its pieces, if it has any, and below them its requests now, what it is to

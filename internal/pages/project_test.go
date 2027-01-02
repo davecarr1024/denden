@@ -144,7 +144,7 @@ func TestEachPieceShowsTheStateOfTheLastCheckThatSucceeded(t *testing.T) {
 	body := read() // The check is kept between readings.
 	shows(t, body, "<p>Denden develops itself.</p>", "0 requests now, 0 of them with no recorded place in the plan.",
 		"Not broken into pieces yet.", `<span id="row-2"></span>`, `<span id="piece-done"></span>`, `data-shape="partly"`,
-		"Of 7 pieces 1 is done, 1 holding, 1 partly there, 1 not holding, 1 not started, 1 not checked and 1 not known, by the check of 1 January 2027.",
+		"Of 7 pieces 1 is done, 1 holding, 1 partly there, 1 not holding, 1 not started, 1 not checked and 1 not known. The check of 1 January 2027 judged 6 of them.",
 		"The piece none <span class=\"why\">— not started</span>", "The piece partly <span class=\"why\">— partly there</span>",
 		"The piece done <span class=\"why\">— done</span>", "The piece holds <span class=\"why\">— holds</span>",
 		"The piece broken <span class=\"why\">— does not hold</span>", "The piece unsure <span class=\"why\">— not known</span>",
@@ -267,7 +267,7 @@ func TestAVerdictOnOtherWordsDoesNotCount(t *testing.T) {
 	t.Parallel()
 	body := projectOf(t, map[string]any{"docs/roadmap.md": piecedRoadmap("It now is")}, aCheck(t, "It was"))()
 	shows(t, body, "The piece done <span class=\"why\">— not checked</span>",
-		"Its verdict on the older words was: done.", "Judged by Denden on 1 January 2027")
+		"Its verdict on the older words was: done.", "Judged by Denden on 1 January 2027", "Of 7 pieces 7 are not checked.</p>")
 }
 
 func TestThePageStandsWithoutACheck(t *testing.T) {
@@ -291,6 +291,27 @@ func TestThePageStandsWithoutACheck(t *testing.T) {
 		if strings.Contains(body, "secret") {
 			t.Errorf("shows the detail of an error:\n%s", body)
 		}
+	}
+}
+
+// Project places the requests by itself, so the tests of the world say nothing of it.
+func TestProjectShowsTheRequestsOfItsRows(t *testing.T) {
+	t.Parallel()
+	work := plannedWork{}
+	work.chose(t, "next-1", "For the first row", quoting("roadmap.md", "A [task](x.md) ends"))
+	work.open = append(work.open, asking(t, "job", "By hand", taskv1.State_STATE_READY))
+	handler := pagesOfWork(planDocuments(t, planOrderText, planStandsText), work)
+	request := httptest.NewRequest(http.MethodGet, "/project", nil)
+	request.Header.Set("Tailscale-User-Login", "ann")
+	answer := httptest.NewRecorder()
+	handler.ServeHTTP(answer, request)
+	plan := planOf(t, answer.Body.String())
+	shows(t, answer.Body.String(), "2 requests now, 1 of them with no recorded place in the plan.")
+	_, first, _ := strings.Cut(plan, `<span id="row-1"></span>`)
+	first, _, _ = strings.Cut(first, `<li value="2">`)
+	shows(t, first, "Requests now", `<a href="/task?id=next-1-change">For the first row</a>`)
+	if strings.Count(plan, "Requests now") != 1 || strings.Contains(plan, "By hand") {
+		t.Errorf("want one request, at the first row:\n%s", plan)
 	}
 }
 

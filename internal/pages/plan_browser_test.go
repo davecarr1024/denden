@@ -162,7 +162,15 @@ func rowOfThePlanStaysOpen(t *testing.T, width, height int64, touch bool) {
 			tab.Click(tab.Middle(selector))
 		}
 	}
-	tab.Wait(`!document.querySelector("#plan details").open`)
+	const plan = `document.querySelector("#plan > details").open`
+	tab.Wait(plan)
+	// The plan is open at first, and who closes it is not overruled by a new reading.
+	tap(`#plan > details > summary h2`)
+	tab.Wait(`!` + plan)
+	changes.rewritten.Store(true)
+	tab.Wait(`document.querySelector("#plan").textContent.includes("A newer step") && !` + plan)
+	changes.rewritten.Store(false)
+	tab.Wait(`!document.querySelector("#plan").textContent.includes("A newer step") && !` + plan)
 	// The words unfold the line too, and the link to the map is its first line.
 	tab.Wait(`!document.querySelector("#plan summary a")`)
 	tap(`#plan > details > summary h2`)

@@ -82,6 +82,32 @@ func TestARowOfTheWorldLeadsToItsPiecesOnProject(t *testing.T) {
 	})
 }
 
+// belowTheHeader says that the second row of the plan is seen from its top.
+const belowTheHeader = `(() => {
+	const top = document.querySelector('details[data-fold="plan 2"] > summary').getBoundingClientRect().top;
+	return top >= document.querySelector("header").getBoundingClientRect().bottom && top < innerHeight;
+})()`
+
+// A request that was being written makes the header taller once its text is back.
+// Not in parallel, as the box needs a build that says its commit.
+func TestASavedDraftDoesNotCoverWhatAnAddressNames(t *testing.T) {
+	builtFrom(t)
+	for _, touch := range []bool{true, false} {
+		url, _ := piecedSite(t, true)
+		tab := browser.Open(t, url+"/tasks")
+		if touch {
+			tab.Phone(390, 844)
+		} else {
+			tab.Resize(1440, 900)
+		}
+		tab.Wait(`!!document.querySelector("#request textarea")`)
+		writeRequest(tab, strings.Repeat("A long request. ", 80))
+		load(tab, `location.assign("/project#row-2")`)
+		tab.Arrives("/project")
+		tab.Wait(requestText + `.startsWith("A long request.") && ` + belowTheHeader)
+	}
+}
+
 func aRowLeadsToItsPieces(t *testing.T, width, height int64, touch bool) {
 	t.Helper()
 	url, rewritten := piecedSite(t, true)
@@ -118,6 +144,7 @@ func aRowLeadsToItsPieces(t *testing.T, width, height int64, touch bool) {
 	tab.Wait(panelHas + `"2. Gaps"`)
 	reach(`#inspect a[href="/project#row-2"]`)
 	tab.Arrives("/project")
+	tab.Wait(belowTheHeader)
 	const (
 		piece = `details[data-fold="piece done"]`
 		fold  = `details[data-fold="judge done"]`
