@@ -28,6 +28,9 @@ var (
 	// CheckChange says what the check found about a head.
 	CheckChange = contract.Must[*changev1.CheckChangeRequest, *changev1.Checked]("denden.change.v1.ChangeService.CheckChange").
 			Promising(aboutItsHead)
+	// CheckQuickly says what the quick check found about a head.
+	CheckQuickly = contract.Must[*changev1.CheckQuicklyRequest, *changev1.QuickChecked]("denden.change.v1.ChangeService.CheckQuickly").
+			Promising(quicklyAboutItsHead)
 	// OpenChange opens the pull request of a head that passed.
 	OpenChange = contract.Must[*changev1.OpenChangeRequest, *changev1.PullRequest]("denden.change.v1.ChangeService.OpenChange").
 			Promising(forTheCheckedHead)
@@ -96,6 +99,20 @@ func aboutItsHead(in *changev1.CheckChangeRequest, out *changev1.Checked) error 
 	return nil
 }
 
+func quicklyAboutItsHead(in *changev1.CheckQuicklyRequest, out *changev1.QuickChecked) error {
+	switch {
+	case !proto.Equal(out.Head, in.GetHead()):
+		return errors.New("the quick verdict is about another head")
+	case out.Result < changev1.QuickChecked_RESULT_PASSED || out.Result > changev1.QuickChecked_RESULT_NO_VERDICT:
+		return errors.New("the quick verdict has no known result")
+	case (out.Result == changev1.QuickChecked_RESULT_FAILED) != (out.Log != ""):
+		return errors.New("a quick check has a log if, and only if, it failed")
+	case (out.Result == changev1.QuickChecked_RESULT_NO_VERDICT) != (out.NoVerdict != ""):
+		return errors.New("it must say why there is no verdict, and only then")
+	}
+	return nil
+}
+
 const (
 	version = "1"
 	// mainBranch is what pull requests propose to change.
@@ -123,13 +140,14 @@ type Publisher struct {
 	LocalRepositories string
 }
 
-// Implementations returns a way to fulfil the seven contracts. Each of them waits
+// Implementations returns a way to fulfil the eight contracts. Each of them waits
 // while GitHub cannot answer.
 func (p Publisher) Implementations() []work.Implementation {
 	return []work.Implementation{
 		work.Implement(UpdateChange, "github", version, outlasting(p, p.update)),
 		work.Implement(PublishChange, "github", version, outlasting(p, p.publish)),
 		work.Implement(CheckChange, "github", version, outlasting(p, p.check)),
+		work.Implement(CheckQuickly, "github", version, outlasting(p, p.checkQuickly)),
 		work.Implement(OpenChange, "github", version, outlasting(p, p.open)),
 		work.Implement(AskOwner, "github", version, outlasting(p, p.askOwner)),
 		work.Implement(AssessChange, "github", version, outlasting(p, p.assess)),
@@ -294,17 +312,9 @@ func (p Publisher) publish(ctx context.Context, _ *work.Task, in *changev1.Publi
 
 func (p Publisher) check(ctx context.Context, _ *work.Task, in *changev1.CheckChangeRequest) (result work.Result[*changev1.Checked], err error) {
 	head := in.GetHead()
-	if err := p.serves(head.GetRepository().GetName()); err != nil {
-		return result, err
-	}
-	id := head.GetRepository().GetCommit()
-	at, found, err := p.Hub.Branch(ctx, checkRef(id, 1))
+	id, err := p.published(ctx, head)
 	if err != nil {
 		return result, err
-	}
-	// Without its branch no run can start, and waiting would never end.
-	if !found || at != id {
-		return result, failure(taskv1.Reason_REASON_NOT_POSSIBLE, "the head %q is not published for its check", id)
 	}
 	verdict, err := p.verdict(ctx, id, in.GetFailedRunUrl())
 	if err != nil {
@@ -318,6 +328,69 @@ func (p Publisher) check(ctx context.Context, _ *work.Task, in *changev1.CheckCh
 	}
 	if verdict.Passed {
 		checked.Result = changev1.Checked_RESULT_PASSED
+	}
+	return work.Return(checked)
+}
+
+// published returns the commit of a head that is on its first check branch.
+func (p Publisher) published(ctx context.Context, head *changev1.Head) (string, error) {
+	if err := p.serves(head.GetRepository().GetName()); err != nil {
+		return "", err
+	}
+	id := head.GetRepository().GetCommit()
+	at, found, err := p.Hub.Branch(ctx, checkRef(id, 1))
+	// Without its branch no run can start, and waiting would never end.
+	if err == nil && (!found || at != id) {
+		err = failure(taskv1.Reason_REASON_NOT_POSSIBLE, "the head %q is not published for its check", id)
+	}
+	return id, err
+}
+
+// checkQuickly starts the quick check of a published head, and waits for it.
+func (p Publisher) checkQuickly(ctx context.Context, t *work.Task, in *changev1.CheckQuicklyRequest) (result work.Result[*changev1.QuickChecked], err error) {
+	head := in.GetHead()
+	id, err := p.published(ctx, head)
+	if err != nil {
+		return result, err
+	}
+	at, found, err := p.Hub.Branch(ctx, quickRef(id))
+	if err == nil && !found {
+		// As for publishing, no branch is made while main is open to the App.
+		if err = p.guarded(ctx); err == nil {
+			err = p.Hub.CreateBranch(ctx, quickRef(id), id)
+		}
+	}
+	var quick *Quick
+	switch {
+	case err != nil:
+	case found && at != id:
+		// It is not moved, and no run of it would be about this head.
+		quick = &Quick{NoVerdict: "the quick branch of the head is at another commit"}
+	default:
+		quick, err = CheckQuick(ctx, p.Hub, id, p.Now())
+	}
+	if err != nil {
+		return result, err
+	}
+	if quick == nil {
+		// The start of the first attempt is recorded, so the bound holds over them all.
+		own, err := t.Get(ctx, t.ID)
+		if err == nil && p.Now().Sub(own.Attempts[0].StartedAt.AsTime()) < quickLasts {
+			err = &work.Postponement{Delay: p.Wait, WaitingFor: "GitHub's quick check"}
+		}
+		if err != nil {
+			return result, err
+		}
+		quick = &Quick{NoVerdict: "GitHub gave no verdict of the quick check within 30 minutes"}
+	}
+	checked := &changev1.QuickChecked{
+		Head: head, Result: changev1.QuickChecked_RESULT_FAILED, Log: quick.Log, RunUrl: quick.URL, NoVerdict: quick.NoVerdict,
+	}
+	switch {
+	case quick.Passed:
+		checked.Result = changev1.QuickChecked_RESULT_PASSED
+	case quick.NoVerdict != "":
+		checked.Result = changev1.QuickChecked_RESULT_NO_VERDICT
 	}
 	return work.Return(checked)
 }

@@ -1586,6 +1586,8 @@ limited to that repository and to what the work at hand [may do](#who-may-do-wha
   [`NextStep`](developing.md) can name that failed run and ask for one more, which starts on
   the next check branch within the same three. If none is left, the verdict stands. Asking
   again starts no further run. A head that passed after a failure says which run failed.
+- `CheckQuickly` asks GitHub's quick check about a published head, on `quick/denden-<commit>`.
+  Its answer never counts as the check, and no change asks for it yet.
 - `OpenChange` opens the pull request from `denden/<commit>`. It asks GitHub
   whether the head passed, and does not believe its input. It fails if the pull
   request, found or just made, is at another commit. The pull request says who reviewed
