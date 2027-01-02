@@ -245,8 +245,8 @@ header button.tool { display: none; }
 #project .flag { color: var(--asks); }
 #project blockquote { margin: .35rem 0 .35rem 1rem; }
 #project .pieces { list-style: none; padding-left: 0; }
-#project .shape { width: .72em; height: .72em; fill: none; stroke: currentColor; stroke-width: 1.4; }
-#project .shape .fill { fill: currentColor; }
+#project .piece-state { width: .72em; height: .72em; fill: none; stroke: currentColor; stroke-width: 1.4; }
+#project .piece-state .fill { fill: currentColor; }
 /* What an address names is a fold or the anchor at the top of one, and both end
    below the header. */
 #project details { position: relative; scroll-margin-top: 10rem; }

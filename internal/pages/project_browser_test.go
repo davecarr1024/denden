@@ -152,6 +152,18 @@ func aRowLeadsToItsPieces(t *testing.T, width, height int64, touch bool) {
 			`document.querySelector('` + piece + `').open && document.querySelector('` + fold + `').open`
 	)
 	tab.Wait(`document.querySelector('details[data-fold="plan 2"]').open`)
+	// The drawn state of a piece stands in the line of its title, as large as a
+	// letter, and nothing that styles the shapes of the map reaches it.
+	tab.Wait(`(() => {
+		const drawn = [...document.querySelectorAll("#project .pieces summary > svg")];
+		return drawn.length === 7 && drawn.every((svg) => {
+			const title = document.createRange();
+			title.selectNodeContents(svg.nextSibling);
+			const line = title.getClientRects()[0], b = svg.getBoundingClientRect(), style = getComputedStyle(svg);
+			return b.width < 16 && b.top >= line.top && b.bottom <= line.bottom && b.right <= line.left + 1 &&
+				style.clipPath === "none" && style.backgroundColor === "rgba(0, 0, 0, 0)";
+		});
+	})()`)
 	reach(piece + ` > summary`)
 	reach(fold + ` > summary`)
 	within := fmt.Sprintf(`document.documentElement.scrollWidth <= %d`, width)
