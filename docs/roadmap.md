@@ -96,8 +96,8 @@ something new is opened. Each row delivers something that runs on Den.
 The list is also the way to [the system that this is to become](v2.md#where-this-leads). What it
 builds stays in it. The numbered milestones below hold the detailed proofs. A row can use part of
 a later milestone without declaring that milestone complete. Sessions record each
-[intervention](#what-sessions-still-do) on its pull request. Where there is none, as for a request
-that was held back or dropped, it goes into the [table of requests](#moving-development-onto-denden).
+[intervention](#what-sessions-still-do) on its pull request, or on the one where the request was
+written if it has none.
 
 **What holds throughout.** Authorization and checks stay in force. A safe way back is required,
 and an answer of mine is never lost. The exception for reviews by hand stays until the policy can
@@ -135,8 +135,8 @@ The last one is not needed yet, and nothing is created before I take the step.
 <a name="my-five-requests"></a>
 ### My Five Requests
 
-I made these on 30 December. Denden builds them, and the
-[table](#moving-development-onto-denden) says where a session had to help:
+I made these on 30 December. Denden builds them, and a
+[list](requests-until-december-30.txt) says where a session had to help at first:
 
 1. The [world](decisions.md#what-i-see) shows what runs now, arranges itself to fit the screen,
    and opens what it shows. Next it names everything in plain words, then it becomes the first
@@ -612,7 +612,7 @@ another with no step by hand, and show the list:
 **What speaks against it:**
 
 - A session asked for all five. The earlier test required my own requests.
-- They took nine requests. [The table](#moving-development-onto-denden) says what became of
+- They took nine requests. [A list](requests-until-december-30.txt) says what became of
   the other four.
 - #104, one of those, was ready before #105 landed. A session held it back until the five
   were through, because landing it by hand between them would have started the count again.
@@ -672,43 +672,8 @@ three stages:
 #### Requests To Denden
 
 The requests are on Den's page of changes and in their pull requests, and their tasks record
-the cost. Those up to #74 were all listed here. From then on, one is added only if it failed or
-somebody had to step in, with the reason.
-
-- Done: #35, #41, #42, #45, #46, #47, #49, #50, #54, #56, #61, #63, #66, #68, #70, #73, and #74.
-  A session reviewed and landed those up to #56, and landed #61 to #68. Both providers reviewed
-  #61 before it opened, and #70 was the first that landed by itself.
-- Asked again before it was done: #45 and #46, because the patch touched a guarded file that the
-  request did not name; #57, which became #61, because `main` moved under it and a merge had a
-  conflict; #96, because GitHub showed a pushed branch late and the request failed for good; and
-  #95, because the request named a file of the test harness, which nothing opens.
-- Done with a session's landing: #95, because publishing is closed; #100, because the desk that
-  takes requests is closed; #193, repairs of the box from the reviews of #189, because the words
-  of a request are guarded; #195, because of its size and two tests that went with the zoom; and
-  #197, because of the pages and styles. #188 was done with no step by hand.
-- #203, which I [signed](#the-first-signed-change), landed by itself, but a session worded the
-  request, chose its hour, read the patch before I was told, and held other landings back.
-- #237 was asked again as `ask-8226933711`, because a session found that the new contract lacked
-  an effect, a request that pins its work, and a ref to what it stored.
-- #101 was dropped: the request measured the wait for a missing branch from when the task was
-  made, and a check is made long before its head. #95 had mended the cause.
-
-| Asked for | Outcome, and what a session did |
-| --- | --- |
-| A request that permits a file which nothing opens is refused before it costs anything | #104. Landing, because the writer's own code is closed |
-| The page of changes keeps what it read (`ask-8166629969`, then `ask-8166665819`) | Asked again: a test that the request did not name stood against it. Then #109, dropped: 575 lines for a small problem. A simpler wish became #111 |
-| A fixer can say that a request cannot be done | #110, dropped: too much for a case that has not happened |
-| Step 1 of my first request: the world shows only running work (`ask-8204266394-step-1`, then `ask-8204427080`) | Asked again: Codex needed six files, and Claude found a test in the way, that were not named. Then cancelled and asked again: tests still demanded that shapes keep their places, which my request had ended. It wants row 1: the wording of a step is checked against the tests that it breaks |
-| My fifth request, the tab's title (`ask-8205468300`), and what a repeated send from the box says (`ask-8205561661`) | Landing: the reviews needed more than was left of a cap of 6 dollars, so they would have waited for good. Denden should say at the start that a cap cannot pay for its own reviews |
-| Three faults of the world (`ask-8206613019`) | Joining: `main` had changed one line beside it, and each update was refused while the repairs went on. An overlap needs a repair of its own, before the next round |
-| *Compare weekly finishes*, the next step of a plan (`ask-8205468782-step-3`) | Cancelled: it started just as Den tried a release that needs it to be without open work, so Den refused it. Denden should hold new work by itself while such a release waits |
-| A request without meaning, sent from the box to test it | Denden made a proposal of a guess, which I rejected. It should have [said that it did not know](#saying-that-it-does-not-know). Nobody outside Den could see it, so a session asked for a list of open requests in `/denden status` |
-| My third request, the box at the top of every page | #189. Landing. A first try without a file that Codex was missing was cancelled, so that [the look-up](design.md#choosing-an-implementation) could be released first |
-| A request fades as a whole in the world (`ask-8209903905`, then `ask-8210577463`) | Asked again: two tests were not named. Then #192. Landing, because of its size and the script of the page |
-| Zoom and tap in the world (`ask-8226840181`) | Asked again as `ask-8227134742`: the writer wanted a new file in `internal/testkit`, which is closed to it. The request now says how to test without |
-| More of what reviews find is repaired (`ask-8228815386`) | Asked again in two parts, the first as `ask-8228985514`, then `ask-8230689026`: the writer changed nothing and showed that a round which the cap cannot pay for would wait for good |
-| The same (`ask-8231601079`) | To be asked again: a session sent it before the end of an unpaid round was on `main`, and the writer changed nothing and said so |
-| The world follows a mouse (`ask-8228985171`) | Asked again as `ask-8229590648`: a repaired head failed only because `main` had moved during its check. #251 lets such a head be brought up in every round |
+the cost. Each reason for a step by hand stands on the pull request. The early ones, until
+30 December, are kept in [a list of their own](requests-until-december-30.txt).
 
 <a name="who-decides-what-is-built"></a>
 ### Who Decides What Is Built
