@@ -942,8 +942,9 @@ on GitHub is answered there. The case's key alone decides this, never a model, a
 or a problem with that copy, that is not known needs the owner. A case that needs them comes
 with one sentence on what they can do, which its card says too. A phone with [alerts](#alerts)
 on is told once of such a case. The rules are plain programs, so they use no model and work when
-both plans are used up. They read the 2000 tasks that changed last, all that are ready, and the
-plans' readings.
+both plans are used up. They go by the 2000 tasks that changed last, all that are ready, and the
+plans' readings. Each look reads only the requests that changed since about the one before, and keeps of
+a task just what the rules need.
 
 **A [held](#holding-a-request) request is no trouble.** No task of it counts as work that is owed
 and does not move, and the hold alone makes no case, card or alert. When it goes on, the ten

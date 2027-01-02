@@ -25,8 +25,6 @@ import (
 const (
 	// Prefix starts the name of a case that is to be told.
 	Prefix = "trouble:"
-	// looked bounds the tasks that one look reads, the latest changed first.
-	looked = 2000
 	// gap is how long a task may be missing from the looks and still have waited.
 	// One that is taken and soon waits again has not moved.
 	gap = 3 * time.Minute
@@ -72,6 +70,8 @@ type Service struct {
 	mu      sync.Mutex
 	// ended remembers when a request ended, which never changes.
 	ended map[string]time.Time
+	// last is what the last look read.
+	last reading
 }
 
 // New returns a service that looks at the tasks.
@@ -106,27 +106,9 @@ func (s *Service) Look(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	var tasks []*taskv1.Task
-	var now time.Time
-	seen := map[string]bool{}
-	for _, which := range []*taskv1.ListRequest{
-		{LastChangedFirst: true, Limit: looked},
-		{State: taskv1.State_STATE_READY}, // One can wait for long with nothing changing.
-	} {
-		listed, err := s.tasks.List(ctx, connect.NewRequest(which))
-		if err != nil {
-			// Only the code: the error can hold the server's address, and it is logged.
-			return fmt.Errorf("list tasks: %s", connect.CodeOf(err))
-		}
-		if now.IsZero() {
-			now = listed.Msg.ReadAt.AsTime() // Waiting is counted to the first of the reads.
-		}
-		for _, t := range listed.Msg.Tasks {
-			if !seen[t.Id] {
-				seen[t.Id] = true
-				tasks = append(tasks, t)
-			}
-		}
+	tasks, now, err := s.read(ctx)
+	if err != nil {
+		return err
 	}
 	copied := []Case{unsentCase(unknown)}
 	if last, err := knowledge.LastSent(ctx, s.pool); err == nil {
