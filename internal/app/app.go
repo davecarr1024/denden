@@ -542,10 +542,12 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	if hub.Repository == project.Repository {
 		desk.Daily = approval.Daily(denden.Project)
 	}
+	desk = watchedDesk(desk)
+	lessonTasks, lessonLog := watchedLessons(tasks, log)
 	var asked sync.WaitGroup
 	asked.Go(func() { project.Watch(ctx, items, tasks, hub, log) })
 	asked.Go(func() { desk.Run(ctx) })
-	asked.Go(func() { publish.WatchLessons(ctx, tasks, log, askWait) })
+	asked.Go(func() { publish.WatchLessons(ctx, lessonTasks, lessonLog, askWait) })
 	worker.Run(ctx)
 	asked.Wait()
 	log.InfoContext(ctx, "stopped")
@@ -598,6 +600,14 @@ func (r reporting) of(plan string, stop int) func(context.Context, []model.Windo
 	if plan == "" {
 		return nil
 	}
+	report, _ := r.watched(plan, stop)
+	return report
+}
+
+// watched is of for a plan with a name. It also returns whether the last reading
+// could not be stored.
+func (r reporting) watched(plan string, stop int) (report func(context.Context, []model.Window), unstored func() bool) {
+	wait := &waiting{log: r.log, began: "a reading of a plan was not stored", ended: "readings of a plan are stored again"}
 	return func(ctx context.Context, windows []model.Window) {
 		reading := &planv1.Reading{Plan: plan, ReadAt: timestamppb.Now(), StopPercent: int32(stop)}
 		for _, w := range windows {
@@ -609,9 +619,11 @@ func (r reporting) of(plan string, stop int) func(context.Context, []model.Windo
 		}
 		_, err := r.plans.ReportReading(ctx, connect.NewRequest(&planv1.ReportReadingRequest{Reading: reading}))
 		if err != nil {
-			r.log.WarnContext(ctx, "a reading of a plan was not stored", "plan", plan, "error", err)
+			wait.fail(ctx, "plan", plan, "waiting_for", "Denden's server to store it", "code", connect.CodeOf(err).String())
+			return
 		}
-	}
+		wait.ok(ctx)
+	}, wait.isOn
 }
 
 func claudeCode(cfg config.Worker) claude.CLI {
@@ -660,10 +672,12 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 		claude.Budget = min(claude.Budget, maxShortAnswer)
 		drafter = claude
 	case "codex":
+		report, unstored := readings.watched(codex.PlanName, cfg.CodexPlanCeiling)
 		asked := codex.CLI{Program: "codex", Model: cfg.CodexModel, Charge: cfg.CodexCharge, Ceiling: cfg.CodexPlanCeiling,
-			Report: readings.of(codex.PlanName, cfg.CodexPlanCeiling), Turn: &sync.Mutex{}}
+			Report: report, Unstored: unstored, Turn: &sync.Mutex{}}
 		watch = func(ctx context.Context) {
-			asked.Watch(ctx, readingPause, func(err error) { log.WarnContext(ctx, "the plan's usage was not read", "error", err) })
+			unread := &waiting{log: log, began: "the plan's usage was not read", ended: "the plan's usage is read again"}
+			asked.Watch(ctx, readingPause, func(err error) { unread.note(ctx, err) })
 		}
 		// Claude can stand in for the search, which uses far more of the plan than an
 		// opinion on landing, and for that opinion nobody can. So the search stops
