@@ -258,7 +258,8 @@ const (
 )
 
 // Refusal is a command that the rules do not allow. The tree is unchanged,
-// apart from leases that had already expired, and the price that a task waits for.
+// apart from leases that had already expired, the price that a task waits for,
+// and a pause that was lifted for it.
 type Refusal struct {
 	Kind    Kind
 	Message string

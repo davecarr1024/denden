@@ -28,14 +28,16 @@ type Command interface{ apply(*step) error }
 // Apply changes the tree as a command asks and returns the transitions that
 // followed. Whatever a program without some version of a contract had to leave,
 // and expired leases, are dealt with first, so a command sees a tree that is up
-// to date, as far as this program knows the contracts. The transitions, and a
-// price that a task now waits for, must be recorded even if the command is
-// refused, because those changes still happened.
+// to date, as far as this program knows the contracts. The transitions, a price
+// that a task now waits for, and a pause that was lifted for it must be recorded
+// even if the command is refused, because those changes still happened.
 func Apply(tree *Tree, command Command, env Env) ([]*taskv1.Transition, error) {
 	s := &step{tree: tree, env: env}
 	s.settle()
 	s.expire()
 	s.forgetPrices() // Before a claim compares its own price with them.
+	// Only before the command, so that a refused claim records its price alone.
+	s.liftHandBacks()
 	err := command.apply(s)
 	s.settle()
 	s.forgetPrices()

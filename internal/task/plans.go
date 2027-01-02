@@ -55,6 +55,32 @@ func latestRetry(t *taskv1.Task) *taskv1.Attempt {
 	return latest
 }
 
+// liftHandBacks ends the pause of a task that waits for a price, if it is paused
+// only because the plan of its last attempt could not take the input. That plan
+// stays ruled out by PlanWaits, and no other has a reason to wait. The wait for a
+// cheaper worker begins now, because the pause may have kept such a worker away,
+// as one recorded by an older server has. A program that dates no prices cannot
+// begin that wait, and one without the task's contract version leaves the task
+// alone, so neither lifts the pause.
+func (s *step) liftHandBacks() {
+	if !s.env.DatePrices {
+		return
+	}
+	for _, t := range s.tree.tasks {
+		if t.UnaffordableMicrodollars == 0 || len(t.Attempts) == 0 || !s.env.Now.Before(t.NotBefore.AsTime()) {
+			continue
+		}
+		last := t.Attempts[len(t.Attempts)-1]
+		if !last.PlanRetryAt.AsTime().Equal(IncompatibleUntil()) || latestRetry(t) != nil {
+			continue
+		}
+		if _, err := contractOf(t); err != nil {
+			continue
+		}
+		t.NotBefore, t.WaitingFor, t.UnaffordableSince = nil, "", s.now()
+	}
+}
+
 // PlanWindow reports whether another plan may bypass NotBefore.
 func PlanWindow(t *taskv1.Task) bool {
 	if t.State != taskv1.State_STATE_READY || t.NotBefore == nil || len(t.Attempts) == 0 {
