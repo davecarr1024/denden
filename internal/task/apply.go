@@ -36,6 +36,8 @@ func Apply(tree *Tree, command Command, env Env) ([]*taskv1.Transition, error) {
 	s.settle()
 	s.expire()
 	s.forgetPrices() // Before a claim compares its own price with them.
+	// Only before the command, so that a refused claim records its price alone.
+	s.liftHandBacks()
 	err := command.apply(s)
 	s.settle()
 	s.forgetPrices()
