@@ -698,7 +698,8 @@ the exact input of an old task stays as it was, whatever later code does. A piec
 the transaction that writes its record, and is never changed or removed, so a retry, a backup
 and a restore see either both or neither. A version that reads pieces came before the one that
 writes them, so going back by one version still reads everything.
-**Nothing is cut yet:** this version only reads pieces, and the one that writes them is to follow.
+A record is cut when its task next changes. Older records stay whole, and no history is
+rewritten or deleted for it.
 
 <a name="task-api"></a>
 ### Task API
