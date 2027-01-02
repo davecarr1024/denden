@@ -91,7 +91,7 @@ func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /decision", p.show("decision", p.decision))
 	mux.HandleFunc("GET /passkey", p.show("page", p.passkey))
 	mux.HandleFunc("GET /bootstrap", p.show("page", p.bootstrap))
-	mux.HandleFunc("GET /plan", p.show("page", p.planMap))
+	mux.HandleFunc("GET /plan", oldPlan)
 	mux.HandleFunc("GET /changes", p.show("page", p.changes))
 	mux.HandleFunc("GET /tasks", p.show("page", p.taskTable))
 	mux.HandleFunc("GET /execution", p.show("page", p.execution))
@@ -441,8 +441,9 @@ type world struct {
 	Unwell bool
 	// Unsure says that it is not known whether anything is in trouble.
 	Unsure bool
-	// Body are the branches of the project in the middle of the map, if the plan
-	// can be read.
+	// Plan is the center of the project in the middle of the map, or nil if there
+	// is none. Body are its branches, if the order can be read.
+	Plan *planCenter
 	Body []planRow
 	// Unstated says that what is under way on those branches is not known.
 	Unstated bool

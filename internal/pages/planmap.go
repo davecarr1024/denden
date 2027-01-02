@@ -1,26 +1,23 @@
 package pages
 
-// The plan is also a map of its own, one step farther out than the world: a
-// round cell for each row. It is read as Bootstrap reads it.
+// The plan had a page of its own, whose rows are now the branches of the project
+// on the world.
 
 import (
-	"context"
 	"net/http"
 	"slices"
-	"time"
+
+	"github.com/davecarr1024/denden/internal/authority"
 )
 
-// planMap shows the plan as cells, from the two tables that Bootstrap reads, and
-// the requests at work. Without a row, as for a reader, no request is read.
-func (p pages) planMap(ctx context.Context, _ *http.Request) (page, error) {
-	documents, stop := context.WithTimeout(ctx, time.Second)
-	defer stop()
-	edition := p.documentsOf(documents, orderPath, outsidePath)
-	board := planFrom(edition[0], edition[1])
-	if len(board.Rows) > 0 {
-		p.workOn(ctx, &board)
+// oldPlan leads the address of that page on to the world, with the panel of the
+// center open for who may see the plan.
+func oldPlan(w http.ResponseWriter, r *http.Request) {
+	to := "/world#plan:0"
+	if authority.Reader(r.Context()) {
+		to = "/world"
 	}
-	return page{Title: "The plan", Name: "plan", Content: board}, nil
+	http.Redirect(w, r, to, http.StatusFound)
 }
 
 // UnderWay says whether any line of the row names something under way.

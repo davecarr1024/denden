@@ -467,67 +467,6 @@ html.mapped, .mapped body { height: 100vh; height: 100dvh; overflow: hidden; ove
   .mapped .key[open] .legend { max-height: min(60dvh, calc(100dvh - 15rem)); }
 }
 
-/* The link from the plan back to the world. */
-.to-plan a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; white-space: nowrap; }
-.planned .to-plan { position: absolute; z-index: 2; left: 7rem; bottom: .3rem; margin: 0; }
-.planned .to-plan a { padding: 0 .8rem; background: var(--wall); border: 1px solid var(--edge); border-radius: .4rem; font-size: .75rem; text-decoration: none; }
-
-/* The map of the plan. Without the script it is a list whose rows open in place,
-   and with it the cells fill the window below the bar. */
-.plan-map { --ink: #2f3546; overflow-wrap: anywhere; }
-.plan-map .flag { color: var(--asks); }
-html:not(.planned) .plan-row > :is(.close, h2) { display: none; }
-html.planned, .planned body { height: 100vh; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
-.planned body { display: flex; flex-direction: column; max-width: none; margin: 0; padding: 0; }
-.planned header { flex: none; padding-inline: .6rem; }
-.planned main { flex: 1; min-height: 0; position: relative; }
-.planned .plan-map { display: flex; flex-direction: column; height: 100%; padding-bottom: 3.5rem; background: radial-gradient(#d5dace .95px, transparent 1px) 0 0/17px 17px #f8f9ee; }
-/* Still read aloud. */
-.planned .plan-map > h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.planned .plan-map > .flag { margin: .3rem .6rem; }
-/* The revision that the plan is from, below the cells. */
-.plan-map > .source { font-size: .65rem; line-height: 1.3; }
-.planned .plan-map > .source { flex: none; margin: 0 .6rem; }
-/* The requests that are not matched to a row, or that they are not known, below the cells. */
-.planned .plan-map > .requests-now { flex: none; margin: 0 .6rem; font-size: .8rem; line-height: 1.3; }
-.planned .plan-map > .requests-now a { display: inline-block; padding: .4rem 0; }
-.planned .plan-row .requests a { display: inline-block; padding: .4rem 0; }
-/* Every row of the grid has an equal share of the height, so that more rows make
-   smaller cells, down to the least that can be read. Beyond that they scroll. */
-.planned .plan-cells { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(7rem, 1fr); gap: .4rem; margin: 0; padding: .4rem; list-style: none; font-size: clamp(9px, min(3.4vw, 1.7vh), 15px); }
-.planned .plan-cells:has(> li:nth-child(9)) { grid-template-columns: repeat(3, minmax(0, 1fr)); font-size: clamp(9px, min(2.4vw, 1.4vh), 13px); }
-@media (min-aspect-ratio: 1/1) {
-  .planned .plan-cells, .planned .plan-cells:has(> li:nth-child(9)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-.planned .plan-cells > li, .planned .plan-cells > li > details { min-width: 0; height: 100%; }
-/* The outline of a live request for what is under way, and else of an ended one.
-   The words of the cell say the same. A row has folds of its own, which are no cells. */
-.planned .plan-cells > li > details > summary { display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(100%, 20rem); height: 100%; max-height: 20rem; margin: 0 auto; padding: .4rem 8%; border: 1.5px solid #cfd3c4; border-radius: 50%; background: #ffffff55; color: var(--ink); text-align: center; line-height: 1.2; font-weight: 400; }
-.planned .plan-cells > li > details > summary.under-way { border-color: #a9b596; background: #ffffffb8; }
-.planned .plan-cells > li > details > summary strong { font-weight: 700; }
-.planned .plan-cells > li > details[open] > summary { box-shadow: 0 0 0 3px var(--ink); }
-.planned .plan-map :focus-visible { outline: 3px solid #004aa0; }
-/* The panel of a row, as the inspector of the world. The cells make room for it. */
-.planned .plan-row { position: absolute; z-index: 9; top: 0; right: 0; bottom: 0; width: min(22rem, 33.333vw); overflow: auto; overscroll-behavior: contain; padding: 0 1rem .8rem; background: var(--wall); border-left: 1px solid var(--edge); box-shadow: 0 0 18px #2925261f; font-size: .9rem; }
-.planned .plan-row .close { position: sticky; top: 0; display: flex; justify-content: flex-end; margin: 0 -.5rem; background: var(--wall); }
-.planned .plan-row .close a { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; font-size: 1.3rem; text-decoration: none; }
-.planned .plan-row h2 { margin: 0 0 .6rem; color: inherit; }
-.planned .plan-cells:has(> li > details[open]) { margin-right: min(22rem, 33.333vw); }
-@media (prefers-reduced-motion: no-preference) { .planned .slid[open] > .plan-row { animation: slide .25s ease-out; } }
-@media (min-width: 50rem) {
-  .planned body:has(.plan-cells > li > details[open]) #den { --den-right: calc(min(22rem, 33.333vw) + .6rem); }
-}
-@media (max-width: 49.99rem) {
-  .planned .plan-row { position: fixed; top: auto; left: 0; width: auto; height: 50vh; height: 50dvh; border-left: 0; border-top: 1px solid var(--edge); border-radius: .8rem .8rem 0 0; }
-  .planned .plan-cells:has(> li > details[open]) { margin-right: 0; margin-bottom: calc(50dvh - 3.5rem); }
-  .planned body:has(.plan-cells > li > details[open]) #den { bottom: calc(50dvh + .3rem); }
-  /* The panel of a row lies where this stands, and the cells keep their room. */
-  .planned .plan-cells:has(> li > details[open]) ~ :is(.source, .requests-now) { display: none; }
-  /* The map of the plan has no legend to leave room for, and beside that room
-     the link back would lie under the control in the other corner. */
-  .planned .to-plan { left: .6rem; }
-}
-
 /* Without the script, on a narrow screen the inspector and the legend stand below the map. */
 @media (max-width: 49.99rem) {
   .map-layout aside { position: static; width: auto; max-height: none; margin-top: 1rem; box-shadow: none; }

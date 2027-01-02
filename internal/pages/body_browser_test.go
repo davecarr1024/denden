@@ -234,7 +234,7 @@ func titlesStand(t *testing.T, requests int, touch bool) {
 	} else {
 		w.Click(title)
 	}
-	w.Wait(panelHas + `"3. My stop" && location.hash === "#plan:3"`)
+	w.Wait(panelHas + `"3. My stop" && location.hash === "#row-3"`)
 }
 
 // On a phone held sideways, a long reason why nothing runs has all the room down
@@ -314,17 +314,17 @@ func TestTheBodyOpensBesideTheMap(t *testing.T) {
 		}
 		const (
 			second = `.branches a[data-number="2"]`
-			row    = panelHas + `"2. A row of the plan 2" && location.hash === "#plan:2"`
+			row    = panelHas + `"2. A row of the plan 2" && location.hash === "#row-2"`
 			closed = `document.querySelector("body > aside").classList.contains("closed") && !location.hash`
 		)
 		w.Wait(`document.querySelectorAll(".region.placed").length === 3 && ` + rested)
 
 		press(second)
-		w.Wait(row + ` && document.querySelector(".core .chosen").dataset.plan === "plan:2"` +
+		w.Wait(row + ` && document.querySelector(".core .chosen").dataset.plan === "row-2"` +
 			` && document.querySelector("#inspect").innerText.includes("A step that is under way")`)
 		press(`#inspect a[href="#next-2-change"]`)
 		w.Wait(`document.querySelector("#inspect").innerText.includes("Row of the plan: 2.")`)
-		press(`#inspect a[href="#plan:2"]`)
+		press(`#inspect a[href="#row-2"]`)
 		w.Wait(row)
 		press(`body > aside [data-panel="close"]`)
 		w.Wait(closed + ` && document.activeElement.matches('` + second + `')`)
@@ -478,11 +478,15 @@ func TestAWheelOnTheWordsThatNothingRunsZoomsTheMap(t *testing.T) {
 	w.Wait(`!!document.querySelector(".canvas.farther")`)
 }
 
-func TestWithoutAPlanTheWorldHasNoBody(t *testing.T) {
+func TestWithoutAnOrderTheCenterStandsAloneAndSaysWhy(t *testing.T) {
 	t.Parallel()
 	work := plannedWork{open: []*taskv1.Task{asking(t, "job", "By hand", taskv1.State_STATE_READY)}}
 	w := watch(t, namedServer(t, pagesOfWork(planDocuments(t, "## Other\n", planStandsText), work)))
-	w.Wait(`!!document.querySelector(".region.placed") && !document.querySelector(".core, .branches")`)
+	w.Resize(1440, 900)
+	w.Wait(`!!document.querySelector(".region.placed") && !!document.querySelector(".core .goal") && ` +
+		`!document.querySelector(".core .end, .branches a[data-number]") && ` + rested)
+	w.Click(w.Middle(`.branches .goal`))
+	w.Wait(panelHas + `"The goal" && document.querySelector("#inspect").innerText.includes("has no section")`)
 }
 
 // The name of the project shows before the farthest view, - goes there from

@@ -21,7 +21,7 @@ const planRunes = 36
 
 var planNumber = regexp.MustCompile(`^([0-9]+)\.\s+(.+)$`)
 
-// planBoard is what the page says of the plan.
+// planBoard is what Bootstrap and the world say of the plan.
 type planBoard struct {
 	// Problems say which of the two tables cannot be shown, and why.
 	Problems []string
@@ -34,10 +34,6 @@ type planBoard struct {
 	Stands                        bool
 	Total, Under, Unlisted, Added int
 	Sources                       []planSource
-	// Only the map asks for these. Elsewhere counts the requests at work that
-	// are not matched to a row, and Unread says that the requests are not known.
-	Elsewhere int
-	Unread    bool
 }
 
 // planSource is the edition of a document that a table was read from.
