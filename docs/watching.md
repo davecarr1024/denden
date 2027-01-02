@@ -860,13 +860,17 @@ Code: `internal/pages/next.go`.
 
 The tab *Project*, at `/project`, is the project as a whole: the world is its picture. It begins with
 a summary: the first sentence of *The Goal*, how many rows of the plan have something under way, how
-many requests are open and how many of them have no recorded place, and a link to the world. It
-gives no percentage, and says nothing is done because a request succeeded.
+the pieces stand in words and by the check of which day, how many requests are open and how many of
+them have no recorded place. It
+gives no percentage, and says nothing is done because a request succeeded. The page reads only what
+it shows: where the requests cannot be read, it says so and the rest stands, and without Knowledge it
+says that the documents cannot be read.
 
-*The plan* has one line for each row of [the order](roadmap.md#the-order), which says in words where
+*The plan* links to the world. It has one line for each row of [the order](roadmap.md#the-order), which says in words where
 the row stands: *Under way:* and the first words of that cell, else *Next:* and those of that one, or
 that no work is named under way or next. Of several lines with one number, the first that has such a
-cell counts. It opens for its requests now, what it is to deliver, and *On main*, *Under way* and
+cell counts. It opens for its pieces, if it has any, and below them its requests now, what it is to
+deliver, and *On main*, *Under way* and
 *Next* of [where each piece stands](standing.md#where-each-piece-stands), matched by the row's
 number. A row that the second table lacks says so. One that only the second table has is shown, and
 not counted. A missing section, or one without its table, is named, and the rest stays.
@@ -874,7 +878,7 @@ not counted. A missing section, or one without its table, is named, and the rest
 A row whose title links to a section of the roadmap with pieces, which say their `Kind:`, lists them.
 Any other row of the order says that it is not broken into pieces yet. Where the pieces could not be
 looked for, as in a row that only the second table has or whose link leads to no section, it says that
-they are not known. A piece shows in a shape and in words whether
+they are not known. A piece shows in a drawn shape, each different without its color, and in words whether
 it is not checked, not started, partly there, done or holds, does not hold, or not known. It opens to
 its *Done when* or *Holds while*, its *Seen* lines, the verdict's reason, what is missing and the
 quote with its source, and the day. Folded below are the sources the judge was shown, what was left
@@ -884,23 +888,26 @@ A state comes from the newest check of the pieces of this repository that Denden
 succeeded. A verdict
 counts only while the piece's heading, kind and *Done when* or *Holds while* are as they were judged.
 Otherwise the piece is *not checked*, with the older verdict below. Where only the dated *Seen* lines
-are not those that were judged, the state stays, and the piece says that there are newer notes, unless some did not
+are not those that were judged, the state stays, and the piece says that there are different notes, unless some did not
 fit what the judge was given. A verdict that the check reused is said to be taken over from an earlier
 check, with the day of this one. Where neither that nor the judge's attempt is recorded, the page says
 so. A state that this version does not know is said as such. If Denden started checks, or 50 were
-looked through, and none of those is a successful one of Denden, the page says that. If the checks cannot be read, the page
-says so and each piece is *not known*.
+looked through, and none of those is a successful one of Denden, the page says that, and with 50,
+which may hide an older one, each piece is *not known*. If the checks cannot be read, or the input of
+one that may be the latest cannot, the page says so and each piece is *not known*. A piece whose
+`Kind:` does not fit its *Done when* or *Holds while*, by the check's own rule, gets no verdict.
 
 Below are, folded, *The Goal*, *What Stays Firm*, the approvals and limits of `.denden/project.json`
-in plain words, and the latest ten [decisions](decisions.md). A link leads to the invariants on
+in plain words (the files that a signed yes of the owner can land, and for each approval the least
+step that a file needs), and the latest ten [decisions](decisions.md). A link leads to the invariants on
 GitHub. *Behind it* names the revision of each document that the page shows, links the check that the
 states come from, and
 shows `.denden/project.json` as it is. A reader without rights sees that the documents are not for
 them, as on Bootstrap.
 
-`/project#row-5` opens a row, and `/project#` with the name of a piece opens that piece, also if only
-a later reading has it. The world's
-branches and panels link there. This page uses the world's reading of the plan. Only this page reads
+`/project#row-5` opens a row, and `/project#piece-NAME` opens the piece of that name, also if only
+a later reading has it. What is opened ends below the header. The world's
+branches and panels link there. This page reads the plan and places the requests as the world does. Only this page reads
 the verdicts, as the world draws no pieces.
 
 Code: `internal/pages/project.go`, `internal/pages/verdicts.go`, `internal/pages/plan.go`,

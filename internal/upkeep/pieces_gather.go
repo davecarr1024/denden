@@ -115,6 +115,19 @@ type Written struct {
 	Piece *upkeepv1.Piece
 	// Seen are its dated observations.
 	Seen []string
+	// Unfit says that a check would refuse it: it has no name or no known kind,
+	// or not the one line that fits its kind.
+	Unfit bool
+}
+
+// oneFittingLine says whether a piece has the one line that fits its kind. What
+// is done one day does not say while what it holds, and the other way around.
+func oneFittingLine(kind upkeepv1.Piece_Kind, done, holds []string) bool {
+	right, wrong := done, holds
+	if kind == upkeepv1.Piece_KIND_OPERATIONAL_GOAL {
+		right, wrong = holds, done
+	}
+	return len(right) == 1 && len(wrong) == 0
 }
 
 // WrittenPieces returns the sections of a text that say their kind.
@@ -122,8 +135,9 @@ func WrittenPieces(text string) []Written {
 	var all []Written
 	for _, section := range project.Pieces(roadmap, text) {
 		if len(after(section.Text, kindLine)) > 0 {
-			piece, _, _ := worded(section)
-			all = append(all, Written{Piece: piece, Seen: after(section.Text, seenLine)})
+			piece, done, holds := worded(section)
+			unfit := piece.Name == "" || piece.Kind == upkeepv1.Piece_KIND_UNSPECIFIED || !oneFittingLine(piece.Kind, done, holds)
+			all = append(all, Written{Piece: piece, Seen: after(section.Text, seenLine), Unfit: unfit})
 		}
 	}
 	return all
@@ -145,12 +159,7 @@ func gathered(read func(file string) (string, error), section project.Piece) (*u
 		return nil, &workspace.Refusal{Path: roadmap, Reason: fmt.Sprintf(
 			"has a piece %q without a name, or of a kind that is neither a development goal nor an operational goal", section.Heading)}
 	}
-	// What is done one day does not say while what it holds, and the other way around.
-	right, wrong := done, holds
-	if piece.Kind == upkeepv1.Piece_KIND_OPERATIONAL_GOAL {
-		right, wrong = holds, done
-	}
-	if len(right) != 1 || len(wrong) != 0 {
+	if !oneFittingLine(piece.Kind, done, holds) {
 		return nil, &workspace.Refusal{Path: roadmap, Reason: fmt.Sprintf(
 			"has a piece %q without the one line that fits its kind: %q of a development goal, %q of an operational goal",
 			piece.Name, strings.TrimSpace(doneLine), strings.TrimSpace(holdsLine))}

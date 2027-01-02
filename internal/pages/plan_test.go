@@ -68,7 +68,6 @@ func TestThePlanIsShownRowByRow(t *testing.T) {
 	inOrder(t, part,
 		`<details data-fold="plan"><summary><h2>The plan</h2></summary>`,
 		`<p><a href="/world">The map of the plan</a></p>`,
-		"<p>1 of 4 rows is known to have something under way. It is not known for 1 row that docs/standing.md does not list. 1 more row is listed only in docs/standing.md, and not counted.</p>",
 		`<li value="1"><details data-fold="plan 1"><summary>What is in review <span class="why">— Under way: the trial</span></summary>`,
 		`<p class="why">To deliver</p><p>A task ends once for &lt;good&gt;.</p>`,
 		"<p><strong>In review</strong></p>",
@@ -82,9 +81,13 @@ func TestThePlanIsShownRowByRow(t *testing.T) {
 		`<li value="3">`, "No work named under way or next", "<p>I can stop.</p>", "<p>Stop works</p>",
 		`<li value="4">`, "Only in the order", "Not listed in where each piece stands",
 		`<li value="5">`, "Only where it stands", "No work named under way or next",
-		"From docs/roadmap.md on main at revision abc123, read <time",
-		"From docs/standing.md on main at revision abc123, read <time",
 	)
+	// How many are under way and the editions stand once, outside the plan.
+	shows(t, body, "<p>1 of 4 rows is known to have something under way. It is not known for 1 row that docs/standing.md does not list. 1 more row is listed only in docs/standing.md, and not counted.</p>",
+		"docs/roadmap.md at revision abc123", "docs/standing.md at revision abc123")
+	if strings.Count(body, "something under way.") != 1 || strings.Contains(body, "on main at revision") || strings.Count(body, `href="/world">The`) != 1 {
+		t.Errorf("says something twice:\n%s", body)
+	}
 	// Empty cells are left out, and a row that has the title of its one line says it once.
 	for label, want := range map[string]int{"To deliver": 3, "On main": 4, "Under way": 1, "Next": 2} {
 		if got := strings.Count(part, `<p class="why">`+label+`</p>`); got != want {
@@ -140,7 +143,7 @@ func TestATableOfThePlanThatCannotBeReadIsNamed(t *testing.T) {
 		}
 		// Without where the pieces stand, nothing is said of where a row stands.
 		stands := test.stands == planStandsText
-		if strings.Contains(part, "something under way.") != stands || strings.Contains(part, "— ") != stands {
+		if strings.Contains(body, "something under way.") != stands || strings.Contains(part, "— ") != stands {
 			t.Errorf("%s: says where the rows stand: %v, want %v:\n%s", name, !stands, stands, part)
 		}
 		shows(t, body, `<h2>Approvals and limits</h2>`)
@@ -437,9 +440,11 @@ func TestTheRealDocumentsShowThePlan(t *testing.T) {
 		}
 		files[path] = string(text)
 	}
-	part := planOf(t, projectWith(t, planDocuments(t, files["../../docs/roadmap.md"], files["../../docs/standing.md"]))())
+	body := projectWith(t, planDocuments(t, files["../../docs/roadmap.md"], files["../../docs/standing.md"]))()
+	part := planOf(t, body)
 	if strings.Contains(part, `class="flag"`) {
 		t.Fatalf("the tables have lost their form:\n%s", part)
 	}
-	shows(t, part, "something under way.", `data-fold="plan 1"`, `<p class="why">To deliver</p>`, `<p class="why">On main</p>`)
+	shows(t, body, "something under way.")
+	shows(t, part, `data-fold="plan 1"`, `<p class="why">To deliver</p>`, `<p class="why">On main</p>`)
 }

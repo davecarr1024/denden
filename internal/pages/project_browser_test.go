@@ -159,9 +159,9 @@ func TestAnAddressIsOpenedByTheReadingThatFirstHasIt(t *testing.T) {
 	api.Knowledge = current{of: changes}
 	server := httptest.NewServer(pages.Handler(api, "denden", "", slog.New(slog.DiscardHandler)))
 	t.Cleanup(server.Close)
-	tab := browser.Open(t, server.URL+"/project#later")
+	tab := browser.Open(t, server.URL+"/project#piece-later")
 	tab.Phone(390, 844)
-	tab.Wait(`!!document.querySelector('details[data-fold="plan 2"]') && !document.getElementById("later")`)
+	tab.Wait(`!!document.querySelector('details[data-fold="plan 2"]') && !document.getElementById("piece-later")`)
 	changes.rewritten.Store(true)
 	tab.Wait(`document.querySelector('details[data-fold="plan 2"]').open && ` +
 		`!!document.querySelector('details[data-fold="piece later"]')?.open`)
@@ -180,7 +180,7 @@ func anAddressOpens(t *testing.T, width, height int64, touch bool) {
 	api.Knowledge = current{of: changes}
 	server := httptest.NewServer(pages.Handler(api, "denden", "", slog.New(slog.DiscardHandler)))
 	t.Cleanup(server.Close)
-	tab := browser.Open(t, server.URL+"/project#done")
+	tab := browser.Open(t, server.URL+"/project#piece-done")
 	if touch {
 		tab.Phone(width, height)
 	} else {
@@ -195,8 +195,20 @@ func anAddressOpens(t *testing.T, width, height int64, touch bool) {
 	tab.Wait(row + ` && ` + done + ` && !` + other + ` && ` + within)
 	changes.rewritten.Store(true)
 	tab.Wait(`document.querySelector("#project").innerText.includes("A newer word says done") && ` + row + ` && ` + done + ` && !` + other)
-	tab.Wait(`(location.hash = "#partly", true)`)
+	tab.Wait(`(location.hash = "#piece-partly", true)`)
 	tab.Wait(other + ` && ` + within)
+
+	// Seen whole, below the header that stays, on the way up and down.
+	below := func(selector string) string {
+		return fmt.Sprintf(`(() => {
+			const b = document.querySelector(%q).getBoundingClientRect();
+			return b.top >= document.querySelector("header").getBoundingClientRect().bottom && b.bottom <= innerHeight;
+		})()`, selector)
+	}
+	tab.Wait(`(location.hash = "#row-1", true)`)
+	tab.Wait(`document.querySelector('details[data-fold="plan 1"]').open && ` + below(`details[data-fold="plan 1"]`))
+	tab.Wait(`(location.hash = "#piece-done", true)`)
+	tab.Wait(below(`details[data-fold="piece done"] > summary`))
 
 	named := browser.Open(t, server.URL+"/project#row-2")
 	named.Wait(row)

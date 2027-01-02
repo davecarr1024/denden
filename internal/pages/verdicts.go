@@ -35,18 +35,19 @@ const (
 var pieceLink = regexp.MustCompile(`\]\((?:(?:\./)?roadmap\.md)?#([^)]+)\)`)
 
 // pieceMark shows a state in a shape and in words.
+// Shape names a drawing of the template "shape".
 type pieceMark struct{ Shape, Words string }
 
 var (
-	notChecked = pieceMark{"◌", "not checked"}
-	notKnown   = pieceMark{"?", "not known"}
-	newState   = pieceMark{"?", "a state that this version does not know"}
+	notChecked = pieceMark{"not-checked", "not checked"}
+	notKnown   = pieceMark{"not-known", "not known"}
+	newState   = pieceMark{"new-state", "a state that this version does not know"}
 	pieceMarks = map[upkeepv1.PieceVerdict_State]pieceMark{
-		upkeepv1.PieceVerdict_STATE_NOT_STARTED:   {"○", "not started"},
-		upkeepv1.PieceVerdict_STATE_PARTLY:        {"◐", "partly there"},
-		upkeepv1.PieceVerdict_STATE_DONE:          {"●", "done"},
-		upkeepv1.PieceVerdict_STATE_HOLDS:         {"●", "holds"},
-		upkeepv1.PieceVerdict_STATE_DOES_NOT_HOLD: {"✕", "does not hold"},
+		upkeepv1.PieceVerdict_STATE_NOT_STARTED:   {"not-started", "not started"},
+		upkeepv1.PieceVerdict_STATE_PARTLY:        {"partly", "partly there"},
+		upkeepv1.PieceVerdict_STATE_DONE:          {"done", "done"},
+		upkeepv1.PieceVerdict_STATE_HOLDS:         {"holds", "holds"},
+		upkeepv1.PieceVerdict_STATE_DOES_NOT_HOLD: {"broken", "does not hold"},
 		upkeepv1.PieceVerdict_STATE_UNKNOWN:       notKnown,
 	}
 )
@@ -58,8 +59,9 @@ type planPiece struct {
 	Mark                     pieceMark
 	// Now is the verdict on these words, and Old one on other words.
 	Now, Old *judgedPiece
-	// NewNotes says that the dated notes are not those that Now judged.
-	NewNotes bool
+	// OtherNotes says that the dated notes are not those that Now judged, and
+	// Unfit that the kind does not fit the words, so that there is no verdict.
+	OtherNotes, Unfit bool
 }
 
 // judgedPiece is what a check found of one piece.
@@ -85,7 +87,11 @@ type pieceCheck struct {
 	// the latest that were looked through is one that it started and that
 	// succeeded.
 	None, Unsuccessful bool
-	pieces             map[string]*judgedPiece
+	// Hidden says that none was found in a full list, so that an older check may
+	// have succeeded. Day is that of the check.
+	Hidden bool
+	Day    string
+	pieces map[string]*judgedPiece
 }
 
 // judgedCache keeps the last check that was read. A task that succeeded never
@@ -135,14 +141,16 @@ func shownPiece(written alignment.Written, check pieceCheck) planPiece {
 	}
 	judged := check.pieces[now.Name]
 	switch {
-	case check.Problem != "":
+	case written.Unfit:
+		piece.Unfit = true
+	case check.Problem != "" || check.Hidden:
 		piece.Mark = notKnown
 	case judged == nil:
 	case judged.as.GetHeading() == now.Heading && judged.as.GetKind() == now.Kind && judged.as.GetShownBy() == now.ShownBy:
 		piece.Now, piece.Mark = judged, judged.Mark
 		// Where a note did not fit what the judge was given, a difference says
 		// nothing of the notes.
-		piece.NewNotes = !slices.Contains(judged.LeftOut, orderPath+"#"+now.Name) && !slices.Equal(judged.seen, written.Seen)
+		piece.OtherNotes = !slices.Contains(judged.LeftOut, orderPath+"#"+now.Name) && !slices.Equal(judged.seen, written.Seen)
 	default:
 		piece.Old = judged
 	}
@@ -188,23 +196,36 @@ func (p pages) lastCheck(ctx context.Context) pieceCheck {
 	if err != nil {
 		return unread(err)
 	}
-	var newest *taskv1.Task
+	// doubted is the newest that succeeded and may be of this repository, as its
+	// input cannot be read.
+	var newest, doubted *taskv1.Task
+	later := func(t, than *taskv1.Task) bool {
+		return than == nil || t.SubmittedAt.AsTime().After(than.SubmittedAt.AsTime())
+	}
 	started := false
 	for _, t := range listed.Tasks {
-		asked := &upkeepv1.CheckPiecesRequest{}
-		if t.Contract != alignment.CheckPieces.Name || t.Origin.GetKind() != "denden" ||
-			t.Input.UnmarshalTo(asked) != nil || asked.Repository != project.Repository {
+		if t.Contract != alignment.CheckPieces.Name || t.Origin.GetKind() != "denden" {
+			continue
+		}
+		asked, best := &upkeepv1.CheckPiecesRequest{}, &newest
+		if t.Input.UnmarshalTo(asked) != nil {
+			best = &doubted
+		} else if asked.Repository != project.Repository {
 			continue
 		}
 		started = true
-		if t.State == taskv1.State_STATE_SUCCEEDED && (newest == nil || t.SubmittedAt.AsTime().After(newest.SubmittedAt.AsTime())) {
-			newest = t
+		if t.State == taskv1.State_STATE_SUCCEEDED && later(t, *best) {
+			*best = t
 		}
+	}
+	if doubted != nil && later(doubted, newest) {
+		return unread(errors.New("the input of a check cannot be read"))
 	}
 	if newest == nil {
 		// A full list may have left an older check of Denden out.
-		none := !started && len(listed.Tasks) < checksRead
-		return pieceCheck{None: none, Unsuccessful: !none}
+		full := len(listed.Tasks) >= checksRead
+		none := !started && !full
+		return pieceCheck{None: none, Unsuccessful: !none, Hidden: full}
 	}
 	p.judged.mu.Lock()
 	kept := p.judged.last
@@ -256,7 +277,7 @@ func checkFrom(root *taskv1.Task, tree []*taskv1.Task) (pieceCheck, error) {
 			models[verdict.Name] = show.Models(last)
 		}
 	}
-	check := pieceCheck{Task: root.Id, pieces: map[string]*judgedPiece{}}
+	check := pieceCheck{Task: root.Id, Day: root.SubmittedAt.AsTime().UTC().Format(dayShown), pieces: map[string]*judgedPiece{}}
 	for _, v := range verdicts.Verdicts {
 		at := slices.IndexFunc(gathered.Pieces, func(g *upkeepv1.Piece) bool { return g.Name == v.Name })
 		mark, known := pieceMarks[v.State]
