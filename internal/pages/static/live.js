@@ -81,16 +81,40 @@ main.addEventListener("toggle", (event) => {
   if (event.target === olderFold() && !event.target.open) older().setAttribute("hidden", "until-found");
 }, true);
 
+// What the address names after its "#". The scripts of a page share their names,
+// and the map has a "fragment" of its own.
+function addressed() {
+  const raw = location.hash.slice(1);
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw; // Not encoded, so taken as it is.
+  }
+}
+
 // The row of the list of changes that the address names, if any.
 function named() {
-  let fragment = location.hash.slice(1);
-  try {
-    fragment = decodeURIComponent(fragment);
-  } catch {
-    // Not encoded, so taken as it is.
-  }
-  return [...main.querySelectorAll("tr[id]")].find((row) => row.id === fragment);
+  const id = addressed();
+  return [...main.querySelectorAll("tr[id]")].find((row) => row.id === id);
 }
+
+// An address of the page Project names a part of it, which is then opened, by a
+// later reading if the first lacks it. Once opened, it is not opened again, so
+// that who closes it is not overruled.
+let unopened = true;
+function openNamed() {
+  const target = main.querySelector("#project") && document.getElementById(addressed());
+  if (!target) return;
+  unopened = false;
+  const fold = target.matches("section") ? target.querySelector("details") : target.closest("details");
+  for (let at = fold; at; at = at.parentElement.closest("details")) at.open = true;
+  fold?.scrollIntoView();
+}
+addEventListener("hashchange", () => {
+  unopened = true;
+  openNamed();
+});
+openNamed();
 // The addresses for which the fold was opened. A person who closes it again is
 // not overruled.
 const broughtBack = new Set();
@@ -108,7 +132,7 @@ function replace(html, compared) {
   // What the reader opened of a project document stays open. It is found by its
   // words, so that no other entry opens in its place when the document changes.
   // So does the fold of a case of trouble, which is known by its key.
-  const read = () => [...main.querySelectorAll('#goal details, #outside details, details[data-fold^="trouble "]')];
+  const read = () => [...main.querySelectorAll('#project details, #goal details, #outside details, details[data-fold^="trouble "]')];
   // A principle and a folded part are known by name, as what they say changes.
   const known = (part) => part.dataset.principle || part.dataset.fold || part.textContent;
   const opened = new Set(read().filter((part) => part.open).map(known));
@@ -135,6 +159,7 @@ function replace(html, compared) {
   }
   document.dispatchEvent(new Event("pagechange"));
   panes().forEach((pane, i) => scrolled[i] && pane.scrollTo(...scrolled[i]));
+  if (unopened) openNamed();
   // Null where no summary had the keyboard: ?. lets null pass, but not false.
   const again = words ? read().find((part) => known(part) === words) : around ? fold(around) : null;
   again?.querySelector("summary").focus({ preventScroll: true });
