@@ -75,6 +75,9 @@ type CLI struct {
 	// Turn, if set, lets one run at a time use the login, which the program
 	// renews where it keeps it.
 	Turn *sync.Mutex
+	// Unstored, if set, says whether Report could not store the last reading, so
+	// that Watch reads again soon.
+	Unstored func() bool
 }
 
 // Name returns the name under which answers are recorded.
@@ -202,19 +205,37 @@ func (c CLI) turn() func() {
 
 // Watch reads how full the plan is now and after each pause, until ctx ends, so
 // that what is reported stays fresh while nothing is asked. It asks no model.
+// failed is told of each reading that fails, and nil of the first that works
+// again. After a failure, also to store a reading, it reads again sooner.
 func (c CLI) Watch(ctx context.Context, pause time.Duration, failed func(error)) {
+	var retry time.Duration
+	failing := false
 	for ctx.Err() == nil {
 		free := c.turn()
 		_, err := c.Quota(ctx)
 		free()
-		if err != nil && ctx.Err() == nil {
+		if (err != nil || failing) && ctx.Err() == nil {
 			failed(err)
+		}
+		failing = err != nil
+		next := pause
+		if failing || c.Unstored != nil && c.Unstored() {
+			retry = sooner(retry, pause)
+			next = retry
+		} else {
+			retry = 0
 		}
 		select {
 		case <-ctx.Done():
-		case <-time.After(pause):
+		case <-time.After(next):
 		}
 	}
+}
+
+// sooner returns how long to wait after a failure, given the wait after the one
+// right before it, or zero. It grows up to 5 minutes, and never past pause.
+func sooner(before, pause time.Duration) time.Duration {
+	return min(max(2*before, 15*time.Second), 5*time.Minute, pause)
 }
 
 // command returns a run of the program in a directory. The program and what it
