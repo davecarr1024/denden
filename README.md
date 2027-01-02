@@ -181,6 +181,6 @@ there. The [design](docs/design.md#asking-on-github) lists the commands.
 | [Ideas](docs/ideas.md) | Everything further away, and what was decided about it. |
 | [V1 retrospective](docs/retrospective-v1.md) | What building v1 showed. |
 | [Live world retrospective](docs/retrospective-live-world.md) | What building the map and moving to the cloud showed. |
-| [First change retrospective](docs/retrospective-first-change.md) | What Denden's first change to itself showed. |
+| [First change retrospective](docs/retrospective-first-change.txt) | What Denden's first change to itself showed. |
 | [First landings retrospective](docs/retrospective-first-landings.md) | What the first five changes that it landed by itself showed. |
 | [Agent guide](AGENTS.md) | How to work here: invariants, checks, reviews, delivery. |
