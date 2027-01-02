@@ -139,8 +139,8 @@ Code: `internal/pages/needs.go`, `internal/pages/decisions.go`, `internal/pages/
   a stronger outline, in the color of questions or of what is wrong, and *Waits for you* or
   *In trouble* beside its name, which leads to *For you* or to [Trouble](#trouble). It waits for
   you while a question of it does. It is in trouble while an open case of Trouble names one of
-  its tasks, and the inspector of each of its tasks then begins with the title of the case. With
-  both, the cell says *Waits for you* and the inspector says both. If Denden cannot read what is
+  its tasks, and the inspector of each of its tasks then begins with the title of the case, after
+  any line on the plan. With both, the cell says *Waits for you* and the inspector says both. If Denden cannot read what is
   wrong, or did not look lately, no cell is marked as in trouble, and the line above the map says,
   in place of all is well, that it is not known whether anything is in trouble.
 
