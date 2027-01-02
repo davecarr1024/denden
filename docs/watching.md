@@ -242,16 +242,16 @@ Code: `internal/pages/short.go`, `internal/pages/world.html`, `internal/pages/st
   last, with what came of it and how long ago; why nothing follows, which is that Denden is
   stopped, else that a plan of the writers is used up and when it resets, else that no request
   is open; how many changes Denden started by itself in 24 hours, whether its last
-  choice picked something, and when it may start the next; and, to whoever can send a request,
+  choice picked something, and when it may choose again; and, to whoever can send a request,
   that work begins at the box at the top of the page. What cannot be read is left out, and if it
-  cannot be read whether Denden is stopped, no reason is given. Three or more changes are counted
-  by what the last choice was told was open, and by which changes left for a person are newer
-  than it. The page says that they waited for a person at that choice, or, if some are newer,
-  only that they were left for one. When it may start the next is left out while Denden is or may
-  be stopped, while a plan of the writers is used up, and where what cannot be read may hide that
-  three wait. Where the page would say when it may start the next, and the model plans are
-  [heading to run out](design.md#choosing-what-comes-next), it says instead that Denden's own
-  work waits for that reason, and that a request still starts.
+  cannot be read whether Denden is stopped, no reason is given. Three or more changes that wait
+  are counted by what the last choice was told was open, and by those left for a person after
+  it: newer ones, and those then under way. The page says that they waited at that choice, or,
+  if some were left after it, only that they were left for a person. When it may choose again is
+  left out while Denden is or may be stopped, while a plan of the writers is used up, and where
+  what cannot be read may hide that three wait. While the model plans are
+  [heading to run out](design.md#choosing-what-comes-next), the page says instead that Denden's
+  own work waits for that reason, and that a request still starts.
 
 Code: `internal/pages/names.go`, `internal/pages/came.go`, `internal/pages/stands.go`, `internal/pages/idle.go`, `internal/pages/static/world.js`.
 

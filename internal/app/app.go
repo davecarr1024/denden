@@ -302,9 +302,15 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Names = cfg.ServerNames
 	ofPlans := plans.NewService(pool, log)
 	workers := authority.Workers{Secret: secret, Kinds: kinds, Tasks: tasks}
+	stoppingNow := func(ctx context.Context) (bool, time.Time, error) {
+		now, err := tasks.Stopping(ctx)
+		return now.Stopped, now.At, err
+	}
+	holding := pages.API{Tasks: tasks, Plans: ofPlans, Holdings: tasks.Holdings, Stopping: stoppingNow}
 	measures := measure.New(build.Commit(), workers.KindOf(), measure.Sources{
 		Plans:  knownPlans(),
 		Counts: tasks.Counts, Seen: tasks.SeenOffers, Readings: ofPlans.Latest,
+		Held:  func(ctx context.Context) (plans.Held, error) { return pages.HeldBack(ctx, holding) },
 		Size:  func(ctx context.Context) (int64, error) { return postgres.Size(ctx, pool) },
 		Pools: map[string]*pgxpool.Pool{"general": pool, "knowledge": ofKnowledge},
 	}, log)
@@ -336,10 +342,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle("POST "+stop.RequestPath, authority.People(unlessUpdating(tasks.Updating,
 		stop.RequestHandler(tasks, acts.Record, log)), "", func(context.Context, authority.Act) {}))
 	shown.Plans, shown.Trouble, shown.Updating = readings, authority.ReadTrouble(noticing.Report), tasks.Updating
-	shown.Stopping = func(ctx context.Context) (bool, time.Time, error) {
-		now, err := tasks.Stopping(ctx)
-		return now.Stopped, now.At, err
-	}
+	shown.Stopping = stoppingNow
 	// The bar of a narrow window says on every page what needs the owner.
 	shown.Needs = pages.Needs(shown.Tasks, shown.Trouble, shown.Holdings)
 	acts.Needs = shown.Needs

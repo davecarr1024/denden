@@ -58,20 +58,147 @@ func hasReset(window *planv1.Window, now time.Time) bool {
 // waits for room could keep it old, unless it says that the plan is used up until a later
 // reset.
 func Short(listed *planv1.ListReadingsResponse) bool {
-	now := listed.ReadAt.AsTime()
+	now := listed.GetReadAt().AsTime()
 	hasRoom := func(r *planv1.Reading) bool {
 		recent := now.Sub(r.ReadAt.AsTime()) < readingage.Limit
 		return !slices.ContainsFunc(r.Windows, func(w *planv1.Window) bool {
-			usedUp := w.UsedPercent >= r.StopPercent
 			if !recent {
-				return usedUp && w.ResetsAt.AsTime().After(now)
+				return w.UsedPercent >= r.StopPercent && w.ResetsAt.AsTime().After(now)
 			}
-			left, _ := AtReset(w, r.StopPercent, r.ReadAt.AsTime(), now)
-			// A window that is used up can have exactly nothing left.
-			return left < 0 || left == 0 && usedUp
+			return runsOut(w, r.StopPercent, r.ReadAt.AsTime(), now)
 		})
 	}
-	return len(listed.Readings) > 0 && !slices.ContainsFunc(listed.Readings, hasRoom)
+	return len(listed.GetReadings()) > 0 && !slices.ContainsFunc(listed.GetReadings(), hasRoom)
+}
+
+// runsOut reports whether a window is used up or heading to run out.
+func runsOut(w *planv1.Window, stopPercent int32, readAt, now time.Time) bool {
+	left, _ := AtReset(w, stopPercent, readAt, now)
+	// A window that is used up can have exactly nothing left.
+	return left < 0 || left == 0 && w.UsedPercent >= stopPercent
+}
+
+// targets are the percent of its weekly window that a plan is meant to have used by the
+// reset. None is above the plan's stop, and a plan without one has nine tenths of its stop.
+var targets = map[string]int32{"claude-plan": 95, "codex-plan": 78}
+
+// behind reports whether a plan has a weekly window with a reset still to come, has used
+// less of it than an even line to its target gives at the reading, and no other window of
+// it is heading to run out.
+func behind(r *planv1.Reading, now time.Time) bool {
+	tenths := 9 * int64(r.StopPercent)
+	if target, ok := targets[r.Plan]; ok {
+		tenths = 10 * int64(min(target, r.StopPercent))
+	}
+	below := false
+	for _, w := range r.Windows {
+		switch {
+		case w.Name == "weekly" && w.ResetsAt != nil && !hasReset(w, now):
+			passed := week - w.ResetsAt.AsTime().Sub(r.ReadAt.AsTime())
+			below = 10*int64(w.UsedPercent)*int64(week) < tenths*int64(passed)
+			if !below {
+				return false
+			}
+		case runsOut(w, r.StopPercent, r.ReadAt.AsTime(), now):
+			return false
+		}
+	}
+	return below
+}
+
+// pace says whether a recent reading is of a plan that is not behind, and whether the pace
+// is the faster one: there is a reading, and every one is recent and behind. So a missing or
+// old reading never speeds anything up.
+func pace(listed *planv1.ListReadingsResponse) (ahead, faster bool) {
+	now := listed.GetReadAt().AsTime()
+	faster = len(listed.GetReadings()) > 0
+	for _, r := range listed.GetReadings() {
+		recent := now.Sub(r.ReadAt.AsTime()) < readingage.Limit
+		isBehind := recent && behind(r, now)
+		ahead = ahead || recent && !isBehind
+		faster = faster && isBehind
+	}
+	return ahead, faster
+}
+
+// Held is what holds Denden back from choosing, by one of a few fixed names, or "".
+type Held string
+
+const (
+	// HeldByPlan is the use of the plans: they run out, or one of them is ahead of its line.
+	HeldByPlan Held = "plan"
+	// HeldByWork is what goes on already.
+	HeldByWork Held = "under_way"
+	// HeldByWaiting is what waits for a person.
+	HeldByWaiting Held = "waiting"
+	// HeldByHour is the choice of this hour.
+	HeldByHour Held = "hour"
+	// HeldByNothing is that the last choice found nothing to start.
+	HeldByNothing Held = "nothing_left"
+)
+
+// EveryHeld lists the names that Holds can give.
+var EveryHeld = []Held{HeldByPlan, HeldByWork, HeldByWaiting, HeldByHour, HeldByNothing}
+
+// MaxWaiting is how many changes that Denden chose may wait for a person before it starts
+// nothing more by itself.
+const MaxWaiting = 3
+
+// Going is what Holds goes by, beside the plans.
+type Going struct {
+	// Others counts the changes under way that others asked for, and Own those that
+	// Denden chose. A held request is in neither.
+	Others, Own int
+	// Choosing says that a choice goes on.
+	Choosing bool
+	// Waiting counts the changes that Denden chose and that wait for a person.
+	Waiting int
+	// Chosen says that the choice of this hour was made, and Nothing that there was
+	// nothing left to choose.
+	Chosen, Nothing bool
+}
+
+// Crowded reports whether what waits for a person leaves no room for one more change. What
+// goes on of Denden's own may come to wait too, so it counts with what waits.
+func (g Going) Crowded() bool { return g.Own+g.Waiting >= MaxWaiting }
+
+// leaves reports whether what goes on leaves a place for one more, at the faster pace or
+// at one at a time. Faster, there are three places, of which Denden's own changes take at
+// most two. One at a time, at most one change of others goes on, and none of its own.
+func (g Going) leaves(faster bool) bool {
+	if faster {
+		return !g.Choosing && g.Own < 2 && g.Own+g.Others < 3
+	}
+	return !g.Choosing && g.Own == 0 && g.Others <= 1
+}
+
+// Busy reports whether what goes on leaves no place at the pace that the readings give.
+func Busy(listed *planv1.ListReadingsResponse, g Going) bool {
+	_, faster := pace(listed)
+	return !g.leaves(faster)
+}
+
+// Holds says what holds Denden back from choosing, or from starting what it chose, or ""
+// if nothing does.
+func Holds(listed *planv1.ListReadingsResponse, g Going) Held {
+	ahead, faster := pace(listed)
+	switch {
+	case g.Crowded():
+		return HeldByWaiting
+	case Short(listed):
+		return HeldByPlan
+	case !g.leaves(faster):
+		// A plan that is ahead holds back what would have a place if it were behind.
+		if ahead && g.leaves(true) {
+			return HeldByPlan
+		}
+		return HeldByWork
+	case g.Chosen:
+		return HeldByHour
+	case g.Nothing:
+		return HeldByNothing
+	}
+	return ""
 }
 
 // Recent returns, by plan, the readings that are not too old to go by.
