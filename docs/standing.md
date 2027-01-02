@@ -32,10 +32,10 @@ on each day with work. A decision of mine counts as kept only once it is in this
   that is a fault to find, and no gap to fill by hand.
 - **A request goes out with a review** and with `-rounds 5`. If its files all stand under `rule` in `.denden/project.json`, it
   can land without a session. If Codex is at its stop, Claude [stands in](design.md#reviews).
-- **Codex's week** ends on 8 January, 01:16 UTC. On 2 January at 00:29 UTC 33 percent of it was used, so about 7.8 percent a day
-  lasts until then. From 20:37 UTC on 1 January it used 4 percent in four hours, though Claude takes the
-  searches for defects that it may (#614). Reviews of what is hard to undo, and the opinions on landing, still need Codex. At that
-  pace it reaches its stop on 3 January, and then Claude stands in.
+- **Both plans are used faster than they last.** Codex's week ends on 8 January, 01:16 UTC, and stood at 44 percent on
+  2 January, 12:31 UTC, where about 6.5 percent a day lasts until its stop. At the pace so far it gets there on 4 January. Its
+  last 2 points are kept for opinions on landing (#685). Claude's week ends at 15:00 UTC on the same day, and stood at 21 percent at
+  11:09 UTC, where about 13 a day lasts. The sessions use the same plan, so they stay quiet where Denden can do the work.
 - **A fault in an open pull request of Denden** is repaired with `/denden repair` [there](design.md#asking-on-github).
 - **Codex writes only what fits:** at most 32 files and 512 KiB. So a request names with `-may-change` the tests that it
   really touches and not all of a folder.
@@ -143,12 +143,13 @@ first, and nobody waits for my opinion on what is not [mine to decide](../AGENTS
 | Lane | Now | Next |
 | --- | --- | --- |
 | Order and documents | The main points and the day's decisions in the documents, and why Denden stands still if it does | One request at a time for what Denden does not pick |
-| The world and the pages | One branch of the [project's body](world.md#zoomed-out-to-projects) with its pieces. The smooth zoom (#626) and the body with its branches (#651) are on `main` | Titles inside the bubbles of the branches, then the page of the plan goes, then the word *job* |
-| Planning | Watching what Denden picks: #672, from its pick of 00 UTC on 2 January, is the first change that Denden chose, wrote, had reviewed and landed with no session in between. A trial that judges the seven pieces of [updates without a gap](roadmap.md#den-stays-reachable), and on which nobody acts yet ([why](v2.md#what-a-project-is)) | The Git work of a choice out of the loop that starts everything, then #535 |
+| The world and the pages | The [project's body](world.md#zoomed-out-to-projects) has its titles inside the bubbles, the page of the plan is gone, and the tab Project shows the plan with its pieces and their states (#696, #706) | One branch with its pieces on the map, then the word *job* |
+| Planning | Watching what Denden picks: #672, from its pick of 00 UTC on 2 January, is the first change that Denden chose, wrote, had reviewed and landed with no session in between. #716 is the second. Between them two picks landed with a session's help, one found nothing that it could do, and #715 waits to be read, because the model's opinion says that it costs money. A trial that judges the seven pieces of [updates without a gap](roadmap.md#den-stays-reachable), and on which nobody acts yet ([why](v2.md#what-a-project-is)) | The Git work of a choice out of the loop that starts everything, then #535 |
 | Invariants | One policy of [recovery](design.md#outages) for all workers (#613), on `main` since the evening of 1 January: a service that is away no longer ends a task within seconds | Whether tasks outlast the next outage |
 | Who may act | The server checks at each write to Knowledge that the calling task may do it (#612), and GitHub gets a token that allows only what the task's contract says (#653). A model's opinion on what may land is built (#633) and in use (#635) | To see a change of Denden's own land with such a token, and one on a model's opinion |
 | Self-repair | A failure that came with the running release is repaired sooner (#617). On `main` since the evening of 1 January, and a pick says what will show that it worked (#637) | Denden's own picks say what will show that they work |
 | Speed and observability | Both savings are measured. A check takes 314 seconds at the median, and took 391 (#592). Codex reads 87,000 tokens in its search for defects, and read 110,000, though the changes grew (#568). Since #619 a reviewer is shown the patch of a single commit once, and not twice, which is not measured yet | The daily look at the design |
+| The speed of a change | [What holds a change up](roadmap.md#what-holds-a-change-up) is measured. A program writes the lines of a new contract version (#703), a failing check is told as soon as it can no longer pass (#713), and an update of Den rehearses only where its database changes (#693) | The use of the plans, and not twelve a day, decides how much Denden starts. Then changes land together |
 | Claude and Codex | While Codex would run out early, Claude alone searches ordinary changes for defects (#614), on `main` since the evening of 1 January. OpenAI's cache can't help, because each run gets a key of its own | Whether Codex hands back fewer writes since #539. It has answered none since |
 | Reading, and landing | One session reads and another lands | |
 
