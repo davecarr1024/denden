@@ -42,7 +42,11 @@ type goalEntry struct {
 
 // goals reads the roadmap.
 func (p pages) goals(ctx context.Context) goalReading {
-	document := p.document(ctx, "docs/roadmap.md")
+	return goalsOf(p.document(ctx, orderPath))
+}
+
+// goalsOf reads what one edition of the roadmap says of the goal.
+func goalsOf(document projectDocument) goalReading {
 	read := goalReading{Problem: document.Problem, Version: document.Version, Revision: document.Revision}
 	if read.Problem != "" {
 		return read

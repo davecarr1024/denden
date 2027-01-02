@@ -1,0 +1,49 @@
+{{define "project"}}<div id="project">
+<h1>The project</h1>
+{{with .Goal}}<p>{{text .}}</p>
+{{end}}{{if .Plan.Stands}}<p>{{template "planunder" .Plan}}</p>
+{{end}}{{if .Counted}}<p>{{.Open}} {{if eq .Open 1}}request{{else}}requests{{end}} now, {{.Unplaced}} of them with no recorded place in the plan.{{with .Unknown}} For {{.}} of them the place is not known.{{end}}</p>
+{{end}}<p><a href="/world">The world, the picture of the project</a></p>
+{{with .Check.Problem}}<p class="flag">{{.}}</p>
+{{end}}{{if .Check.None}}<p class="why">Denden has not checked the pieces of the plan yet.</p>
+{{end}}{{if .Check.Unsuccessful}}<p class="why">None of the latest checks of the pieces that Denden started has succeeded.</p>
+{{end}}{{template "plan" .Plan}}
+{{with .Goals}}{{with .Problem}}<p class="flag">{{.}}</p>
+{{else}}{{range .Missing}}{{if ne . "Days Without A Session"}}<p class="flag">The roadmap has no “{{.}}” section, so nothing is shown from it.</p>
+{{end}}{{end}}{{with .Goal}}<details data-fold="goal"><summary><h2>The Goal</h2></summary>
+<ul>{{range .}}{{template "goalentry" .}}{{end}}</ul></details>
+{{end}}{{with .Firm}}<details data-fold="firm"><summary><h2>What Stays Firm</h2></summary>
+<ul>{{range .}}{{template "goalentry" .}}{{end}}</ul></details>
+{{end}}{{end}}{{end}}<details data-fold="rules"><summary><h2>Approvals and limits</h2></summary>
+{{with .RulesProblem}}<p class="flag">{{.}}</p>{{end}}<ul>{{range .Rules}}<li>{{text .}}</li>{{end}}</ul></details>
+<details data-fold="decisions"><summary><h2>Latest decisions</h2></summary>
+{{with .DecisionsProblem}}<p class="flag">{{.}}</p>{{end}}<ul>{{range .Decisions}}<li>{{text .Text}} <span class="why">{{.On}}</span></li>{{end}}</ul>
+<p><a href="{{.AllDecision}}">All decisions, on GitHub</a></p></details>
+<p><a href="{{.Invariants}}">The invariants of the project, on GitHub</a></p>
+<details data-fold="behind"><summary><h2>Behind it</h2></summary>
+{{range .Behind}}<p>{{.Path}} at revision {{text .Revision}}, version {{.Version}} of the project documents, read {{template "time" .RecordedAt}}.</p>
+{{end}}{{with .Check.Task}}<p>The last check of the pieces: <a href="{{link .}}">{{text .}}</a></p>
+{{end}}{{if .Config.Problem}}<p class="flag">{{.Config.Problem}}</p>{{else}}{{with .Config.Text}}<pre>{{text .}}</pre>{{end}}{{end}}</details>
+</div>
+{{end}}
+
+{{define "planunder"}}{{.Under}} of {{.Total}} rows {{if .Unlisted}}{{if eq .Under 1}}is{{else}}are{{end}} known to have{{else if eq .Under 1}}has{{else}}have{{end}} something under way.{{if .Unlisted}} It is not known for {{.Unlisted}} {{if eq .Unlisted 1}}row{{else}}rows{{end}} that docs/standing.md does not list.{{end}}{{if .Added}} {{.Added}} more {{if eq .Added 1}}row is{{else}}rows are{{end}} listed only in docs/standing.md, and not counted.{{end}}{{end}}
+
+{{/* The anchor is inside the fold, so that a browser opens what an address names. */}}
+{{define "pieces"}}<ul>{{range .}}<li><details data-fold="piece {{.Name}}"><summary><span aria-hidden="true">{{.Mark.Shape}}</span> {{text .Title}} <span class="why">— {{.Mark.Words}}</span></summary>{{with .Name}}<span id="{{.}}"></span>{{end}}
+<p>{{.Label}}: {{text .Says}}</p>
+{{range .Seen}}<p>Seen: {{text .}}</p>
+{{end}}{{with .Now}}{{template "verdict" .}}{{end}}{{if .NewNotes}}<p class="why">There are newer notes than the last check.</p>
+{{end}}{{with .Old}}<p class="why">The words have changed since the last check. Its verdict on the older words was: {{.Mark.Words}}.</p>
+{{template "verdict" .}}{{end}}</details></li>
+{{end}}</ul>{{end}}
+
+{{define "verdict"}}<p>{{text .Why}}</p>
+{{with .Missing}}<p>Missing: {{text .}}</p>
+{{end}}{{if .Quote}}<blockquote>{{text .Quote}}</blockquote><p class="why">From {{text .Source}}</p>
+{{end}}<p class="why">{{if .Reused}}Taken over from an earlier check, last checked on {{.Day}}{{else}}Judged by Denden on {{.Day}}{{end}}</p>
+<details data-fold="judge {{.Name}}"><summary>What the judge was given</summary>
+<p>Sources shown:{{range .Shown}} {{text .}}{{else}} none{{end}}</p>
+<p>Left out:{{range .LeftOut}} {{text .}}{{else}} nothing{{end}}</p>
+<p>Commit {{text .Commit}}.{{with .Models}} Model: {{text .}}.{{end}}</p></details>
+{{end}}

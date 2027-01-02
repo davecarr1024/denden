@@ -14,7 +14,7 @@ page is one slim bar, also on the page that stops Denden and on **Who did what**
 higher window shows the name, what needs you, the tabs and the box of a request instead,
 except over the map of the world, which fills its window below this bar.
 
-**The tabs** are *World*, *For you*, *Bootstrap*, *Knowledge* and *Execution*. A tab's page
+**The tabs** are *World*, *For you*, [*Project*](#the-plan), *Bootstrap*, *Knowledge* and *Execution*. A tab's page
 leads by one line to each other page of its tab: *Bootstrap* to *Changes* and the overview,
 *Execution* to *Tasks*, *Knowledge* to *Views* and *For you* to *Trouble*.
 
@@ -396,13 +396,13 @@ Code: `internal/pages/static/world.js`, `internal/pages/static/world.css`.
   requests are not over, how many of those have no recorded place in the plan, the rows that only
   [where each piece stands](standing.md#where-each-piece-stands) has, with their requests, the
   revisions that the tables were read at and when, and a link to the plan on
-  [Bootstrap](#the-plan). The panel of a task says which row its request was chosen for, or that
+  [Project](#the-plan). The panel of a task says which row its request was chosen for, or that
   none is recorded.
   **The address names what is open,** a row by the number that it is printed with, as `#row-5`. A
   reading that cannot read the plan, or comes from an older server without its words, leaves the
   open panel as it is, and the next good reading goes on with it. From farther out, a tap on the
-  body opens the center and the map stays there. Without scripts, the center and the bubbles lead
-  to the plan on Bootstrap. The old address `/plan` leads to the world with the center open, and a
+  body opens the center and the map stays there. Without scripts, the center and the ends of the
+  branches lead to the plan on [Project](#the-plan), and the panels link there. The old address `/plan` leads to the world with the center open, and a
   reader to the world.
 
 Code: `internal/pages/body.go`, `internal/pages/planmap.go`, `internal/pages/planwork.go`, `internal/pages/world.html`, `internal/pages/static/world.js`, `internal/pages/static/world.css`.
@@ -856,29 +856,58 @@ so, shows nothing of it, and keeps the rest.
 Code: `internal/pages/next.go`.
 
 <a name="the-plan"></a>
-### The Plan
+### The Plan And The Project
 
-*The plan*, folded above *What is happening now*, unfolds at a tap anywhere on its line. It
-begins with the link *The map of the plan*, which leads to the world, and has one line for each row of
-[the order](roadmap.md#the-order), which says in words where the row stands: *Under way:* and the
-first words of that cell, else *Next:* and those of that one, or that no work is named under way
-or next. Of several lines with one number, the first that has such a cell counts. It opens for what
-the row is to deliver, and for *On main*, *Under way* and *Next* of
-[where each piece stands](standing.md#where-each-piece-stands), matched by the row's number. Both
-are read as the list above is, from one edition, which is also that of the list, and nothing is
-said that they do not say. An empty cell is how they name nothing. A row that the second table
-lacks says so. One that only the second table has is shown, and not counted. A missing
-section, or one without its table, is named, and the rest stays. This list does not say which
-request works on a row, which [the world](#the-world) does.
+The tab *Project*, at `/project`, is the project as a whole: the world is its picture. It begins with
+a summary: the first sentence of *The Goal*, how many rows of the plan have something under way, how
+many requests are open and how many of them have no recorded place, and a link to the world. It
+gives no percentage, and says nothing is done because a request succeeded.
 
-Code: `internal/pages/plan.go`, `internal/pages/goals.html`.
+*The plan* has one line for each row of [the order](roadmap.md#the-order), which says in words where
+the row stands: *Under way:* and the first words of that cell, else *Next:* and those of that one, or
+that no work is named under way or next. Of several lines with one number, the first that has such a
+cell counts. It opens for its requests now, what it is to deliver, and *On main*, *Under way* and
+*Next* of [where each piece stands](standing.md#where-each-piece-stands), matched by the row's
+number. A row that the second table lacks says so. One that only the second table has is shown, and
+not counted. A missing section, or one without its table, is named, and the rest stays.
+
+A row whose title links to a section of the roadmap with pieces, which say their `Kind:`, lists them.
+Any other row of the order says that it is not broken into pieces yet. Where the pieces could not be
+looked for, as in a row that only the second table has or whose link leads to no section, it says that
+they are not known. A piece shows in a shape and in words whether
+it is not checked, not started, partly there, done or holds, does not hold, or not known. It opens to
+its *Done when* or *Holds while*, its *Seen* lines, the verdict's reason, what is missing and the
+quote with its source, and the day. Folded below are the sources the judge was shown, what was left
+out, the commit and the model.
+
+A state comes from the newest check of the pieces that Denden started and that succeeded. A verdict
+counts only while the piece's heading, kind and *Done when* or *Holds while* are as they were judged.
+Otherwise the piece is *not checked*, with the older verdict below. Where only the dated *Seen* lines
+are not those that were judged, the state stays, and the piece says that there are newer notes. A
+verdict that the check reused is said to be taken over from an earlier check, with the day of this
+one. A state that this version does not know is said as such. If none of the latest 50 checks
+succeeded although Denden started some, the page says that. If the checks cannot be read, the page
+says so and each piece is *not known*.
+
+Below are, folded, *The Goal*, *What Stays Firm*, the approvals and limits of `.denden/project.json`
+in plain words, and the latest ten [decisions](decisions.md). A link leads to the invariants on
+GitHub. *Behind it* names the revision of each document that the page shows, links the last check, and
+shows `.denden/project.json` as it is. A reader without rights sees that the documents are not for
+them, as on Bootstrap.
+
+`/project#row-5` opens a row, and `/project#` with the name of a piece opens that piece. The world's
+branches and panels link there. This page uses the world's reading of the plan. Only this page reads
+the verdicts, as the world draws no pieces.
+
+Code: `internal/pages/project.go`, `internal/pages/verdicts.go`, `internal/pages/plan.go`,
+`internal/pages/project.html`.
 
 <a name="watching-the-goal"></a>
 ### The Goal
 
 It is read from `docs/roadmap.md` in the synced project documents: *The Goal*, up to its first
-subsection, *What Stays Firm*, and *Days Without A Session*. The page calls no model and fetches
-nothing from outside Den.
+subsection, and *What Stays Firm*, both on [Project](#the-plan), and *Days Without A Session* on
+Bootstrap, which links there. The pages call no model and fetch nothing from outside Den.
 
 - The latest version is shown only if a
   [reconciliation](knowledge-sync.md#reconcile-a-change) at its source revision recorded or
