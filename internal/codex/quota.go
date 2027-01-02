@@ -22,6 +22,9 @@ const quotaLimit = time.Minute
 // replyLimit is how many bytes of the server's replies are read.
 const replyLimit = 4 << 20
 
+// weeklyName ends the name of every window that is a week long.
+const weeklyName = "weekly"
+
 // readQuota asks the program's app server how full the plan is. It asks no
 // model, so it uses none of the plan.
 const readQuota = `{"id":1,"method":"initialize","params":{"clientInfo":{"name":"denden","version":"1"}}}
@@ -125,7 +128,7 @@ func (w window) name() string {
 	case *w.Minutes == 5*60:
 		return "5-hour"
 	case *w.Minutes == 7*24*60:
-		return "weekly"
+		return weeklyName
 	default:
 		return strconv.Itoa(*w.Minutes) + "-minute"
 	}

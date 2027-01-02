@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -64,6 +65,10 @@ type CLI struct {
 	// asked, in percent. Zero means config.DefaultPlanCeiling, and nothing above
 	// config.MaxPlanCeiling is allowed.
 	Ceiling int
+	// KeptOfWeek is how many points below Ceiling the model is no longer asked
+	// in a window of a week, which keeps them for what else asks it. A ceiling
+	// of that many points or fewer stays as it is.
+	KeptOfWeek int
 	// Report, if set, gets how full the plan is whenever that is read.
 	Report func(context.Context, []model.Window)
 	// Turn, if set, lets one run at a time use the login, which the program
@@ -99,7 +104,7 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (model.Answer, er
 
 	windows, err := c.Quota(ctx)
 	if err == nil {
-		err = model.Room("ChatGPT plan", windows, ceiling, time.Now())
+		err = c.room(windows, ceiling)
 	}
 	if err != nil {
 		return unused, err
@@ -169,6 +174,18 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (model.Answer, er
 		runErr = errors.New("it stopped before it answered")
 	}
 	return answer, fmt.Errorf("run Codex: %w: %s", runErr, clean(why))
+}
+
+// room returns nil if the plan may be asked: every window is under the ceiling,
+// and every window of a week also leaves what is kept of it.
+func (c CLI) room(windows []model.Window, ceiling int) error {
+	const plan = "ChatGPT plan"
+	err := model.Room(plan, windows, ceiling, time.Now())
+	weeks := slices.DeleteFunc(slices.Clone(windows), func(w model.Window) bool { return !strings.HasSuffix(w.Name, weeklyName) })
+	if err == nil && len(weeks) > 0 && ceiling > c.KeptOfWeek {
+		err = model.Room(plan, weeks, ceiling-c.KeptOfWeek, time.Now())
+	}
+	return err
 }
 
 // turn waits until the login is free, and returns what frees it again.
