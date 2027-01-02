@@ -63,8 +63,7 @@ func planOf(t *testing.T, body string) string {
 
 func TestThePlanIsShownRowByRow(t *testing.T) {
 	t.Parallel()
-	body := changesWith(t, planDocuments(t, planOrderText, planStandsText))()
-	inOrder(t, body, `<section id="plan">`, `<section id="now">`, `<section id="next">`)
+	body := projectWith(t, planDocuments(t, planOrderText, planStandsText))()
 	part := planOf(t, body)
 	inOrder(t, part,
 		`<details data-fold="plan"><summary><h2>The plan</h2></summary>`,
@@ -108,7 +107,7 @@ func TestARowOfThePlanSaysWhatIsUnderWay(t *testing.T) {
 		"| 1. Second | | The rest of the steps of a proposal that I approved | |\n" +
 		"| 1. Third | | A later piece of work | |\n" +
 		"| 2. Fourth | | Codex as writer | |\n"
-	part := planOf(t, changesWith(t, planDocuments(t, planOrderText, stands))())
+	part := planOf(t, projectWith(t, planDocuments(t, planOrderText, stands))())
 	inOrder(t, part,
 		"— Under way: the rest of the steps of a proposal…</span>",
 		"— Under way: Codex as writer</span>",
@@ -134,7 +133,7 @@ func TestATableOfThePlanThatCannotBeReadIsNamed(t *testing.T) {
 		"no number":         {planOrderText, planStandsHead + "| A | b | c | d |\n", bad},
 		"a cell too many":   {planOrderText, planStandsHead + "| 1. A | b | c | d | e |\n", bad},
 	} {
-		body := changesWith(t, planDocuments(t, test.order, test.stands))()
+		body := projectWith(t, planDocuments(t, test.order, test.stands))()
 		part := planOf(t, body)
 		if !strings.Contains(part, test.want) || strings.Count(part, `class="flag"`) != 1 || !strings.Contains(part, "<li value=") {
 			t.Errorf("%s: want the rows of the other table, and one sentence that says %q:\n%s", name, test.want, part)
@@ -144,7 +143,7 @@ func TestATableOfThePlanThatCannotBeReadIsNamed(t *testing.T) {
 		if strings.Contains(part, "something under way.") != stands || strings.Contains(part, "— ") != stands {
 			t.Errorf("%s: says where the rows stand: %v, want %v:\n%s", name, !stands, stands, part)
 		}
-		shows(t, body, `<section id="now">`, `<section id="next">`)
+		shows(t, body, `<h2>Approvals and limits</h2>`)
 	}
 }
 
@@ -155,7 +154,7 @@ func TestAReaderSeesNothingOfThePlan(t *testing.T) {
 	api.Knowledge = knowledge
 	handler := authority.Entrance(authority.Only([]string{"ann"}))(pages.Handler(api, "denden", "", nil))
 	read := func(login string) string {
-		request, answer := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/bootstrap", http.NoBody), httptest.NewRecorder()
+		request, answer := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/project", http.NoBody), httptest.NewRecorder()
 		request.Header.Set("Tailscale-User-Login", login)
 		handler.ServeHTTP(answer, request)
 		return planOf(t, answer.Body.String())
@@ -225,7 +224,7 @@ func TestBothTablesOfThePlanAreOfOneEdition(t *testing.T) {
 	api := around(turned{changing{tree: []*taskv1.Task{}}, editions})
 	api.Knowledge = knowledge
 	answer := httptest.NewRecorder()
-	pages.Handler(api, "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/bootstrap", nil))
+	pages.Handler(api, "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/project", nil))
 	part := planOf(t, answer.Body.String())
 	name, other := "Old", "New"
 	if strings.Contains(part, "<summary>New ") {
@@ -235,8 +234,10 @@ func TestBothTablesOfThePlanAreOfOneEdition(t *testing.T) {
 	if strings.Contains(part, other) {
 		t.Errorf("the plan joins two editions:\n%s", part)
 	}
-	// What comes next stands on the same page, and is of the same edition.
-	shows(t, answer.Body.String(), "<summary>"+name+" step.</summary>")
+	// What comes next stays on Bootstrap, as nothing stands in two tabs.
+	if strings.Contains(answer.Body.String(), " step.</summary>") {
+		t.Errorf("Project shows what comes next:\n%s", answer.Body)
+	}
 }
 
 // plannedWork is a scheduler with requests that are not over, and the choices
@@ -384,7 +385,7 @@ func TestTheCenterSaysWhatIsWrongWithTheTables(t *testing.T) {
 	work := plannedWork{}
 	work.chose(t, "next-1", "For the stop", quoting("standing.md", "Stop works"))
 	body = readWorld(t, pagesOfWork(planDocuments(t, "## Other\n", planStandsText), work), "ann")
-	inOrder(t, body, `<a class="goal" href="/bootstrap#plan">`,
+	inOrder(t, body, `<a class="goal" href="/project#plan">`,
 		`<p class="flag">docs/roadmap.md has no section “The Order”.</p>`,
 		"<h4>Only in docs/standing.md</h4>", "<summary>1. In review",
 		"<summary>3. My stop", `data-go="next-1-change"`, "<summary>5. Only where it stands",
@@ -419,7 +420,7 @@ func TestTheCenterStaysOnceThePlanWasRead(t *testing.T) {
 		t.Errorf("want no body before the plan was ever read:\n%s", body)
 	}
 	gone.Store(false)
-	shows(t, readWorld(t, served, "ann"), `<a class="goal" href="/bootstrap#plan">`)
+	shows(t, readWorld(t, served, "ann"), `<a class="goal" href="/project#plan">`)
 	gone.Store(true)
 	shows(t, readWorld(t, served, "ann"), `data-unread="yes"`, "The goal is not known.",
 		"Denden cannot read the project documents now.")
@@ -436,7 +437,7 @@ func TestTheRealDocumentsShowThePlan(t *testing.T) {
 		}
 		files[path] = string(text)
 	}
-	part := planOf(t, changesWith(t, planDocuments(t, files["../../docs/roadmap.md"], files["../../docs/standing.md"]))())
+	part := planOf(t, projectWith(t, planDocuments(t, files["../../docs/roadmap.md"], files["../../docs/standing.md"]))())
 	if strings.Contains(part, `class="flag"`) {
 		t.Fatalf("the tables have lost their form:\n%s", part)
 	}
