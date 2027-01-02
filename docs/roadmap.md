@@ -232,6 +232,36 @@ close [the goal](#roadmap-the-goal). A run of ordinary requests cannot establish
 that Denden can maintain its own scheduler, recover its Knowledge or take
 over all the duties of a session. Those show in the [days without a session](#days-without-a-session).
 
+<a name="what-holds-a-change-up"></a>
+### What Holds A Change Up
+
+Measured on 1 January 2027, on 57 changes that Denden finished and on that day's landings and releases:
+
+| From | To | Median |
+| --- | --- | --- |
+| Request | Finished change | 31 minutes |
+| Pull request | `main`, where a session landed it, as it did 36 of 39 | 26 minutes |
+| `main` | Running on Den | 28 minutes |
+
+Waiting takes the time, and not writing. GitHub's check is 62 percent of the first part, because a change goes
+through it 3.1 times at the mean. Writing and repairs are 15 percent, and waiting for a writer is 2. Both writers
+were idle most of that day, so more of them would gain nothing now. Of 145 failed checks since 31 December,
+130 failed in compiling, linting or the tests of packages. After these waits the weekly limits of the
+plans come next, so development can become about three times faster, and not ten. That figure is an estimate.
+
+To be built, in this order:
+
+1. **Quick feedback, which loosens nothing.** A program writes the lists of contract versions that a model can't
+   compute. A *quick check* on GitHub compiles, lints and runs the tests nearest to the change. A head that fails it is
+   repaired before anybody pays for a review. One that passes is reviewed, and repaired once for all findings, before the
+   full check. That one stays the only gate to `main`, and the last version is still reviewed.
+   - *Proof:* the quick check takes under 3 minutes at the median and finds most of what the full one would. On the next
+     30 changes the full check runs at most twice at the mean, and the time to a finished change falls.
+2. **Denden lands finished changes together,** checked once as one. Not decided: a review would have to count on
+   after a join without a conflict.
+3. **A release that leaves the database as it is skips the rehearsal on a copy.** Not decided: it gives up a safeguard.
+4. **More changes side by side,** once the second point works. Not decided: it raises a limit.
+
 <a name="claude-and-codex-are-interchangeable"></a>
 ### Claude And Codex Are Interchangeable
 
