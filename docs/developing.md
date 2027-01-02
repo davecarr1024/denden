@@ -100,7 +100,9 @@ or added is formatted as `gofmt` does, if it parses, so that a slip in layout do
 a round. If the request names a contract file under `proto/`, the worker also has `buf`
 make its code in `gen/` again, with its own list of plugins and not the repository's. If
 an edit breaks the rules, `buf` does not start. If the contract files are wrong, that
-code stays as it was, and the check says what is wrong. A refused or empty patch fails the
+code stays as it was, and the check says what is wrong. Otherwise the program then adds, from
+what `buf build` reads in those files, the lines that `internal/contract/shapes.txt` and, if
+the request names it, `published-contracts.txt` lack for a new contract version. A refused or empty patch fails the
 task at once, because asking the same again would most likely cost the same for the same
 answer.
 
