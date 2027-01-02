@@ -39,7 +39,7 @@ func TestTheFiveTabsStandInTheirOrder(t *testing.T) {
 				tab.Wait(menuOpen + ` && history.state?.panel`)
 			}
 			tab.Wait(`[...document.querySelectorAll("nav a")].filter((a) => a.checkVisibility()).map((a) => a.textContent).join() ===
-				"World,For you,Bootstrap,Knowledge,Execution"`)
+				"World,For you,Project,Bootstrap,Knowledge,Execution"`)
 			hand.choose(tab, tab.Middle(`nav a[href="/knowledge"]`))
 			tab.Arrives("/knowledge")
 		})

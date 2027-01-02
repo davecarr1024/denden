@@ -25,6 +25,10 @@ type planCenter struct {
 	// Roadmap says that the document of the goal was read, and Unread that this
 	// reading read no document at all.
 	Roadmap, Unread bool
+	// Board is the whole plan that was read, and Check where the states of its
+	// pieces come from. The page Project shows both.
+	Board planBoard
+	Check pieceCheck
 }
 
 // projectBody gives the world the center of the plan, the rows of the order and
@@ -78,6 +82,9 @@ func (p pages) projectBody(ctx context.Context, content *world) {
 		}
 	}
 	center.Only = board.Rows[len(rows):]
+	// Read last, so that it takes no time from placing the requests.
+	center.Check = p.addPieces(ctx, &board, edition[0])
+	center.Board = board
 	content.Plan, content.Body, content.Unstated = center, rows, !board.Stands
 }
 
