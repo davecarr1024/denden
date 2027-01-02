@@ -52,18 +52,97 @@ at each retrospective. A short run of easy changes cannot establish autonomy.
 <a name="what-stays-firm"></a>
 ### What Stays Firm
 
-These goals are firm. How Denden reaches them is [the best answer so far](v2.md#where-this-leads),
-and may change with what experiments show. Each goal has a sign by which I can see whether it is
-getting better. Look at them at each [retrospective](#finishing-a-milestone). If two are in each
-other's way, the one that stands higher comes first.
+These seven goals last. Denden strives for them for as long as it runs, and none of them is ever finished. How it
+reaches them is [the best answer so far](v2.md#where-this-leads), and may change with what experiments show.
 
-| Goal | It gets better when | Where that is seen |
-| --- | --- | --- |
-| It is dependable and heals itself | No answer is lost, Den is away for less time, and more faults are repaired without anyone | Failed attempts and retries are recorded. Time away is not yet. [Detection and repairs](#the-order) are on the list |
-| Denden develops itself | A session has to do less for each release | Interventions, noted by hand on pull requests. The [days without a session](#days-without-a-session) count them |
-| Cost stays under control | An accepted change uses less of the plans, and less work waits because one is used up | Tokens, where a provider reports them, and the money of each attempt are recorded. How full a plan was over time is not, and is [on the list](#the-order) |
-| It is easy to watch and to look into | I find out in Den why something waits, failed or was chosen, without a session | [Den's pages](watching.md) show the history of each task. How often I still had to ask is not counted. Until it is, sessions are to note it like an intervention |
-| It tunes itself | A change that Denden proposed is measured, and kept or undone | Nothing yet. [Records of each choice](v2.md#learning-which-offer-to-take) come first, then [improvement](#v5-improvement) |
+- **A goal** has a purpose, and signs by which I can see whether it is getting better. Look at them at
+  each [retrospective](#finishing-a-milestone).
+- **A milestone** says which abilities show real progress, and goes across the goals. Denden being
+  [bootstrapped](#roadmap-the-goal) is the one that we work on. What belongs to it is [the order](#the-order), with what goes on
+  beside it, up to [what comes after](#what-comes-after).
+- **A job** is what Denden does right now. It serves a goal through the part of the plan that it was chosen from.
+
+**Serves** names the goal that a row, a section or a piece belongs to. If it names several, the first one gives it its
+place, and it also helps the others. What says nothing has no place yet, and nobody guesses one. A row can be
+done and go, and its goal stays. A new ability grows on one of the seven.
+
+If two are in each other's way, being dependable comes first, then Denden developing itself, then cost. No goal is a
+reason to go around a limit or an approval.
+
+<a name="computational-substrate"></a>
+#### Computational Substrate
+
+Purpose: computation is durable and typed, and whoever does it can be exchanged.
+
+Better when: a task ends with a result or an honest reason after any restart, more kinds of work can be done by more than one
+provider, and a new application needs no change of the core.
+
+Seen in: the recorded attempts, retries and endings of each task. How many kinds of work have a second provider is
+not counted yet.
+
+<a name="resource-optimization"></a>
+#### Resource Optimization
+
+Purpose: the most useful results within the limits that I set.
+
+Better when: an accepted change uses less of the plans, and less work waits because one is used up.
+
+Seen in: the tokens, where a provider reports them, the money of each attempt, and the
+[readings of each plan](design.md#plan-readings).
+
+<a name="knowledge-and-context"></a>
+#### Knowledge And Context
+
+Purpose: what was found out is kept, put together and used again.
+
+Better when: a task is given what it needs and little else, nothing is worked out twice, and a decision that was written down is
+not asked for again.
+
+Seen in: what each task was given, which is recorded. How often something was looked up or asked twice is not counted yet.
+
+<a name="persistent-intent"></a>
+#### Persistent Intent
+
+Purpose: what is wanted outlasts the jobs that work on it, and somebody who did not do the work judges whether it is fulfilled.
+
+Better when: a session has to do less for each release, more pieces of the plan have a verdict with evidence, and a change that
+Denden proposed is measured, and kept or undone.
+
+Seen in: the [days without a session](#days-without-a-session), interventions noted on pull requests, and the daily check of
+[the first pieces](#updates-without-a-gap). Nothing measures a proposed change yet. [Records of each
+choice](v2.md#learning-which-offer-to-take) come first, then [improvement](#v5-improvement).
+
+<a name="human-governance"></a>
+#### Human Governance
+
+Purpose: I keep the authority, my preferences count, and I take part where it matters.
+
+Better when: nothing happens that I did not allow, I am asked less often for what is already decided, and a question that
+needs me reaches me in time.
+
+Seen in: the recorded approvals, and how long each question waited.
+
+<a name="operational-reliability"></a>
+#### Operational Reliability
+
+Purpose: Denden is dependable, recovers by itself, and is always there.
+
+Better when: no answer is lost, Den is away for less time, and more faults are repaired without anyone.
+
+Seen in: failed attempts and retries, which are recorded, [Trouble](design.md#noticing-trouble), and the times that each update reports.
+
+<a name="observability"></a>
+#### Observability
+
+Purpose: what Denden does can be understood and steered, and is a pleasure to watch.
+
+Better when: I find out in Den why something waits, failed or was chosen, without a session, and I like to leave it open.
+
+Seen in: [Den's pages](watching.md), which show the history of each task. How often I still had to ask is not counted.
+Until it is, sessions are to note it like an intervention.
+
+<a name="how-the-goals-are-watched"></a>
+#### How The Goals Are Watched
 
 **Staying data driven is the principle that matters most to me.** A choice of tuning, such as how many
 writers there are, begins with what was measured, names the number that it should move, and is looked at
@@ -81,15 +160,15 @@ is kept beside it. Nothing is kept for after a date or a test. Parts of differen
 rows go on side by side where they touch different files, and what was begun is finished before
 something new is opened. Each row delivers something that runs on Den.
 
-| | What to deliver on Den | How to challenge it |
-| --- | --- | --- |
-| 1. What is in review | A task ends once its cap is used up for good. A login that fails, or a limit that is reached, pauses its own plan only. A second Codex review [stands in](v2.md#falling-back) for Claude's on ordinary changes. [My key](v2.md#settling-a-decision) covers only the files that the standards name, and I [signed a first small change](#the-first-signed-change). | Let an ordinary request finish while Claude is out. Try an unauthorized override, contradictory reviews, a stale signature, and a file outside the list. Show different reasons and no unauthorized landing. Use the [staged rollout](#milestone-5-my-approval-and-landing). |
-| 2. My five requests | [These](#my-five-requests), built by Denden in the [repeatable loop](#a-repeatable-development-loop). As they need it, [the writer finds what it is missing](#claude-and-codex-are-interchangeable), first for changes, then for repairs, reviews and proposals. Record [what each attempt used](v2.md#learning-which-offer-to-take), how full each plan was over time, how long Den was away at a release, and how long ready work waited. Then Denden can [say that it does not know](#saying-that-it-does-not-know). | Count the five in order, also those that fail. Take one request from the box to the running Den without a session wording anything. Trace a real refusal through replacement, checks and settlement. |
-| 3. My stop | I can stop Denden from my phone, as below. | With a worker running and another task queued, and once with both plans used up. |
-| 4. States that are wrong | Detect them by [rules](ideas.md#measurements-that-start-work), and tell me: work that is stuck, a program that hangs, a release that does not do what it should. Start a hung program again a limited number of times. Have something outside the machine, at no new cost, notice when Den is silent. | Stop a worker, hang one, and break a release on purpose. Each is noticed and told. |
-| 5. [Updates without a gap](#updates-without-a-gap) | First Den holds new work back by itself while a release that changes contracts waits, and still accepts it. Then [release only what changed](#den-stays-reachable), then upgrade the server without a stop. From then on each change that lands is released by itself, and none waits for a batch. Each kind of worker gets a secret of its own. Keep a [backup away from the machine](v2.md#backup-away-from-the-machine). | Replace one worker while another works. Send answers all through an upgrade. Restore the backup. |
-| 6. Planning | Denden chooses a small request from this list, checks that it is not done or under way, and follows it to its end. [Retrospectives](#finishing-a-milestone) write rules for alerts. An alert leads to its cause and a repair. [Upkeep](#upkeep) runs, and [measurements](ideas.md#measurements-that-start-work) start work. | Crash after submitting a child. Resume once. Repair or explain a failed request without a session rewriting it. Detect a finished request and one already under way without starting either again. |
-| 7. One owner for each kind of state | A test that each table has one owner. Then [Knowledge](bootstrap-knowledge.md) in linked pieces, with reviews of invariants, design and goal, and with invariants and settings kept apart as [state of the project](v2.md#who-owns-what). Then Knowledge as a [service of its own](v2.md#where-this-leads). | Switch Knowledge off: other work goes on, reviews too, and what needs Knowledge waits instead of failing. Restore on a fresh installation. Let a task [ask for a new invariant](v2.md#when-a-task-wants-more-than-it-may), and see it reviewed and in force, or refused. |
+| | What to deliver on Den | How to challenge it | Serves |
+| --- | --- | --- | --- |
+| 1. What is in review | A task ends once its cap is used up for good. A login that fails, or a limit that is reached, pauses its own plan only. A second Codex review [stands in](v2.md#falling-back) for Claude's on ordinary changes. [My key](v2.md#settling-a-decision) covers only the files that the standards name, and I [signed a first small change](#the-first-signed-change). | Let an ordinary request finish while Claude is out. Try an unauthorized override, contradictory reviews, a stale signature, and a file outside the list. Show different reasons and no unauthorized landing. Use the [staged rollout](#milestone-5-my-approval-and-landing). | [Human governance](#human-governance), [operational reliability](#operational-reliability) |
+| 2. My five requests | [These](#my-five-requests), built by Denden in the [repeatable loop](#a-repeatable-development-loop). As they need it, [the writer finds what it is missing](#claude-and-codex-are-interchangeable), first for changes, then for repairs, reviews and proposals. Record [what each attempt used](v2.md#learning-which-offer-to-take), how full each plan was over time, how long Den was away at a release, and how long ready work waited. Then Denden can [say that it does not know](#saying-that-it-does-not-know). | Count the five in order, also those that fail. Take one request from the box to the running Den without a session wording anything. Trace a real refusal through replacement, checks and settlement. | [Persistent intent](#persistent-intent), [computational substrate](#computational-substrate), [observability](#observability) |
+| 3. My stop | I can stop Denden from my phone, as below. | With a worker running and another task queued, and once with both plans used up. | [Human governance](#human-governance), [operational reliability](#operational-reliability) |
+| 4. States that are wrong | Detect them by [rules](ideas.md#measurements-that-start-work), and tell me: work that is stuck, a program that hangs, a release that does not do what it should. Start a hung program again a limited number of times. Have something outside the machine, at no new cost, notice when Den is silent. | Stop a worker, hang one, and break a release on purpose. Each is noticed and told. | [Operational reliability](#operational-reliability), [observability](#observability) |
+| 5. [Updates without a gap](#updates-without-a-gap) | First Den holds new work back by itself while a release that changes contracts waits, and still accepts it. Then [release only what changed](#den-stays-reachable), then upgrade the server without a stop. From then on each change that lands is released by itself, and none waits for a batch. Each kind of worker gets a secret of its own. Keep a [backup away from the machine](v2.md#backup-away-from-the-machine). | Replace one worker while another works. Send answers all through an upgrade. Restore the backup. | [Operational reliability](#operational-reliability), [computational substrate](#computational-substrate) |
+| 6. Planning | Denden chooses a small request from this list, checks that it is not done or under way, and follows it to its end. [Retrospectives](#finishing-a-milestone) write rules for alerts. An alert leads to its cause and a repair. [Upkeep](#upkeep) runs, and [measurements](ideas.md#measurements-that-start-work) start work. | Crash after submitting a child. Resume once. Repair or explain a failed request without a session rewriting it. Detect a finished request and one already under way without starting either again. | [Persistent intent](#persistent-intent), [operational reliability](#operational-reliability) |
+| 7. One owner for each kind of state | A test that each table has one owner. Then [Knowledge](bootstrap-knowledge.md) in linked pieces, with reviews of invariants, design and goal, and with invariants and settings kept apart as [state of the project](v2.md#who-owns-what). Then Knowledge as a [service of its own](v2.md#where-this-leads). | Switch Knowledge off: other work goes on, reviews too, and what needs Knowledge waits instead of failing. Restore on a fresh installation. Let a task [ask for a new invariant](v2.md#when-a-task-wants-more-than-it-may), and see it reviewed and in force, or refused. | [Knowledge and context](#knowledge-and-context), [human governance](#human-governance) |
 
 **[Days without a session](#days-without-a-session) are counted all the time,** and hold nothing up.
 
@@ -163,6 +242,8 @@ I made these on 30 December. Denden builds them, and a
 <a name="saying-that-it-does-not-know"></a>
 ### Saying That It Does Not Know
 
+Serves: [human governance](#human-governance), [knowledge and context](#knowledge-and-context).
+
 *I do not know* is a valid result of a task at every stage, first of taking in a request and of
 planning. A task that cannot tell what is meant, or lacks what it needs, says so and says what is
 missing. That is no failure, and never becomes a proposal that is a guess.
@@ -184,6 +265,8 @@ It starts with a request from the box. I sent one without meaning, and Denden ma
 <a name="upkeep"></a>
 ### Upkeep
 
+Serves: [persistent intent](#persistent-intent), [operational reliability](#operational-reliability).
+
 Requests for the pages add up to clutter, and changes add up to a design that no longer fits.
 Cleaning up is normal work, planned and done by Denden. One review looks at both: how well the
 pages hang together, and how well the code still fits the design.
@@ -202,6 +285,8 @@ all change the same pages.
 
 <a name="a-repeatable-development-loop"></a>
 ### A Repeatable Development Loop
+
+Serves: [persistent intent](#persistent-intent).
 
 This first checkpoint is open. I choose the problem and judge the
 result. Fix the dates and ordinary work covered before starting. Take
@@ -235,6 +320,8 @@ over all the duties of a session. Those show in the [days without a session](#da
 
 <a name="what-holds-a-change-up"></a>
 ### What Holds A Change Up
+
+Serves: [resource optimization](#resource-optimization).
 
 Measured on 1 January 2027, on 57 changes that Denden finished and on that day's landings and releases:
 
@@ -276,6 +363,8 @@ To be built, in this order:
 
 <a name="claude-and-codex-are-interchangeable"></a>
 ### Claude And Codex Are Interchangeable
+
+Serves: [computational substrate](#computational-substrate), [resource optimization](#resource-optimization).
 
 The next change should let a writer finish a real program edit when
 one necessary source is missing. Pin a past request that needed another
@@ -414,6 +503,8 @@ decided by the scheduler, [never by a worker](v2.md#falling-back).
 <a name="days-without-a-session"></a>
 ### Days Without A Session
 
+Serves: [persistent intent](#persistent-intent).
+
 How long has no session done anything for Denden, and how many releases came in that time? Denden
 counts this all the time, and shows the current stretch and the longest one on the page that says
 [how it is doing](#my-five-requests). It is a measure, and nothing waits for it. **Seven days with
@@ -462,6 +553,8 @@ The retrospective says whether seven days and five releases were enough.
 <a name="den-stays-reachable"></a>
 ### Den Stays Reachable
 
+Serves: [operational reliability](#operational-reliability).
+
 I lost an answer to a proposal on 29 December 2026 because Den was unavailable when I sent
 it. That fits the upgrade that ran from 01:00:39 to 01:03:08 UTC: the next answer to that
 proposal was recorded at 01:03:36. Den stops at every upgrade, for part of the two to three
@@ -502,13 +595,16 @@ in one of them. In this order:
 <a name="updates-without-a-gap"></a>
 ### Updates Without A Gap
 
+Serves: [operational reliability](#operational-reliability).
+
 These are the pieces of row 5 of [the order](#the-order), each with what would show that it is there. That a
 job for one of them succeeded does not say so. A check is to judge that from evidence, and nobody writes
 here that a piece is done. This branch is the trial: nothing acts on what the check says yet.
 
 - **Kind:** a *development goal* is finished one day and says when it is done. An *operational goal* holds or
   stops holding, and says while what it holds.
-- **Serves** names the goal that the piece belongs to. The rest links to what describes it.
+- **Serves** names the [lasting goal](#what-stays-firm) that the piece belongs to. That it stands here says that it is also a
+  piece of row 5, and so of the way to being bootstrapped. The rest links to what describes it.
 - **Seen** is an observation with its date, and no verdict.
 - A name stays when the words change. A piece that is dropped stays here, with the date and the reason.
 
@@ -519,7 +615,7 @@ Kind: development goal.
 
 Done when: each [kind of worker](design.md#the-workers-secrets) on Den shows a secret of its own, and the server refuses it a task of another kind.
 
-Serves: [updates without a gap](#updates-without-a-gap).
+Serves: [human governance](#human-governance).
 
 <a name="pages-stay-up"></a>
 #### Pages Stay Up
@@ -528,7 +624,7 @@ Kind: operational goal.
 
 Holds while: no update keeps Den's pages away for more than a few seconds, and no answer that I send during one is lost. The aim is [no gap at all](#den-stays-reachable).
 
-Serves: [updates without a gap](#updates-without-a-gap).
+Serves: [operational reliability](#operational-reliability).
 
 Seen: on 31 December 2026 the first update in place kept the pages away for about four seconds.
 
@@ -539,7 +635,7 @@ Kind: operational goal.
 
 Holds while: the [private repository](hosting.md) has a copy of Knowledge that is at most two days old, and the last monthly try to [restore](design.md#den-and-backup) from there succeeded.
 
-Serves: [updates without a gap](#updates-without-a-gap).
+Serves: [operational reliability](#operational-reliability).
 
 Seen: on 31 December 2026 the first copy arrived.
 
@@ -550,7 +646,7 @@ Kind: development goal.
 
 Done when: a program with a version of a contract that [only adds something](design.md#versions-that-only-add) has finished a task on Den that was begun under the older version.
 
-Serves: [updates without a gap](#updates-without-a-gap).
+Serves: [computational substrate](#computational-substrate).
 
 Seen: on 31 December 2026 such a version went out while five requests went on, and all ended well. The old version still finished its own tasks then.
 
@@ -561,7 +657,7 @@ Kind: development goal.
 
 Done when: while a release waits for older work, Den takes a new request, says that it waits, lets the release go first, and then does the request. After a time limit Den goes on without the release and says so. Both have been seen on Den.
 
-Serves: [updates without a gap](#updates-without-a-gap).
+Serves: [operational reliability](#operational-reliability).
 
 <a name="only-what-changed"></a>
 #### Only What Changed Is Released
@@ -570,7 +666,7 @@ Kind: development goal.
 
 Done when: what [the order of steps](#den-stays-reachable) asks as proof of its second point has been seen on Den: a worker is replaced while another works and a page stays open, one that does not fit is refused, and one that does not start is taken back alone.
 
-Serves: [updates without a gap](#updates-without-a-gap).
+Serves: [operational reliability](#operational-reliability).
 
 <a name="second-server"></a>
 #### A Second Server Takes Over
@@ -579,45 +675,20 @@ Kind: development goal.
 
 Done when: what [the order of steps](#den-stays-reachable) asks as proof of its third point has been seen on Den: answers sent all through an upgrade are each recorded once, no page fails, and a new version that does not get ready changes nothing.
 
-Serves: [updates without a gap](#updates-without-a-gap).
+Serves: [operational reliability](#operational-reliability).
 
 <a name="the-first-five-landings"></a>
 ### The First Five Landings
 
-Keep the earlier test as evidence of what one delivery loop could already do.
-Its conditions were as follows.
+Evidence of what one delivery loop could already do: on 28 December 2026 #105, #106, #107, #108, and #111 landed one
+after another with no step by hand. I wanted each for its own sake. Later ones used what earlier ones had shipped,
+#106 and #107 were brought up to a moved base, checked and reviewed again, Denden repaired three of them itself after
+findings, and #106 was asked for in two sentences without naming a file or a test.
 
-- Each is a change that I wanted for its own sake, not a throwaway case.
-- Denden uses the behavior that an earlier one shipped to make a later one.
-- One request is pinned to its base before the preceding counted change lands, so
-  `main` has moved, and a new head is checked and approved.
-- A hand edit, a command run by hand, or a step of a coordinator starts the count
-  again.
-- At least one of the five was repaired by Denden itself, after a failed check or a
-  finding.
-- At least one was asked for in a sentence or two, without naming files or tests, because
-  otherwise somebody else has done the planning.
-
-**Five in a row on 28 December 2026:** #105, #106, #107, #108, and #111 landed one after
-another with no step by hand, and show the list:
-
-- Each repairs or improves something that got in the way that day.
-- #105 told the writer to weigh a way that a request prescribes against its purpose. #108
-  and #111 were written with that rule.
-- #106 and #107 were begun before #105 landed. Both were brought up to it, checked, and
-  reviewed again.
-- Denden repaired #105, #107, and #108 itself after findings.
-- #106 was asked for in two sentences, without naming a file or a test.
-
-**What speaks against it:**
-
-- A session asked for all five. The earlier test required my own requests.
-- They took nine requests. [A list](requests-until-december-30.txt) says what became of
-  the other four.
-- #104, one of those, was ready before #105 landed. A session held it back until the five
-  were through, because landing it by hand between them would have started the count again.
-- #111 is the third try at one wish. After the first two, a session thought of a simpler
-  one, so planning well is still work for a session.
+**What speaks against it:** a session asked for all five, where the test wanted my own requests. They took nine
+requests, and [a list](requests-until-december-30.txt) says what became of the other four. A session held #104 back,
+because landing it by hand would have started the count again. #111 is the third try at one wish, after a session
+thought of a simpler one, so planning well was still work for a session.
 
 | Milestone | Needs | Status |
 | --- | --- | --- |
@@ -718,6 +789,8 @@ Only fixes, and milestones that already run beside this one, go on meanwhile.
 <a name="milestone-0-watch-it-run"></a>
 ### Milestone 0: Watch It Run
 
+Serves: [observability](#observability).
+
 **Goal:** I can watch a task in a browser, on a copy that I rely on.
 
 **Done:** the [v1 retrospective](retrospective-v1.md), the
@@ -758,46 +831,25 @@ and a rehearsed upgrade, and the [pull request rule](design.md#pull-requests) in
 <a name="milestone-1-the-live-world"></a>
 ### Milestone 1: The Live World
 
+Serves: [observability](#observability).
+
 **Goal:** I can inspect every part of Denden in tables, and then in the first
 [world view](v2.md#the-world-view), from recorded state only.
-It needs only the pages and the public API, so it is built beside everything else.
 
-**Steps:**
-
-1. **Done:** [tables](watching.md) of tasks, execution, knowledge, and views, and
-   counts on the overview. They come first because they show everything soonest.
-2. **Done:** a region for each root request, with its tasks inside, distinct shapes
-   and states, and different lines for ownership, inputs, and handoffs.
-3. **Done:** a pulse for each change that was observed, and none for anything else.
-4. **Done:** an inspector: what the selected thing is, what changed when and why, what can
-   end its wait, and links to its page and to the command that answers a question.
-
-5. **Done:** knowledge on the map: the versions that tasks stored, and the tasks whose
-   input names them. What a task reads for itself is not recorded yet.
-6. **Done:** the [retrospective](retrospective-live-world.md) and update.
+**Done:** the [tables](watching.md), the map with its regions, pulses and inspector, knowledge on the map, and the
+[retrospective](retrospective-live-world.md). What a task reads for itself is not recorded yet.
 
 *Still open:* the part of the proof that needs me, following a drift check and then a
 real change on the map at Den. It comes with the first change and holds nothing up.
 
-The overview makes one list call for each root request today, and the map as many.
-It must not get worse.
-
-*Proof:*
-
-- After a drift check, the tables show its tasks, attempts, workers, stored views, and
-  what it wrote to Knowledge. An empty Denden says so in each of them.
-- I follow a drift check, and later a change, through parallel children, a
-  handoff, and a question, answer it, and see the result arrive.
-- Tests replay recorded transitions: retry, postponement, reuse, failure, and
-  cancellation look different. An ended lease goes dark, and so does everything
-  when the server stops.
-- An identical reading moves nothing. Loading, reconnecting, and selecting cause no
-  pulse, and a refresh that shows the same shapes keeps places, selection, and focus.
-- The keyboard reaches everything, every sign has words, and the text pages work
-  without the world.
+*Proof:* I follow a drift check, and later a change, through parallel children, a handoff, and a question, answer it,
+and see the result arrive. Tests hold the rest: each kind of ending looks different, an identical reading moves
+nothing, every sign has words, and the text pages work without the world.
 
 <a name="milestone-2-write-check-fix"></a>
 ### Milestone 2: Write, Check, Fix
+
+Serves: [computational substrate](#computational-substrate).
 
 **Goal:** from my request, Denden reaches a head that passes every check, and
 fixes its own failures.
@@ -883,6 +935,8 @@ The coordinator covers reviews and landings outside the
 <a name="milestone-3-first-review"></a>
 ### Milestone 3: First Review
 
+Serves: [persistent intent](#persistent-intent).
+
 **Goal:** Denden [reviews one head once](v2.md#the-first-round), beside the reviews
 by hand, and then joins the loop. It is built beside milestone 2.
 
@@ -922,6 +976,8 @@ limit on a real large change:
 
 <a name="milestone-4-a-ready-pull-request"></a>
 ### Milestone 4: A Ready Pull Request
+
+Serves: [persistent intent](#persistent-intent).
 
 **Goal:** Denden goes from my request, or from a pull request made by hand, to one
 that is [ready](v2.md#ready) for my decision.
@@ -997,6 +1053,8 @@ Codex](design.md#first-model-provider), which stops at a ceiling of the plan.
 
 <a name="milestone-5-my-approval-and-landing"></a>
 ### Milestone 5: My Approval, And Landing
+
+Serves: [human governance](#human-governance).
 
 **Goal:** I sign with a passkey, what I signed can be checked anywhere, and Denden lands
 even a change that [only I may decide](v2.md#settling-a-decision), but only with that.
@@ -1123,6 +1181,8 @@ really end is my decision. An ordinary change lands without one already, so it c
 <a name="milestone-6-reports-backups-and-rules"></a>
 ### Milestone 6: Reports, Backups, And Rules
 
+Serves: [operational reliability](#operational-reliability), [observability](#observability), [human governance](#human-governance).
+
 **Goal:** I can see what happened, losing the machine loses at most a day, and all
 my projects share their rules. The three parts do not depend on each other.
 
@@ -1180,6 +1240,8 @@ check took 51 percent of their time, writing and repairs 30, waiting for a worke
 <a name="v3-several-changes-at-once"></a>
 ### V3: Several Changes At Once
 
+Serves: [computational substrate](#computational-substrate), [resource optimization](#resource-optimization).
+
 - **Needs:** V2. Named callers with separate permissions, timers and notifications,
   budgets across requests, caps on children, limits per contract, and priorities. A
   landing queue, which checks several approved changes together and says which one broke
@@ -1190,6 +1252,8 @@ check took 51 percent of their time, writing and repairs 30, waiting for a worke
 
 <a name="v4-attention"></a>
 ### V4: Attention
+
+Serves: [human governance](#human-governance), [observability](#observability).
 
 One place that shows every project, where I can act and not only look: overview,
 tasks, questions, world, and Knowledge under one banner, with a general input box
@@ -1206,6 +1270,8 @@ and gives no right to act.
 
 <a name="v5-improvement"></a>
 ### V5: Improvement
+
+Serves: [persistent intent](#persistent-intent), [resource optimization](#resource-optimization).
 
 Denden reviews its own work in the background, with a small budget, and proposes
 changes as experiments that can be undone. Rules, limits, and approvals stay mine.
