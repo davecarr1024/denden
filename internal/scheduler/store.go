@@ -203,9 +203,10 @@ func lockSpending(ctx context.Context, tx pgx.Tx, root string, since time.Time) 
 
 // committedSince adds up what counts against the budget of the month that began
 // at since, in every tree but one. A row that did not change since then and is
-// not running holds nothing that counts.
+// not running holds nothing that counts. That is in the records themselves, so their
+// pieces are not read.
 func committedSince(ctx context.Context, tx pgx.Tx, but string, since time.Time) (int64, error) {
-	tasks, err := loadTasks(ctx, tx, "WHERE root <> $1 AND (changed_at >= $2 OR state = $3)",
+	tasks, err := loadRecords[taskv1.Task](ctx, tx, "SELECT record FROM tasks WHERE root <> $1 AND (changed_at >= $2 OR state = $3)",
 		but, since, int32(taskv1.State_STATE_RUNNING))
 	if err != nil {
 		return 0, fmt.Errorf("add up the month's spending: %w", err)
