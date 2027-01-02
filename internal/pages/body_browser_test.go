@@ -26,12 +26,13 @@ import (
 )
 
 const (
-	// nothingOnAnother is JavaScript for whether no request lies on the body of
-	// the project, and none on another, as they are arranged.
+	// nothingOnAnother is JavaScript for whether no request lies on the center or
+	// a bubble, and none on another, as they are arranged.
 	nothingOnAnother = `(() => {
 		const all = scene.regions.map(({root}) => ({...arranged.centres.get(root), ...arranged.radii.get(root)}));
-		const {x, y, r} = arranged.core;
-		all.push({x, y, rx: r, ry: r, round: true});
+		const {x, y, r, bubbles} = arranged.core;
+		all.push({x, y, rx: .26 * r, ry: .26 * r, round: true},
+			...bubbles.map((b) => ({x: b.x, y: b.y, rx: b.width / 2, ry: b.height / 2})));
 		return all.every((a, i) => all.slice(i + 1).every((b) => a.round && b.round
 			? Math.hypot(a.x - b.x, a.y - b.y) >= a.rx + b.rx
 			: Math.abs(a.x - b.x) >= a.rx + b.rx || Math.abs(a.y - b.y) >= a.ry + b.ry));
@@ -42,20 +43,19 @@ const (
 		return [box.x + box.width / 2, box.y + box.height / 2];
 	})()`
 	// stemsFromBranches is JavaScript for whether a request chosen from a row has
-	// a stem that begins at the edge of the end of its branch, drawn below all
-	// ends, branches and the center, and one by hand has none.
+	// a stem that begins in the middle of the bubble of its branch, drawn below all
+	// bubbles, branches and the center, and one by hand has none.
 	stemsFromBranches = `(() => {
 		const ends = [...document.querySelectorAll(".core .end")];
 		const stem = (id) => document.querySelector('.core .stem[data-of="' + id + '"]');
-		const below = (node) => [...document.querySelectorAll(".core :is(.branch, circle, text)")]
+		const below = (node) => [...document.querySelectorAll(".core :is(.branch, rect, circle)")]
 			.every((other) => node.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
 		return ends.length === 7 && !stem("job-0") && [1, 2].every((row) => {
 			const path = stem("next-" + row + "-change");
 			if (!path) return false;
 			const [x, y] = path.getAttribute("d").slice(1).split("Q")[0].split(" ").map(Number);
-			const end = ends[row - 1];
-			const far = Math.hypot(x - end.getAttribute("cx"), y - end.getAttribute("cy"));
-			return Math.abs(far - end.getAttribute("r")) < .1 && below(path);
+			const end = ends[row - 1].getBBox();
+			return Math.hypot(x - end.x - end.width / 2, y - end.y - end.height / 2) < .1 && below(path);
 		});
 	})()`
 	// panelHas is JavaScript for whether the open panel has this heading.
@@ -64,10 +64,10 @@ const (
 	// why are seen above the body, apart from it.
 	idleAboveTheBody = `(() => {
 		const words = document.querySelector(".map .idle");
-		const circles = [...document.querySelectorAll(".core circle")];
-		if (!words?.checkVisibility() || !words.innerText.includes("Nothing running") || circles.length !== 8) return false;
+		const shapes = [...document.querySelectorAll(".core .end, .core .goal")];
+		if (!words?.checkVisibility() || !words.innerText.includes("Nothing running") || shapes.length !== 8) return false;
 		const box = words.getBoundingClientRect();
-		return box.height > 20 && box.top >= 0 && circles.every((c) => {
+		return box.height > 20 && box.top >= 0 && shapes.every((c) => {
 			const at = c.getBoundingClientRect();
 			return at.width > 0 && at.top >= box.bottom && at.bottom <= innerHeight;
 		});
@@ -169,36 +169,51 @@ var orderTitles = []string{
 	"Updates without a gap", "Planning", "One owner for each kind of state",
 }
 
-// titlesSeen is JavaScript for whether each end has the whole of its title
-// beside it, seen in the window, large enough to read, and on no request, end,
-// other title or word that nothing runs.
+// titlesSeen is JavaScript for whether each row has the whole of its title in
+// its own bubble, seen in the window and large enough to read, with no bubble on
+// a request, another bubble, the center or the word that nothing runs, and no
+// number drawn.
 func titlesSeen() string {
 	return `(() => {
 		const want = ["` + strings.Join(orderTitles, `", "`) + `"];
 		const box = (n) => n.getBoundingClientRect();
 		const apart = (a, b) => a.right <= b.left + .5 || b.right <= a.left + .5 || a.bottom <= b.top + .5 || b.bottom <= a.top + .5;
+		const within = (a, b) => a.left >= b.left - .5 && a.right <= b.right + .5 && a.top >= b.top - .5 && a.bottom <= b.bottom + .5;
 		const shown = [...document.querySelectorAll(".branches a[data-number] .title")];
-		const others = [...document.querySelectorAll(".core .end, .core .goal, .outlines path:not(.gone), .map .idle")].map(box);
+		const bubbles = [...document.querySelectorAll(".core .end")].map(box);
+		const others = [...document.querySelectorAll(".core .goal, .outlines path:not(.gone), .map .idle")].map(box);
 		const view = box(document.querySelector(".viewport"));
-		return shown.length === want.length && shown.every((title, i) => {
-			const a = box(title);
-			return title.textContent === want[i] && title.checkVisibility({opacityProperty: true}) &&
-				a.left >= Math.max(0, view.left) && a.right <= Math.min(innerWidth, view.right) &&
-				a.top >= Math.max(0, view.top) && a.bottom <= Math.min(innerHeight, view.bottom) &&
-				parseFloat(getComputedStyle(title).fontSize) * a.width / title.offsetWidth >= 10.45 &&
-				others.every((b) => apart(a, b)) && shown.slice(i + 1).every((other) => apart(a, box(other)));
-		});
+		const inWindow = {left: Math.max(0, view.left), right: Math.min(innerWidth, view.right),
+			top: Math.max(0, view.top), bottom: Math.min(innerHeight, view.bottom)};
+		return !document.querySelector(".core text") && shown.length === want.length && bubbles.length === want.length &&
+			shown.every((title, i) => title.textContent === want[i] && title.checkVisibility({opacityProperty: true}) &&
+				within(box(title), bubbles[i]) && within(bubbles[i], inWindow) &&
+				parseFloat(getComputedStyle(title).fontSize) * box(title).width / title.offsetWidth >= 10.45 &&
+				others.every((b) => apart(bubbles[i], b)) && bubbles.slice(i + 1).every((b) => apart(bubbles[i], b)));
 	})()`
 }
 
-func TestEachEndHasItsTitleBesideItOnAPhone(t *testing.T) {
+// bubblesStayFarOut is JavaScript for whether the words are gone, and all
+// bubbles are seen without a number, within the outline of the project.
+const bubblesStayFarOut = `[...document.querySelectorAll(".branches .title")]` +
+	`.every((n) => getComputedStyle(n).opacity === "0") && !document.querySelector(".core text") && (() => {
+		const outline = document.querySelector(".project path");
+		const bubbles = [...document.querySelectorAll(".core .end")];
+		return bubbles.length === 7 && bubbles.every((bubble) => {
+			const {x, y, width, height} = bubble.getBBox();
+			return bubble.checkVisibility({opacityProperty: true}) && [x + 1, x + width - 1].every((atX) =>
+				[y + 1, y + height - 1].every((atY) => outline.isPointInFill(new DOMPoint(atX, atY))));
+		});
+	})()`
+
+func TestEachRowHasItsTitleInItsBubbleOnAPhone(t *testing.T) {
 	t.Parallel()
 	for _, requests := range []int{0, 5, 11} {
 		titlesStand(t, requests, true)
 	}
 }
 
-func TestEachEndHasItsTitleBesideItOnADesktop(t *testing.T) {
+func TestEachRowHasItsTitleInItsBubbleOnADesktop(t *testing.T) {
 	t.Parallel()
 	for _, requests := range []int{0, 5, 11} {
 		titlesStand(t, requests, false)
@@ -206,7 +221,7 @@ func TestEachEndHasItsTitleBesideItOnADesktop(t *testing.T) {
 }
 
 // titlesStand reads the titles among so many requests, sees them go farther
-// out, and opens a row by its title.
+// out, and opens a row by the edge of its bubble.
 func titlesStand(t *testing.T, requests int, touch bool) {
 	t.Helper()
 	url, arrived := worldWithRows(t, orderTitles, requests)
@@ -222,24 +237,25 @@ func titlesStand(t *testing.T, requests int, touch bool) {
 	w.Wait(seen + ` && !document.querySelector(".to-plan")`)
 
 	w.Press("-")
-	w.Wait(farthestOut + ` && [...document.querySelectorAll(".branches .title")]` +
-		`.every((n) => getComputedStyle(n).opacity === "0") && [...document.querySelectorAll(".core text")]` +
-		`.filter((n) => n.checkVisibility({opacityProperty: true})).length === 7`)
+	w.Wait(farthestOut + ` && ` + bubblesStayFarOut)
 	w.Press("+")
 	w.Wait(`!document.querySelector(".canvas.farther") && ` + seen)
 
-	title := w.Middle(`.branches a[data-number="3"] .title`)
+	edge := browser.Eval[browser.Point](w.Tab, `(() => {
+		const box = document.querySelector('.core .end[data-plan="plan:3"]').getBoundingClientRect();
+		return {X: box.left + 3, Y: box.y + box.height / 2};
+	})()`)
 	if touch {
-		w.Tap(title)
+		w.Tap(edge)
 	} else {
-		w.Click(title)
+		w.Click(edge)
 	}
 	w.Wait(panelHas + `"3. My stop" && location.hash === "#plan:3"`)
 }
 
 // On a phone held sideways, a long reason why nothing runs has all the room down
-// to the titles and the body, and lies on neither.
-func TestTheWordsThatNothingRunsReachDownToTheTitles(t *testing.T) {
+// to the bubbles and the center, and lies on neither.
+func TestTheWordsThatNothingRunsReachDownToTheBubbles(t *testing.T) {
 	t.Parallel()
 	url, _ := worldWithRows(t, orderTitles, 0)
 	w := watch(t, url)
@@ -247,45 +263,35 @@ func TestTheWordsThatNothingRunsReachDownToTheTitles(t *testing.T) {
 	w.Wait(`document.querySelectorAll(".branches .title").length === 7 && (() => {
 		const words = document.querySelector(".map .idle");
 		if (words.textContent.length < 1000) words.append("and why ".repeat(200));
-		const tops = [...document.querySelectorAll(".branches .title, .core circle")]
+		const tops = [...document.querySelectorAll(".core .end, .core .goal")]
 			.map((n) => n.getBoundingClientRect().top);
 		const room = Math.min(...tops) - words.getBoundingClientRect().bottom;
 		return room >= 0 && room < 16;
 	})() && ` + rested)
 }
 
-func TestALongTitleIsCutAndMovesNothingElse(t *testing.T) {
+func TestALongTitleIsCutInsideItsBubble(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("word ", 39) + "words" // 200 characters.
 	titles := append([]string{long}, orderTitles[1:]...)
-	// Where the body, its ends and the other titles are.
-	const others = `JSON.stringify([...document.querySelectorAll(` +
-		`".core .goal, .core .end, .branches a:not([data-number='1']) .title")].map((n) => {
-			const box = n.getBoundingClientRect();
-			return [box.x, box.y, box.width, box.height].map(Math.round);
-		}))`
 	for _, touch := range []bool{true, false} {
-		look := func(titles []string, first string) string {
-			url, _ := worldWithRows(t, titles, 0)
-			w := watch(t, url)
-			if touch {
-				w.Phone(390, 844)
-			} else {
-				w.Resize(1440, 900)
-			}
-			w.Wait(`document.querySelectorAll(".branches .title").length === 7 && (() => {
-				const link = document.querySelector('.branches a[data-number="1"]');
-				const title = link.querySelector(".title");
-				return ` + first + `;
-			})() && ` + rested)
-			return browser.Eval[string](w.Tab, others)
+		url, _ := worldWithRows(t, titles, 0)
+		w := watch(t, url)
+		if touch {
+			w.Phone(390, 844)
+		} else {
+			w.Resize(1440, 900)
 		}
-		short := look(orderTitles, `title.textContent === "What is in review"`)
-		cut := look(titles, `title.textContent.endsWith("word…") && link.getAttribute("aria-label") === "`+long+`" &&
-			title.offsetHeight <= 3 * 1.2 * parseFloat(getComputedStyle(title).fontSize) + 1`)
-		if cut != short {
-			t.Errorf("with touch %t, beside a long title the others are at %s, and else at %s", touch, cut, short)
-		}
+		w.Wait(`document.querySelectorAll(".branches .title").length === 7 && (() => {
+			const link = document.querySelector('.branches a[data-number="1"]');
+			const title = link.querySelector(".title");
+			const words = title.getBoundingClientRect();
+			const bubble = document.querySelector('.core .end[data-plan="plan:1"]').getBoundingClientRect();
+			return title.textContent.endsWith("word…") && link.getAttribute("aria-label") === "` + long + `" &&
+				title.offsetHeight <= 3 * 1.2 * parseFloat(getComputedStyle(title).fontSize) + 1 &&
+				words.left >= bubble.left && words.right <= bubble.right &&
+				words.top >= bubble.top && words.bottom <= bubble.bottom;
+		})() && ` + rested)
 	}
 }
 

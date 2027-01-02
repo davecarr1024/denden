@@ -373,24 +373,24 @@ Code: `internal/pages/static/world.js`, `internal/pages/static/world.css`.
   The map is arranged again when shapes or its room change. A shape stays near where it was where it
   can. Moving is no pulse. Reloading arranges the map anew.
   **The project itself stands in the middle,** where the reader may see the plan: a goal, and a
-  branch to a numbered end for each row of the order, tinted where something is under way, and
-  dashed where the table that says so cannot be read or lacks the row. No request lies on it. One
-  that Denden chose from a row starts on that side, with a stem from the edge of its end. With
+  branch to a bubble for each row of the order, tinted where something is under way, and
+  dashed where the table that says so cannot be read or lacks the row. No request lies on the goal
+  or a bubble. One that Denden chose from a row starts on that side, with a stem from its bubble. With
   nothing running, the body stays, and why nothing runs stands above it, out of the way while the
   map is looked at closer. Without the plan the map is as if there were no body. A request that has
   ended and finds no room around the body leaves the map at once, unless something of it is
   selected.
-  **Each end has the title of its row beside it,** outward of the body, in at most three lines, cut
-  after a whole word. It has 12 pixels on the screen, 14 in a wide window, and at least 10.5 where the
-  map is drawn smaller. No request, end or other title lies under it, and one with no room at all
-  leaves its end the number. A tap on it is a tap on the end. Farther out the titles fade first.
-  **The center and each end open in the inspector's panel.** An end shows its row and the requests
+  **Each bubble holds the title of its row,** in at most three lines, cut after a whole word. It
+  has 12 pixels on the screen, 14 in a wide window, and at least 10.5 where the map is drawn
+  smaller; no number is drawn. Where there is no room, bubbles take fewer lines. The whole bubble
+  is its link. Farther out the titles fade first, and the bubbles stay, within the project's outline.
+  **The center and each bubble open in the inspector's panel.** A bubble shows its row and the requests
   that are not over and were chosen for it, each leading to its place on the map. The center shows
   the goal in the words of the roadmap, how many requests are not over, how many of those have no
   recorded place in the plan, and a link to the map of the plan. The panel of a task says which row
   its request was chosen for, or that none is recorded. The address names what is open. From
   farther out, a tap on the body opens the center and the map stays there. Without scripts, the
-  center and the ends lead to the map of the plan, an end to its row.
+  center and the bubbles lead to the map of the plan, a bubble to its row.
 
 Code: `internal/pages/body.go`, `internal/pages/world.html`, `internal/pages/static/world.js`, `internal/pages/static/world.css`.
 
