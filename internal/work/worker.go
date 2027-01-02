@@ -157,6 +157,9 @@ func (w *Worker) Run(ctx context.Context) {
 	defer end()
 	var running sync.WaitGroup
 	defer running.Wait()
+	// awaited is what the log last said that claims wait for, and wait how long
+	// the next failed one is left.
+	awaited, wait := "", w.Poll
 	for {
 		select {
 		case <-ctx.Done():
@@ -171,12 +174,28 @@ func (w *Worker) Run(ctx context.Context) {
 		// A stop does not interrupt a claim, because the scheduler may already
 		// have started the attempt.
 		claimed, err := w.Tasks.Claim(attempts, connect.NewRequest(&taskv1.ClaimRequest{Worker: w.Name, Offers: w.offers, Registrations: w.registrations}))
-		if err != nil || claimed.Msg.Task == nil {
+		if err != nil {
 			<-w.slots
-			if err != nil {
-				w.Log.WarnContext(ctx, "claim failed", "error", err)
+			now := "Denden's server to answer"
+			if !transient(err) {
+				now = "Denden's server to accept a claim"
 			}
-			_ = sleep(ctx, w.Poll) // The loop looks at ctx next.
+			// The text of the error can name an address, so only its code is logged.
+			if now != awaited && ctx.Err() == nil {
+				w.Log.WarnContext(ctx, "claim failed", "waiting_for", now, "code", connect.CodeOf(err).String())
+				awaited = now
+			}
+			_ = sleep(ctx, wait) // The loop looks at ctx next.
+			wait = min(2*wait, longestPause)
+			continue
+		}
+		if awaited != "" {
+			w.Log.InfoContext(ctx, "claims work again")
+			awaited, wait = "", w.Poll
+		}
+		if claimed.Msg.Task == nil {
+			<-w.slots
+			_ = sleep(ctx, w.Poll)
 			continue
 		}
 		running.Go(func() { w.attempt(attempts, claimed.Msg, asked) })
