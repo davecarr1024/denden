@@ -174,7 +174,7 @@ var floor = []struct {
 	}},
 	{Need{Owner, "GitHub's check is made of it"}, []string{
 		".github/", ".golangci.yml", "Makefile", "buf.gen.yaml", "buf.yaml", "compose.test.yaml", "internal/contract/published_test.go",
-		"internal/contract/shape.go", "internal/contract/shapes_test.go", "internal/testkit/", "scripts/check.sh", "scripts/cluster-test.sh",
+		"internal/contract/lines.go", "internal/contract/shape.go", "internal/contract/shapes_test.go", "internal/testkit/", "scripts/check.sh", "scripts/cluster-test.sh",
 		"scripts/coverage-exceptions.txt", "scripts/coverage.sh", "scripts/install-tools.sh", "scripts/lib.sh", "scripts/lint.sh",
 		"scripts/production-packages.sh", "scripts/quick.sh", "scripts/test.sh", "tools/",
 	}},
