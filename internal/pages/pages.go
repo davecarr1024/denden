@@ -83,13 +83,14 @@ func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
-	p := pages{API: api, command: command, instance: instance, log: log, documents: &documentCache{last: map[string]projectDocument{}}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*helpKept{}, requests: map[string]laterLanding{}}, ends: &lostCache{kept: map[string]lostKept{}}, learning: &learnedCache{busy: make(chan struct{}, 1), lines: map[int32][]learnedLine{}, left: map[int32]bool{}, held: map[int32]*edition{}}, taught: &lessonCache{first: map[string]time.Time{}, read: map[string]*changev1.Lesson{}, ended: map[lessonKey]lessonRequest{}}}
+	p := pages{API: api, command: command, instance: instance, log: log, documents: &documentCache{last: map[string]projectDocument{}}, judged: &judgedCache{}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*helpKept{}, requests: map[string]laterLanding{}}, ends: &lostCache{kept: map[string]lostKept{}}, learning: &learnedCache{busy: make(chan struct{}, 1), lines: map[int32][]learnedLine{}, left: map[int32]bool{}, held: map[int32]*edition{}}, taught: &lessonCache{first: map[string]time.Time{}, read: map[string]*changev1.Lesson{}, ended: map[lessonKey]lessonRequest{}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.show("task", p.world))
 	mux.HandleFunc("GET /overview", p.show("page", p.overview))
 	mux.HandleFunc("GET /for-you", p.show("page", p.forYou))
 	mux.HandleFunc("GET /decision", p.show("decision", p.decision))
 	mux.HandleFunc("GET /passkey", p.show("page", p.passkey))
+	mux.HandleFunc("GET /project", p.show("page", p.project))
 	mux.HandleFunc("GET /bootstrap", p.show("page", p.bootstrap))
 	mux.HandleFunc("GET /plan", oldPlan)
 	mux.HandleFunc("GET /changes", p.show("page", p.changes))
@@ -130,6 +131,7 @@ type pages struct {
 	instance  string
 	log       *slog.Logger
 	documents *documentCache
+	judged    *judgedCache
 	help      *helpCache
 	ends      *lostCache
 	learning  *learnedCache
