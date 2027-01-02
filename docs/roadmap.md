@@ -252,14 +252,13 @@ plans come next, so development can become about three times faster, and not ten
 To be built, in this order:
 
 1. **Quick feedback, which loosens nothing.** A program writes the lists of contract versions that a model can't
-   compute. A *quick check* on GitHub compiles, lints and runs the tests nearest to the change. A head that fails it is
-   repaired before anybody pays for a review. One that passes is reviewed, and repaired once for all findings, before the
-   full check. That one stays the only gate to `main`, and the last version is still reviewed.
-   - *Proof:* the quick check takes under 3 minutes at the median and finds most of what the full one would. On the next
-     30 changes the full check runs at most twice at the mean, and the time to a finished change falls.
-   - *So far:* the workflow and `scripts/quick.sh` are there, and Denden doesn't use them yet. On five changes that
-     had failed the full check, it found the failures of all four whose failure it can see, and the fifth was one of
-     coverage. In the last trial the slowest part took 139 to 149 seconds on three of them. The full check takes about six minutes.
+   compute (#703). The check tells a failure as soon as it can no longer pass, and its tests are spread over more
+   machines. It stays the only gate to `main`. A quick check before the review, with a workflow and a task of its own,
+   was built and measured first. It answered in under 3 minutes, but the change would then wait for the full check as
+   well. By the figures above that saves no more than telling a failure early does, and costs a contract and another
+   order of steps. So it was taken out again.
+   - *Proof:* a failed check is told in under 4 minutes at the median, where it took 5.5, and the time to a finished
+     change falls over the next 30 changes.
 2. **Denden lands finished changes together.** It joins those that fit without a conflict, has the result checked once,
    and moves `main` to exactly that. Each keeps its review. A join that fails is split until the change at fault is found,
    and that one goes back to be repaired. What only I may approve still waits for me.

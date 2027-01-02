@@ -71,6 +71,56 @@ func TestAFailedCheckSaysWhy(t *testing.T) {
 	}
 }
 
+func TestACheckThatCanNoLongerPassFailsBeforeItEnds(t *testing.T) {
+	lint := githubtest.Job{Name: "cluster-test", Conclusion: "success"}
+	longest := githubtest.Job{Name: "home-test"}
+	broken := githubtest.Job{Name: "test", Conclusion: "failure", FailedStep: "Run scripts/test.sh", Log: "--- FAIL: TestA\n"}
+	network := githubtest.Job{Name: "test", Conclusion: "failure", FailedStep: "Run actions/checkout@v7", Log: "network"}
+	skipped := githubtest.Job{Name: "coverage", Conclusion: "skipped"}
+	tests := map[string]struct {
+		jobs []githubtest.Job
+		want string
+	}{
+		"nothing failed":                 {[]githubtest.Job{lint, longest}, ""},
+		"other tests still run":          {[]githubtest.Job{broken, {Name: "cluster-test"}, longest}, ""},
+		"only the longest still run":     {[]githubtest.Job{lint, broken, longest, skipped}, "job \"test\" ended with failure:\n--- FAIL: TestA\n\n"},
+		"a job that judged nothing":      {[]githubtest.Job{lint, network, longest, skipped}, ""},
+		"a job that somebody called off": {[]githubtest.Job{{Name: "test", Conclusion: "cancelled"}, longest, skipped}, ""},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			hub, look := checked(t)
+			hub.Progress("presubmit/denden-"+hub.Base, test.jobs...)
+
+			verdict := look()
+
+			if (verdict != nil) != (test.want != "") || verdict != nil && (verdict.Passed || verdict.Log != test.want || verdict.URL == "") {
+				t.Fatalf("got %+v, want the log %q", verdict, test.want)
+			}
+			if runs := hub.Runs(); len(runs) != 1 {
+				t.Fatalf("a run was started beside the one that goes on: %v", runs)
+			}
+		})
+	}
+}
+
+// Its verdict is known already, and the same run cannot be asked for twice.
+func TestAFailedRunEndsBeforeItIsRunOnceMore(t *testing.T) {
+	hub, look := checked(t)
+	jobs := []githubtest.Job{{Name: "test", Conclusion: "failure", FailedStep: "Run scripts/test.sh", Log: "chance"}, {Name: "coverage", Conclusion: "skipped"}}
+	first := "presubmit/denden-" + hub.Base
+	hub.Progress(first, jobs...)
+	failed := look().URL
+
+	if verdict, err := publish.Check(checking(t), hub.Client(), hub.Base, failed, time.Now()); verdict != nil || err != nil || len(hub.Runs()) != 1 {
+		t.Fatalf("got %+v, %v and runs %v while it goes on", verdict, err, hub.Runs())
+	}
+	hub.Finish(first, "failure", jobs...)
+	if verdict, err := publish.Check(checking(t), hub.Client(), hub.Base, failed, time.Now()); verdict != nil || err != nil || len(hub.Runs()) != 2 {
+		t.Fatalf("got %+v, %v and runs %v after it ended", verdict, err, hub.Runs())
+	}
+}
+
 func TestALongLogKeepsItsEnd(t *testing.T) {
 	hub, look := checked(t)
 	long := strings.Repeat("a line of the log\n", 10000) + "the end\n"

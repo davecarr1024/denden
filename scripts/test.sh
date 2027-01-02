@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # Runs the unit, database, and browser tests against a throwaway PostgreSQL and
-# Chrome. "scripts/test.sh pages" and "scripts/test.sh publish" run only that package,
-# because they take longest, and "scripts/test.sh others" the rest.
+# Chrome. "scripts/test.sh pages", "publish" and "ask" run only that package, because
+# they take longest, and "scripts/test.sh others" the rest.
 # "scripts/test.sh compile" runs none and only leaves Go what it compiled.
-# scripts/quick.sh spreads more: "scripts/test.sh ask 1/3" runs every third test of that
-# package, and "scripts/test.sh rest 1/2" every second package that it doesn't spread.
+# A share says more: "scripts/test.sh pages 1/2" runs every second test of that package,
+# and "scripts/test.sh others 1/2" every second one of the other packages.
 part="${1:-all}"
 share="${2:-1/1}"
-case "$part" in all | pages | publish | ask | develop | others | rest | compile) ;;
-*) echo "say pages, publish, ask, develop, others, rest, compile, or nothing" >&2 && exit 2 ;; esac
+case "$part" in all | pages | publish | ask | others | compile) ;;
+*) echo "say pages, publish, ask, others, compile, or nothing" >&2 && exit 2 ;; esac
 [[ "$share" =~ ^([1-9])/([1-9])$ && "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ]] ||
   { echo "say which share to run, such as 1/3" >&2 && exit 2; }
+own="${share%/*}" shares="${share#*/}"
 # Keeps the lines of this share.
-own_share() { awk -v i="${share%/*}" -v n="${share#*/}" 'NR % n == i % n'; }
+own_share() { awk -v i="$own" -v n="$shares" 'NR % n == i % n'; }
 source "$(dirname "$0")/lib.sh"
 lock_checkout
 
@@ -64,23 +65,24 @@ done
 # the others. The coverage gate still notices a package that no test loads.
 list="$(go list -tags integration \
   -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./...)"
-slow='/internal/(pages|publish)$'
+slow='/internal/(pages|publish|ask)$'
 case "$part" in
-pages | publish | ask | develop)
+pages | publish | ask)
   list="$(grep "/internal/$part\$" <<<"$list")"
   # These mostly wait for Chrome and Git, so more run at once than the machine has
   # processors. The others don't: their packages already run side by side, and with
   # this some waited too long for an answer.
   tests+=(-parallel 8)
-  if [ "$share" != 1/1 ]; then
-    # In the order of the files, because the tests of one file take about as long as each other.
-    names="$(grep -hoE '^func (Test|Example|Fuzz)[A-Za-z0-9_]*' "internal/$part"/*_test.go |
-      cut -d' ' -f2 | grep -vx TestMain | own_share | paste -sd'|')"
-    tests+=(-run "^($names)\$")
+  # In the order of the files, because the tests of one file take about as long as each other.
+  names() { grep -hoE '^func (Test|Example|Fuzz)[A-Za-z0-9_]*' "internal/$part"/*_test.go | cut -d' ' -f2; }
+  if [ "$own" -lt "$shares" ]; then
+    tests+=(-run "^($(names | own_share | paste -sd'|'))\$")
+  elif [ "$shares" -gt 1 ]; then
+    # The last share runs whatever no other one names, so that no test is left out.
+    tests+=(-skip "^($(names | awk -v n="$shares" 'NR % n' | paste -sd'|'))\$")
   fi
   ;;
-rest) list="$(grep -vE '/internal/(pages|publish|ask|develop)$' <<<"$list" | own_share)" ;;
-others) list="$(grep -vE "$slow" <<<"$list")" ;;
+others) list="$(grep -vE "$slow" <<<"$list" | own_share)" ;;
 esac
 mapfile -t tested <<<"$list"
 

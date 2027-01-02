@@ -75,6 +75,32 @@ func failedRun(ctx context.Context, hub github.Client, runs []github.Run) (strin
 	return "", nil
 }
 
+// failedOn is the verdict of a run that failed on the change, in these jobs.
+func failedOn(ctx context.Context, hub github.Client, run github.Run, broken []github.Job) (*Verdict, error) {
+	log, err := failureLog(ctx, hub, run, broken)
+	if err != nil {
+		return nil, err
+	}
+	return &Verdict{Log: log, URL: run.URL}, nil
+}
+
+// failsAlready returns the verdict of a run that goes on although it can no longer
+// pass. GitHub skips a job as soon as all jobs that it needs have ended and one of
+// them failed. So the tests of packages and lint have said all that they will, and
+// only the longest tests still run. A repair need not wait for those.
+func failsAlready(ctx context.Context, hub github.Client, run github.Run) (*Verdict, error) {
+	jobs, err := hub.Jobs(ctx, run.ID)
+	if err != nil || !slices.ContainsFunc(jobs, func(job github.Job) bool { return job.Conclusion == "skipped" }) {
+		return nil, err
+	}
+	// Those that still run have no conclusion, and a cancelled one judged nothing.
+	broken := slices.DeleteFunc(jobs, func(job github.Job) bool { return job.Conclusion != "failure" })
+	if len(broken) == 0 || outside(broken) {
+		return nil, nil
+	}
+	return failedOn(ctx, hub, run, broken)
+}
+
 // Check looks once at the check of a head that is on its first check branch. It
 // returns nothing while there is no verdict yet. A run that ended without
 // judging the change, such as a cancelled one, is started again a bounded number
@@ -119,10 +145,13 @@ func Check(ctx context.Context, hub github.Client, commit, failed string, now ti
 		}
 		return nil, ErrNoRun
 	}
-	if runs[at].Status != "completed" {
-		return nil, nil
-	}
 	run := runs[at]
+	if run.Status != "completed" {
+		if run.URL == failed {
+			return nil, nil // It can be run once more only when it has ended.
+		}
+		return failsAlready(ctx, hub, run)
+	}
 	// Once the next branch exists, its run is the newest, so this starts only one.
 	if run.URL == failed && try < checks {
 		return nil, hub.CreateBranch(ctx, checkRef(commit, try+1), commit)
@@ -136,9 +165,5 @@ func Check(ctx context.Context, hub github.Client, commit, failed string, now ti
 	if (run.Conclusion != "failure" || outside(broken)) && try < checks {
 		return nil, hub.CreateBranch(ctx, checkRef(commit, try+1), commit)
 	}
-	log, err := failureLog(ctx, hub, run, broken)
-	if err != nil {
-		return nil, err
-	}
-	return &Verdict{Log: log, URL: run.URL}, nil
+	return failedOn(ctx, hub, run, broken)
 }

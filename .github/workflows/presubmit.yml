@@ -13,12 +13,20 @@ permissions:
   contents: read
 
 jobs:
-  # Each of the packages that take longest runs on a machine of its own.
+  # The packages that take longest run on machines of their own, and the two longest on two.
   test:
+    name: test (${{ matrix.part }})
     strategy:
       fail-fast: false
       matrix:
-        part: [pages, publish, others]
+        include:
+          - {part: pages 1/2, name: pages-1}
+          - {part: pages 2/2, name: pages-2}
+          - {part: publish 1/2, name: publish-1}
+          - {part: publish 2/2, name: publish-2}
+          - {part: ask, name: ask}
+          - {part: others 1/2, name: others-1}
+          - {part: others 2/2, name: others-2}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -31,7 +39,7 @@ jobs:
       - run: scripts/test.sh ${{ matrix.part }}
       - uses: actions/upload-artifact@v7
         with:
-          name: coverage-test-${{ matrix.part }}
+          name: coverage-test-${{ matrix.name }}
           path: coverage/test
 
   # Lint has no machine of its own, because only so many run at once for all checks.

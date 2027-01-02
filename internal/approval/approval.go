@@ -176,7 +176,7 @@ var floor = []struct {
 		".github/", ".golangci.yml", "Makefile", "buf.gen.yaml", "buf.yaml", "compose.test.yaml", "internal/contract/published_test.go",
 		"internal/contract/lines.go", "internal/contract/shape.go", "internal/contract/shapes_test.go", "internal/testkit/", "scripts/check.sh", "scripts/cluster-test.sh",
 		"scripts/coverage-exceptions.txt", "scripts/coverage.sh", "scripts/install-tools.sh", "scripts/lib.sh", "scripts/lint.sh",
-		"scripts/production-packages.sh", "scripts/quick.sh", "scripts/test.sh", "tools/",
+		"scripts/production-packages.sh", "scripts/test.sh", "tools/",
 	}},
 	{Need{Owner, "going back does not repair it"}, []string{"internal/postgres/migrations/"}},
 	{Need{Person, "it holds what starts, asks for or connects the work"}, []string{

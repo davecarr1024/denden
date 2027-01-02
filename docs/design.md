@@ -1580,7 +1580,8 @@ limited to that repository and to what the work at hand [may do](#who-may-do-wha
   GitHub may show a pushed branch late, so the task ends only once GitHub shows it at
   that commit, and is postponed until then.
 - `CheckChange` reads GitHub's `presubmit` check of that head. While it runs, the
-  task is postponed and holds no worker. A run that could not judge the change is
+  task is postponed and holds no worker. It fails as soon as lint and the tests of packages
+  have ended with a failure, without waiting for the longest tests. A run that could not judge the change is
   started again on another check branch, three times at most. A failed check is a
   value, with the end of the failed jobs' logs, cleaned and at most 16 KiB.
   [`NextStep`](developing.md) can name that failed run and ask for one more, which starts on

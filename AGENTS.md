@@ -95,9 +95,6 @@ while writing.
   `make coverage`.
 - `scripts/install-tools.sh` installs the pinned lint and generator tools.
   Tests also need Docker.
-- A push to a branch under `quick/` starts the *quick check* on GitHub: lint, and the tests
-  of the packages that a change touches or that import those, without coverage. It answers in
-  two to four minutes and never counts as the check.
 - `make generate` rebuilds `gen/` after a change under `proto/`.
 
 Combined unit and integration coverage of hand-written production code must be

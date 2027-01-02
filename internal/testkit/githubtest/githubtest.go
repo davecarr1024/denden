@@ -251,6 +251,20 @@ func (g *GitHub) Finish(branch, conclusion string, jobs ...Job) {
 	g.t.Fatalf("no run for %s", branch)
 }
 
+// Progress says how the jobs of a run that goes on have done so far. One that still
+// runs has no conclusion.
+func (g *GitHub) Progress(branch string, jobs ...Job) {
+	g.t.Helper()
+	g.Finish(branch, "", jobs...)
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, r := range g.runs {
+		if r.Branch == branch {
+			r.Status = "in_progress"
+		}
+	}
+}
+
 // Unguard removes, or with false restores, the rule that keeps the App from
 // updating main.
 func (g *GitHub) Unguard(unguarded bool) {
