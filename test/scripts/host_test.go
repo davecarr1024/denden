@@ -271,7 +271,7 @@ func TestHostWaitsToBackUp(t *testing.T) {
 	t.Parallel()
 	s := newServer(t)
 
-	if asked, ok := s.run("nightly"); asked != "backup\nknowledge-backup" || !ok {
+	if asked, ok := s.run("nightly"); asked != "backup\ncheck\nknowledge-backup" || !ok {
 		t.Fatalf("nightly asked den.sh %q and succeeded: %t", asked, ok)
 	}
 	if waits, err := os.ReadFile(filepath.Join(s.dir, "waits")); err != nil || string(waits) != "3600\n3600\n" {

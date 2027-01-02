@@ -161,7 +161,8 @@ on a phone with [alerts](design.md#alerts) on.
 
 Every five minutes the server looks at `main`. It deploys the newest commit there if
 GitHub's `presubmit` check of it has passed and Den does not run it yet, with
-[`den.sh up`](design.md#den-and-backup), which tries it on a copy of the data first.
+[`den.sh up`](design.md#den-and-backup), which tries it on a copy of the data first if it changes
+the database.
 If the new version does not start after the switch and nothing was added since, the
 server restores what it had, and does not try that commit again. Another failure is
 tried again after an hour. Deployments start at least 30 minutes apart, because each
@@ -203,7 +204,9 @@ The history is in the Docker volume `den-measure_history`. No backup holds it.
 
 ## Keep It
 
-A timer backs Den up daily, and an upgrade backs it up first. The server keeps the
+A timer backs Den up daily and then proves with `den.sh check` that this backup can be restored,
+which takes a copy of the data for some minutes. If it cannot, Den tells its owner. An upgrade backs
+Den up first. The server keeps the
 newest 10 backups and the last one of each of the newest 14 days that have one. The
 provider's disk snapshots carry them off the machine. To keep a copy elsewhere too,
 copy the newest directory from `~/.local/share/denden/home/backups`. It holds Den's
@@ -211,11 +214,11 @@ database. It does not hold what stays on the server: the logins, the workers' se
 address of the watcher, who may act, the budget, and the key below. `den.sh` makes another secret by
 itself; set the others anew on another machine. The smaller [copy of Knowledge](design.md#den-and-backup) does not replace it.
 
-An upgrade that changes no stored data leaves Den working while it is tried. During any other,
+An upgrade that changes no stored data leaves Den working while it is backed up. During any other,
 Den's pages can be read and what you send comes back to
 you. If they still say so after 20 minutes, run `denden/scripts/den.sh thaw`.
 
-The backup of an upgrade that changes no stored data is from before its trial. Going back to
+The backup of an upgrade that changes no stored data is from before the switch. Going back to
 it loses what Den accepted since, also while the upgrade waited for private workers.
 
 Before an upgrade, `den.sh` looks at the room on the disk. If there is too little, it gives

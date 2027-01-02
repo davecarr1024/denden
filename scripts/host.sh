@@ -305,7 +305,9 @@ prune_backups() {
 nightly() {
   local failed=0
   # A deployment may be at work, and the next backup is a day away.
-  { DENDEN_HOME_WAIT=3600 scripts/den.sh backup && prune_backups; } || failed=1
+  # Then that it can be restored, which no upgrade does while the database stays.
+  { DENDEN_HOME_WAIT=3600 scripts/den.sh backup && prune_backups &&
+    DENDEN_HOME_WAIT=3600 scripts/den.sh check; } || failed=1
   # Either is worth having without the other.
   DENDEN_HOME_WAIT=3600 scripts/den.sh knowledge-backup || failed=1
   return "$failed"
