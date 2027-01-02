@@ -464,24 +464,30 @@ function keepPlaces(regions, key) {
 }
 
 // The body of the project, in the middle of a room of this size, if the plan is
-// known. Nothing lies on it or on the titles of its ends. Its place and size
-// follow from the room alone. The titles are made to be read where the room is
-// drawn at this scale.
+// known: its center, and a bubble at the end of each branch. Nothing lies on
+// them. Their places and sizes follow from the room alone. The words are made to
+// be read where the room is drawn at this scale.
 function coreIn(across, down, scale = 1) {
   if (!scene.goal) return undefined;
   const core = {x: across / 2, y: down / 2, r: .18 * Math.min(across, down), scale};
-  core.titles = titlesAround(core, across);
+  core.bubbles = bubblesIn(core, across, down, scale);
   return core;
 }
-const standingCore = ({x, y, r, titles}) => [[{root: "", round: true, rx: r, ry: r}, {x, y}],
-  ...titles.flatMap((title, i) => title
-    ? [[{root: " " + i, rx: title.width / 2, ry: title.height / 2}, {x: title.x, y: title.y}]] : [])];
+const goalRadius = r => .26 * r;
+// The center takes at least the room of a finger.
+const standingCore = ({x, y, r, bubbles}) => {
+  const middle = Math.max(goalRadius(r), 22);
+  return [[{root: "", round: true, rx: middle, ry: middle}, {x, y}],
+    ...bubbles.map((bubble, i) => [{root: " " + i, rx: bubble.width / 2, ry: bubble.height / 2}, {x: bubble.x, y: bubble.y}])];
+};
 
 // The size of a title on the screen, the least at which it is read on a map that
-// is drawn smaller, and the most that it is wide, in pixels.
+// is drawn smaller, and the most that words of 12 pixels are wide in a bubble.
 const titleSize = () => matchMedia("(min-width: 50rem)").matches ? 14 : 12;
 const readable = 10.5;
-const widestTitle = 132;
+const widestTitle = 100;
+// The room that the bubbles try to leave at the top, for why nothing runs.
+const aloft = 40;
 
 // The words of the row of a branch, as the server wrote them.
 const titleOf = link => link.querySelector("span").dataset.full ??= link.querySelector("span").textContent;
@@ -502,46 +508,89 @@ function titleBox(words, size, wide, most) {
       // Balanced lines leave room at their sides, which the title does not take.
       range.selectNodeContents(probe);
       const width = Math.ceil(Math.max(...[...range.getClientRects()].map(rect => rect.width))) + 1;
-      return {text, cut: count < words.length, width, height: probe.offsetHeight, line};
+      return {text, cut: count < words.length, width, height: probe.offsetHeight};
     }
     return null;
   });
 }
 
-// Where the title of each end stands: outward, to the side of an end on a side,
-// and else below or above it. One of more lines grows away from the middle, and
-// takes fewer where it would lie on an end or on another title. One with no room
-// at all is left out, and its end has its number.
-function titlesAround(core, across) {
-  const base = titleSize();
-  const size = Math.max(base, Math.ceil((readable + .1) / core.scale));
-  const dot = endRadius(core.r);
-  const pad = dot + 4;
-  const ends = scene.body.map((_, i) => branchEnd(core, i + 1));
-  const titles = [];
-  const clear = ({x, y, width, height}) => titles.every(other => !other ||
-    Math.abs(x - other.x) >= (width + other.width) / 2 || Math.abs(y - other.y) >= (height + other.height) / 2) &&
-    ends.every(end => Math.hypot(Math.max(0, Math.abs(end.x - x) - width / 2),
-      Math.max(0, Math.abs(end.y - y) - height / 2)) >= dot);
-  for (const [i, link] of scene.body.entries()) {
-    const words = titleOf(link).trim().split(/\s+/);
-    const way = bearing(i + 1);
-    const end = ends[i];
-    const side = way.x > .3 ? 1 : way.x < -.3 ? -1 : 0;
-    const room = side > 0 ? across - end.x - pad : side < 0 ? end.x - pad : 2 * Math.min(end.x, across - end.x);
-    const wide = Math.floor(Math.min(room - 2, widestTitle * size / base));
-    let title;
-    for (let most = 3; most && wide > 0 && !title; most--) {
-      const box = titleBox(words, size, wide, most);
-      if (!box) continue;
-      const placed = {...box, size, side,
-        x: side ? end.x + side * (pad + box.width / 2) : end.x,
-        y: side ? end.y + way.y * (box.height - box.line) / 2 : end.y + Math.sign(way.y) * (pad + box.height / 2)};
-      if (clear(placed)) title = placed;
+// The words of one bubble. Where not even the first word has room, it is cut
+// within itself.
+function wordsIn(words, size, wide, most) {
+  const box = titleBox(words, size, wide, most);
+  if (box) return box;
+  pen.font = `600 ${size}px system-ui`;
+  const start = startOf(words[0], {width: text => pen.measureText(text).width + 2}, wide);
+  const cut = titleBox([start], size, wide, most);
+  return cut && {...cut, cut: true};
+}
+
+const grownBubbles = new Map(); // The bubbles, by room, size and words.
+
+// The bubbles of a room, worked out once for a room and a size of words, however
+// often an arrangement is tried in it.
+function bubblesIn(core, across, down, scale) {
+  const size = Math.max(titleSize(), Math.ceil((readable + .1) / scale));
+  const titles = scene.body.map(titleOf);
+  const key = JSON.stringify([across, down, size, titles]);
+  let made = grownBubbles.get(key);
+  if (!made) grownBubbles.set(key, made = fitBubbles(core, titles, across, down, size));
+  return made;
+}
+
+// Bubbles of three lines if all have room, else of fewer lines, then narrower,
+// and at last without words.
+function fitBubbles(core, titles, across, down, size) {
+  let found;
+  for (const [most, share] of [[3, 1], [2, 1], [1, 1], [1, .6], [1, .35], [0, 0]]) {
+    const wide = Math.max(1, Math.floor(Math.min(widestTitle * share * size / 12, across - 1.7 * size)));
+    const made = titles.map(title => {
+      const words = most ? wordsIn(title.trim().split(/\s+/), size, wide, most) : null;
+      return {size, words, width: (words?.width ?? 0) + 1.7 * size, height: (words?.height ?? 0) + 1.2 * size};
+    });
+    for (const top of [aloft, 0]) {
+      found = growBubbles(core, made, across, down, top);
+      if (found.clear) return found.bubbles;
     }
-    titles.push(title);
   }
-  return titles;
+  return found.bubbles;
+}
+
+// How far apart two boxes around their middles are.
+const apart = (a, b) => Math.hypot(Math.max(0, Math.abs(a.x - b.x) - (a.width + b.width) / 2),
+  Math.max(0, Math.abs(a.y - b.y) - (a.height + b.height) / 2));
+
+// All bubbles go out together on their bearings, inside the room, until each is
+// clear of the others and of the center. Then each comes back as far as it can.
+// Both end: no bubble moves beyond the sides, and none comes back past the middle.
+function growBubbles({x, y, r}, made, across, down, top) {
+  const within = (at, low, high) => Math.max(low, Math.min(high, at));
+  const at = (one, i, far) => {
+    const way = bearing(i + 1);
+    return {...one, far, x: within(x + far * way.x, one.width / 2, across - one.width / 2),
+      y: within(y + far * way.y, top + one.height / 2, down - one.height / 2)};
+  };
+  const center = {x, y, width: 0, height: 0};
+  const clear = (one, i, all) => apart(one, center) >= goalRadius(r) + 14 &&
+    all.every((other, j) => i === j || apart(one, other) >= 7);
+  let bubbles;
+  let free = false;
+  const limit = Math.hypot(across, down) + 3;
+  for (let far = .62 * r; !free && far < limit; far += 3) {
+    bubbles = made.map((one, i) => at(one, i, far));
+    free = bubbles.every(clear);
+  }
+  for (let moved = free; moved;) {
+    moved = false;
+    for (const [i, one] of made.entries()) {
+      if (bubbles[i].far < 3) continue;
+      const nearer = at(one, i, bubbles[i].far - 3);
+      if (!clear(nearer, i, bubbles)) continue;
+      bubbles[i] = nearer;
+      moved = true;
+    }
+  }
+  return {bubbles, clear: free};
 }
 
 // Where the end of a branch lies from the middle of the body: it follows from
@@ -549,13 +598,6 @@ function titlesAround(core, across) {
 function bearing(branch) {
   const angle = 2 * Math.PI * (branch - .5) / scene.body.length;
   return {x: Math.sin(angle), y: -Math.cos(angle)};
-}
-
-// How far out on the body a branch ends, of its reach, and where that is.
-const endsAt = .82;
-function branchEnd({x, y, r}, branch) {
-  const way = bearing(branch);
-  return {x: x + endsAt * r * way.x, y: y + endsAt * r * way.y};
 }
 
 // Places what has ended in the room that is left of a room of this size, each
@@ -1289,97 +1331,100 @@ function place() {
   apply();
 }
 
-// Shows the words of a link beside its end. One that is cut is said whole to a
-// screen reader, and to a mouse that rests on it.
-function showTitle(link, title, endX, endY) {
+// Shows the words of a link in the middle of its bubble. One that is cut is said
+// whole to a screen reader, and to a mouse that rests on it.
+function showTitle(link, {words, size}) {
   const span = link.querySelector("span");
   const full = titleOf(link);
   link.dataset.name ??= link.textContent;
-  span.classList.toggle("title", !!title);
-  span.textContent = title?.text ?? full;
-  span.style.cssText = title ? `left: calc(50% + ${title.x - title.width / 2 - endX}px); ` +
-    `top: calc(50% + ${title.y - title.height / 2 - endY}px); width: ${title.width}px; font-size: ${title.size}px; ` +
-    `text-align: ${["right", "center", "left"][title.side + 1]}` : "";
+  span.classList.toggle("title", !!words);
+  span.textContent = words?.text ?? full;
+  span.style.cssText = words ? `left: calc(50% - ${words.width / 2}px); top: calc(50% - ${words.height / 2}px); ` +
+    `width: ${words.width}px; font-size: ${size}px` : "";
   for (const name of ["aria-label", "title"]) {
-    if (title?.cut) link.setAttribute(name, link.dataset.name);
+    if (words?.cut) link.setAttribute(name, link.dataset.name);
     else link.removeAttribute(name);
   }
 }
 
-// Draws the body of the project: a goal, and from it a branch to a numbered end
-// for each row, with its link over it and its title beside it. A request that
-// was chosen from a row has a stem from that end. Nothing of it says how much is
-// done.
+// Draws the body of the project: a goal, and from it a branch to a bubble for
+// each row, with its link over it and its title in it. A request that was chosen
+// from a row has a stem from that bubble. All lines lie below all bubbles.
+// Nothing of it says how much is done.
 function drawCore(plan) {
   const {canvas, regions, body} = scene;
   const drawing = canvas.querySelector(".core");
   drawing?.replaceChildren();
   if (!plan.core) return;
-  const {x, y, r} = plan.core;
-  const out = endsAt * r;
-  const apart = endsApart(r);
-  const dot = endRadius(r);
-  // A field to tap is as large on the screen as its neighbours leave room for.
-  const field = Math.min(44 / plan.fit, apart, out) + "px";
-  const put = (link, left, top) => Object.assign(link.style,
-    {left: left + "px", top: top + "px", width: field, height: field});
-  put(canvas.querySelector(".branches .goal"), x, y);
+  const {x, y, r, bubbles} = plan.core;
+  // A field to tap is at least as large on the screen as a finger needs, as far
+  // as its neighbours leave room for.
+  const least = 44 / plan.fit;
+  // The room between two boxes, on the side on which they are farther apart.
+  const room = (a, b) => Math.max(Math.abs(a.x - b.x) - (a.width + b.width) / 2,
+    Math.abs(a.y - b.y) - (a.height + b.height) / 2);
+  const center = {x, y, width: 0, height: 0};
+  center.width = center.height = Math.max(0, Math.min(least, ...bubbles.map(bubble => 2 * room(bubble, center))));
+  const put = (link, {x, y, width, height}) => Object.assign(link.style,
+    {left: x + "px", top: y + "px", width: width + "px", height: height + "px"});
+  put(canvas.querySelector(".branches .goal"), center);
+  for (const bubble of bubbles) drawing.append(svg("path", {class: "branch", d: `M${x} ${y}L${bubble.x} ${bubble.y}`}));
   body.forEach((link, i) => {
-    const {x: endX, y: endY} = branchEnd(plan.core, i + 1);
-    const number = svg("text", {x: endX, y: endY, "font-size": 1.1 * dot});
-    number.textContent = link.dataset.number;
+    const bubble = bubbles[i];
+    const {width, height, size} = bubble;
     const state = link.dataset.unknown ? " unknown" : link.dataset.under ? " under" : "";
+<<<<<<< main
     const end = svg("circle", {class: "end" + state, cx: endX, cy: endY, r: dot});
     end.dataset.plan = rowID(link);
     drawing.append(svg("path", {class: "branch", d: `M${x} ${y}L${endX} ${endY}`}), end, number);
     put(link, endX, endY);
     showTitle(link, plan.core.titles[i], endX, endY);
+=======
+    const end = svg("rect", {class: "end" + state, x: bubble.x - width / 2, y: bubble.y - height / 2, width, height,
+      rx: Math.min(height / 2, 1.5 * size)});
+    end.dataset.plan = "plan:" + (i + 1);
+    drawing.append(end);
+    const spare = Math.max(0, Math.min(...[center, ...bubbles.filter(other => other !== bubble)]
+      .map(other => room(bubble, other))));
+    put(link, {x: bubble.x, y: bubble.y, width: Math.max(width, Math.min(least, width + spare)),
+      height: Math.max(height, Math.min(least, height + spare))});
+    showTitle(link, bubble);
+>>>>>>> change
   });
-  // The words that nothing runs end above the highest title.
-  const tops = plan.core.titles.filter(Boolean).map(title => title.y - title.height / 2);
-  canvas.closest(".map").style.setProperty("--titles-reach", Math.max(0, y - r - Math.min(...tops)) + "px");
-  const goal = svg("circle", {class: "goal", cx: x, cy: y, r: .26 * r});
+  // The words that nothing runs end above the highest bubble.
+  const top = Math.min(...bubbles.map(bubble => bubble.y - bubble.height / 2));
+  canvas.closest(".map").style.setProperty("--titles-reach", Math.max(0, y - r - top) + "px");
+  const goal = svg("circle", {class: "goal", cx: x, cy: y, r: goalRadius(r)});
   goal.dataset.plan = "plan:0";
   drawing.append(goal);
   for (const {root, branch} of regions) {
     if (!branch || plan.gone.has(root)) continue;
     const path = svg("path", {class: "stem"});
     path.dataset.of = root;
-    drawing.prepend(path); // Below all ends, branches and the center.
+    drawing.prepend(path); // Below all bubbles, branches and the center.
     stem(root, branch);
   }
   markPlan();
 }
 
-// How far apart two ends next to each other are, on a body of this reach, and
-// how large each is drawn.
-function endsApart(r) {
-  const out = endsAt * r;
-  const ends = scene.body.length;
-  return ends > 1 ? 2 * out * Math.sin(Math.PI / ends) : out;
-}
-const endRadius = r => Math.min(.16 * r, .35 * endsApart(r));
-
-// Marks the end, or the center, that the panel shows.
+// Marks the bubble, or the center, that the panel shows.
 function markPlan() {
-  for (const circle of scene.canvas.querySelectorAll(".core [data-plan]")) {
-    circle.classList.toggle("chosen", circle.dataset.plan === selected);
+  for (const shape of scene.canvas.querySelectorAll(".core [data-plan]")) {
+    shape.classList.toggle("chosen", shape.dataset.plan === selected);
   }
 }
 
-// A stem runs in a slight curve from the edge of the end of its branch to the
-// outline of the request.
+// A stem runs in a slight curve from the middle of the bubble of its branch,
+// below it, to the outline of the request.
 function stem(root, branch) {
   const path = scene.canvas.querySelector(`.core .stem[data-of="${CSS.escape(root)}"]`);
   if (!path) return;
-  const end = branchEnd(arranged.core, branch);
+  const from = arranged.core.bubbles[branch - 1];
   const centre = arranged.centres.get(root);
   const {rx, ry, round} = cell(root);
-  const [dx, dy] = [end.x - centre.x, end.y - centre.y];
+  const [dx, dy] = [from.x - centre.x, from.y - centre.y];
   const edge = Math.min(1, round ? 1 / Math.hypot(dx / rx, dy / ry) : Math.min(rx / Math.abs(dx), ry / Math.abs(dy)));
   const to = {x: centre.x + dx * edge, y: centre.y + dy * edge};
-  const out = endRadius(arranged.core.r) / (Math.hypot(to.x - end.x, to.y - end.y) || 1);
-  const from = {x: end.x + (to.x - end.x) * out, y: end.y + (to.y - end.y) * out};
   const bend = {x: (from.x + to.x) / 2 - (to.y - from.y) * .15, y: (from.y + to.y) / 2 + (to.x - from.x) * .15};
   path.setAttribute("d", `M${from.x} ${from.y}Q${bend.x} ${bend.y} ${to.x} ${to.y}`);
 }
@@ -1400,7 +1445,9 @@ function placeProject(plan) {
   });
   if (plan.core) {
     const {x, y, r} = plan.core;
-    cells.push({x: x - middle.x, y: y - middle.y, rx: r, ry: r, round: true});
+    cells.push({x: x - middle.x, y: y - middle.y, rx: r, ry: r, round: true},
+      ...plan.core.bubbles.map(bubble => ({x: bubble.x - middle.x, y: bubble.y - middle.y,
+        rx: bubble.width / 2, ry: bubble.height / 2, round: false})));
   }
   const wide = Math.max(1, ...cells.map(({x, rx}) => Math.abs(x) + rx));
   const high = Math.max(1, ...cells.map(({y, ry}) => Math.abs(y) + ry));

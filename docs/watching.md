@@ -372,16 +372,24 @@ Code: `internal/pages/static/world.js`, `internal/pages/static/world.css`.
   after a whole word. Looked at closely, the request has its shapes and outline as at full size.
   The map is arranged again when shapes or its room change. A shape stays near where it was where it
   can. Moving is no pulse. Reloading arranges the map anew.
+<<<<<<< main
   **The project itself stands in the middle,** where the reader may see the plan: a center, and a
   branch to a numbered end for each row of the order, tinted where something is under way, and
   dashed where the table that says so cannot be read or lacks the row. No request lies on it. One
   that Denden chose from a row starts on that side, with a stem from the edge of its end. With
+=======
+  **The project itself stands in the middle,** where the reader may see the plan: a goal, and a
+  branch to a bubble for each row of the order, tinted where something is under way, and
+  dashed where the table that says so cannot be read or lacks the row. No request lies on the goal
+  or a bubble. One that Denden chose from a row starts on that side, with a stem from its bubble. With
+>>>>>>> change
   nothing running, the body stays, and why nothing runs stands above it, out of the way while the
   map is looked at closer. Where the roadmap is read and its order is not, the center stands
   without branches. Where the roadmap was never read, the map is as if there were no body. Once it
   was, a reading that cannot read the documents keeps the center. A request that has
   ended and finds no room around the body leaves the map at once, unless something of it is
   selected.
+<<<<<<< main
   **Each end has the title of its row beside it,** outward of the body, in at most three lines, cut
   after a whole word. It has 12 pixels on the screen, 14 in a wide window, and at least 10.5 where the
   map is drawn smaller. No request, end or other title lies under it, and one with no room at all
@@ -403,6 +411,19 @@ Code: `internal/pages/static/world.js`, `internal/pages/static/world.css`.
   body opens the center and the map stays there. Without scripts, the center and the ends lead to
   the plan on Bootstrap. The old address `/plan` leads to the world with the center open, and a
   reader to the world.
+=======
+  **Each bubble holds the title of its row,** in at most three lines, cut after a whole word. It
+  has 12 pixels on the screen, 14 in a wide window, and at least 10.5 where the map is drawn
+  smaller; no number is drawn. Where there is no room, bubbles take fewer lines. The whole bubble
+  is its link. Farther out the titles fade first, and the bubbles stay, within the project's outline.
+  **The center and each bubble open in the inspector's panel.** A bubble shows its row and the requests
+  that are not over and were chosen for it, each leading to its place on the map. The center shows
+  the goal in the words of the roadmap, how many requests are not over, how many of those have no
+  recorded place in the plan, and a link to the map of the plan. The panel of a task says which row
+  its request was chosen for, or that none is recorded. The address names what is open. From
+  farther out, a tap on the body opens the center and the map stays there. Without scripts, the
+  center and the bubbles lead to the map of the plan, a bubble to its row.
+>>>>>>> change
 
 Code: `internal/pages/body.go`, `internal/pages/planmap.go`, `internal/pages/planwork.go`, `internal/pages/world.html`, `internal/pages/static/world.js`, `internal/pages/static/world.css`.
 
