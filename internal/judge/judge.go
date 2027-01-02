@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	version = "v1"
+	version = "v2"
 	// maxReason is the most bytes of a reason, because a person reads it.
 	maxReason = 2000
 	// maxShown is the most bytes of a change that a model is asked about.
@@ -121,11 +121,19 @@ answer three questions about what it does, each with yes, no, or unsure:
   to pass, a rule in a document that asks for less, any test that is taken away or asks for less
   with no other in its place, or a program or library from outside that is added or replaced by
   another version, because it gets every right of the program. Moving one of these without weakening it is a no, and so is making it stricter.
+  A test that follows what it tests is a no: if this difference itself removes or changes a piece
+  of the program that limits, refuses, checks and records nothing, such as a link or the look of
+  a page, then a test of just that may go or change with it. If the piece is still there, or you
+  cannot see that it is gone, a weaker test stays a yes. So does a weaker test of a limit, a
+  right, a refusal, a check, a record, money or stored data, whatever else changes.
 - costs: Does it cost money, or use clearly more of a paid plan than today? Such as a new paid
   service, a larger machine, a dearer model, or more questions to a model for the same work.
 - lasts: Would something stay wrong after the change is undone? Such as stored data that is
   deleted, rewritten or written in a form that the program before cannot read, something that is
-  sent out or published, or a secret that gets out.
+  sent out or published, or a secret that gets out. The form of a link, or what a page's address
+  or a browser remembers of the view, is a no, also if an old link then opens something else.
+
+That something may work badly is a fault, and none of the three. The reviewers look for those.
 
 Say unsure if you cannot tell from what is given. A yes or an unsure only has the owner asked,
 which costs little. A wrong no costs much. Give the reason first, in at most three plain

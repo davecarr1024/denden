@@ -16,6 +16,7 @@ import (
 )
 
 const (
+	explainVersion = "v1"
 	// maxSaid is the most bytes of one answer, because a person reads it on a phone.
 	maxSaid = 800
 	// maxListed is how many things a person is told of, or shown lines of, at most.
@@ -81,7 +82,7 @@ type consequences struct {
 
 // ExplainedBy returns a reader that asks a model once. The plan is as in By.
 func ExplainedBy(m model.Model, plan string) work.Implementation {
-	return work.Implement(ExplainChange, m.Name(), version,
+	return work.Implement(ExplainChange, m.Name(), explainVersion,
 		func(ctx context.Context, t *work.Task, in *changev1.ExplainChangeRequest) (work.Result[*changev1.Consequences], error) {
 			none, asked := work.Result[*changev1.Consequences]{}, toExplain(in)
 			if len(asked) > maxShown {
