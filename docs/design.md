@@ -718,6 +718,8 @@ writes them, so going back by one version still reads everything.
 A record is cut when its task next changes. Older records stay whole, and no history is
 rewritten or deleted for it.
 
+Code: `internal/scheduler`.
+
 <a name="task-api"></a>
 ### Task API
 

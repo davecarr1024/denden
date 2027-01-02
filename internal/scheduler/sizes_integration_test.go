@@ -21,13 +21,13 @@ func TestTaskSizesSayWhatRecordsAndPiecesHold(t *testing.T) {
 		}
 		return line
 	}
-	if got, want := said(), "tasks 0MB, pieces 0MB, 0MB in a day; most: "; got != want {
+	if got, want := said(), "tasks 0MB, 0MB of it in a day, pieces 0MB; most: "; got != want {
 		t.Errorf("with no tasks, %q, want %q", got, want)
 	}
 	left.submit("long", tt.Look(words(900_000)))
 	left.submit("short", tt.Study("sea"))
 	name := func(contract string) string { return contract[strings.LastIndexByte(contract, '.')+1:] }
-	want := "tasks 0MB, pieces 1MB, 0MB in a day; most: " + name(look) + " 0MB, " + name(study) + " 0MB"
+	want := "tasks 0MB, 0MB of it in a day, pieces 1MB; most: " + name(look) + " 0MB, " + name(study) + " 0MB"
 	if got := said(); got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}

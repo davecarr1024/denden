@@ -40,8 +40,8 @@ func TaskSizes(ctx context.Context, pool *pgxpool.Pool) (string, error) {
 	for i, contract := range most {
 		most[i] = contract + " " + megabytes(contracts[contract])
 	}
-	return fmt.Sprintf("tasks %s, pieces %s, %s in a day; most: %s",
-		megabytes(all), megabytes(apart), megabytes(recent), strings.Join(most, ", ")), nil
+	return fmt.Sprintf("tasks %s, %s of it in a day, pieces %s; most: %s",
+		megabytes(all), megabytes(recent), megabytes(apart), strings.Join(most, ", ")), nil
 }
 
 func megabytes(size int) string { return fmt.Sprintf("%dMB", (size+500_000)/1_000_000) }

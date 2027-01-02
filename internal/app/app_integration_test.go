@@ -50,7 +50,7 @@ func TestSizesSayWhatTasksHold(t *testing.T) {
 	url := dbtest.URL(dbtest.Empty(t))
 	migrate(t, url)
 	code, said := run(t, env{config.DatabaseURL: url}, "sizes")
-	if want := "tasks 0MB, pieces 0MB, 0MB in a day; most: \n"; code != 0 || said.String() != want {
+	if want := "tasks 0MB, 0MB of it in a day, pieces 0MB; most: \n"; code != 0 || said.String() != want {
 		t.Errorf("sizes exited with %d and said %q, want %q", code, said, want)
 	}
 }

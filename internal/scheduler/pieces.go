@@ -84,28 +84,30 @@ func hydrate(ctx context.Context, db querier, tasks []*taskv1.Task) error {
 // record names in place of a large value, by their SHA-256. The task is as
 // before when split returns.
 func split(t *taskv1.Task, pieces map[string][]byte) []byte {
-	input, complete, outcome := t.Input, t.CompleteInput, t.Outcome
-	defer func() {
-		t.Input, t.CompleteInput, t.Outcome = input, complete, outcome
-		t.InputPieces, t.CompleteInputPieces, t.ValuePieces = nil, nil, nil
-	}()
-	take := func(value *anypb.Any, names *[][]byte) *anypb.Any {
-		if len(value.GetValue()) <= pieceAbove {
-			return value
+	values := storedValues(t)
+	// Taken before any is emptied, because two of them can be the same message.
+	var whole [len(values)][]byte
+	for i, v := range values {
+		whole[i] = v.value.GetValue()
+	}
+	for i, v := range values {
+		if len(whole[i]) <= pieceAbove {
+			continue
 		}
-		for _, piece := range cut(value.Value) {
+		for _, piece := range cut(whole[i]) {
 			name := sha256.Sum256(piece)
 			pieces[string(name[:])] = piece
-			*names = append(*names, name[:])
+			*v.pieces = append(*v.pieces, name[:])
 		}
-		return &anypb.Any{TypeUrl: value.TypeUrl}
+		v.value.Value = nil
 	}
-	t.Input = take(input, &t.InputPieces)
-	t.CompleteInput = take(complete, &t.CompleteInputPieces)
-	if value := take(outcome.GetValue(), &t.ValuePieces); value != outcome.GetValue() {
-		t.Outcome = &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: value}}
+	record := encode(t)
+	for i, v := range values {
+		if *v.pieces != nil {
+			v.value.Value, *v.pieces = whole[i], nil
+		}
 	}
-	return encode(t)
+	return record
 }
 
 // savePieces stores the pieces that are not stored yet. It writes them in the

@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	testingv1 "github.com/davecarr1024/denden/gen/denden/testing/v1"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 )
 
@@ -120,13 +121,18 @@ func TestLargeValuesAreStoredOnce(t *testing.T) {
 		t.Errorf("a second input that holds the first added %d bytes of pieces", both-pieces)
 	}
 	claimed, err := left.tryClaim("ann", offer(look))
-	if err != nil || !proto.Equal(claimed.Task.CompleteInput, left.get("one").Input) {
+	if err != nil || !proto.Equal(claimed.Task.CompleteInput, tt.Pack(&testingv1.LookRequest{Topic: long})) {
 		t.Errorf("a worker did not get the whole input: %v", err)
 	}
 	// A result is kept the same way, and read back whole.
-	left.finish(claimed.Lease, note(long))
-	if got := left.get("one").Outcome.GetValue(); len(got.GetValue()) < 400_000 {
-		t.Errorf("the result has %d bytes", len(got.GetValue()))
+	result := words(300_000) + " at the end"
+	before, _ := stored()
+	left.finish(claimed.Lease, note(result))
+	if got := left.get("one").Outcome.GetValue(); !proto.Equal(got, tt.Pack(tt.Note(result))) {
+		t.Errorf("the result of %d bytes came back as another one of %d", len(result), len(got.GetValue()))
+	}
+	if records, _ := stored(); records > before+20_000 {
+		t.Errorf("the result made the records grow from %d to %d bytes", before, records)
 	}
 }
 
