@@ -322,50 +322,102 @@ func TestAChosenChangeKeepsOnlyTheLinesThatCanBeChecked(t *testing.T) {
 	}
 }
 
-func TestOnlySoManyChangesAreStartedInADay(t *testing.T) {
+func TestTheNumberOfTheSettingLimitsNothing(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 1)
 	p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "Ring", "Shine")
 	p.plans(p.hub.Base)
 	p.changes(1)
-	p.later(20 * time.Hour)
-	p.chosen(1)
-	p.later(5 * time.Hour)
+	p.later(time.Hour)
 	p.changes(2)
 }
 
-func TestOnlySoManyChoicesComeToNothingInADay(t *testing.T) {
+func TestEachHourMayChooseAgainWhereMainHasMoved(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 1)
 	p.chooses(nil)
-	for n := range 5 {
+	for n := range 4 {
 		p.hub.Commit("docs/a.md", strings.Repeat("b", n+2))
 		stop := p.plans(p.hub.Base)
-		p.chosen(min(n+1, 2))
+		p.chosen(n + 1)
 		stop()
 		p.later(time.Hour)
 	}
 }
 
-func TestTheLastChoiceOfADayIsStillStarted(t *testing.T) {
+func TestWhileThePlansAreBehindTwoOfItsOwnChangesGoOnSideBySide(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 1)
-	// The choice of nothing leads to a proposal, of which the approved step is "Ring". No
-	// choice may ask for that title again.
-	p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "", "Shine")
-	for n := range 2 {
-		p.hub.Commit("docs/a.md", strings.Repeat("b", n+2))
-		stop := p.plans(p.hub.Base)
-		p.chosen(n + 1)
-		if n == 1 {
-			p.changes(1)
+	p.used("claude-plan", "weekly", 0, 0)
+	// Nobody writes, so its changes go on.
+	p.chooses(nil, "Ring", "Shine", "Hum")
+	p.plans(p.hub.Base)
+	p.changes(1)
+	p.later(time.Hour)
+	p.changes(2)
+	p.later(time.Hour)
+	p.chosen(2)
+}
+
+func TestARequestOfTheOwnerTakesTheLastPlace(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 1)
+	p.used("claude-plan", "weekly", 0, 0)
+	p.chooses(nil, "Ring", "Shine")
+	p.submit("github", "ask-1", "Sing.")
+	p.submit("den", "ask-2", "Sing for Tim.")
+	p.plans(p.hub.Base)
+	p.changes(1) // The two that were asked for are not among these.
+	p.later(time.Hour)
+	p.chosen(1)
+}
+
+func TestWhatGoesOnCountsWithWhatWaitsForAPerson(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 1)
+	p.used("claude-plan", "weekly", 0, 0)
+	p.hub.Block("topic")
+	if _, err := p.hub.Client().CreatePull(t.Context(), "topic", "main", "Sing", "b"); err != nil {
+		t.Fatal(err)
+	}
+	turn := func(state string) { p.hub.ChangePull(1, func(pull *github.Pull) { pull.State = state }) }
+	waits := p.hub.Aside()
+	titles := []string{"a", "b", "c", "Shine"}
+	p.work(work.Implement(planning.ChooseNext, "fake", "1", func(_ context.Context, _ *work.Task, in *planningv1.ChooseNextRequest) (work.Result[*planningv1.Choice], error) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.asked = append(p.asked, in)
+		n := len(p.asked)
+		if n == 4 {
+			turn("open") // Two wait again before the fourth can be started.
 		}
-		stop()
+		return work.Return(&planningv1.Choice{
+			Pick:   &planningv1.Pick{Reason: "It is first.", Piece: &planningv1.Piece{Aim: "It rings.", Path: "docs/roadmap.md", Words: "It rings when asked."}},
+			Change: &proposalv1.Step{Title: titles[n-1], Text: "Do it.", MayChange: []string{"internal/a_test.go"}},
+		})
+	}))
+	// The third goes on until the test ends.
+	over := make(chan struct{})
+	p.decide(approved("Ring"), func(text string) *changev1.Developed {
+		if strings.HasPrefix(text, "c") {
+			<-over
+			return nil
+		}
+		return opened(waits, false)
+	})
+	// It runs before the cleanup that waits for the worker.
+	t.Cleanup(func() { close(over) })
+	p.plans(p.hub.Base)
+	for n := range 3 {
+		p.changes(n + 1)
 		p.later(time.Hour)
 	}
-	p.hub.Commit("docs/a.md", "c\n")
-	p.plans(p.hub.Base)
-	p.chosen(2)
+	p.chosen(3)
+	turn("closed")
+	p.chosen(4)
+	p.changes(3)
+	turn("closed")
+	p.changes(4)
 }
 
 func TestNothingIsChosenWhileNoWriterIsFree(t *testing.T) {
