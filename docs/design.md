@@ -680,8 +680,25 @@ The following rules let workers and servers come and go.
   holds a tree's lock loses its transaction after a few seconds.
 - **Schema changes are a separate step**, not a side effect of starting a
   scheduler.
+- **A worker stays while something that it needs is away,** at its start and later: Den's
+  server or its database, GitHub, or the program that says how full a plan is. It needs no
+  restart once that is back. Asking for work, looking for requests on GitHub and for
+  lessons, watching the project's documents and reading a plan's usage wait longer after
+  each failure, but never more than 5 minutes. Only what may pass by itself hurries the
+  watch of the documents or of a plan: a refused report of a reading, or documents that are
+  missing, are looked at again at the usual pace. The log says once what it waits for and
+  once that it goes on, without the text of the error. The watch of the documents says a
+  pause again if its reason changes. A failure of the request desk that is no outage is
+  still logged each time, with its error. A stop signal ends a wait. How a task waits is a
+  [matter of its own](#outages).
+- **What cannot pass still ends a worker** at its start, such as a missing or wrong setting
+  or a key that cannot be read. A worker's secret that the server refuses is found only when
+  the worker asks for work: it stays, and says that the server does not accept its claim.
+  One part of the publisher can end while the rest goes on: it takes no more requests from
+  GitHub once GitHub shows its answer as another account's, and says so in the log.
 
-Code: `internal/scheduler`, `internal/work`, `internal/postgres`, `internal/app`.
+Code: `internal/scheduler`, `internal/work`, `internal/postgres`, `internal/app`, `internal/codex`,
+`internal/project`, `internal/ask`.
 
 <a name="large-values"></a>
 ### Large Values
@@ -1187,7 +1204,8 @@ newer one. A report that fails stops no work. The overview, `denden plans` and
 only to read it.
 
 - **ChatGPT:** the reviewer reads it from Codex's program before each question, and
-  every 15 minutes, which uses none of the plan.
+  every 15 minutes, or [sooner after a failure](#restart-and-recovery), which uses none of the
+  plan.
 - **Claude:** Claude Code says it beside an answer, so it is only as fresh as the
   last one. Denden does not ask for it in any other way, because no documented way
   without asking a model was found. Anthropic does say it to
