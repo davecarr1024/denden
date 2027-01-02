@@ -108,6 +108,10 @@ function openNamed() {
   unopened = false;
   const fold = target.matches("section") ? target.querySelector("details") : target.closest("details");
   for (let at = fold; at; at = at.parentElement.closest("details")) at.open = true;
+  // The header that stays is as tall as what is in it, such as a request being
+  // written. Also the browser's own jump, to the target, ends below it.
+  const below = document.querySelector("header").offsetHeight + 8 + "px";
+  for (const part of [target, fold]) if (part) part.style.scrollMarginTop = below;
   fold?.scrollIntoView();
 }
 addEventListener("hashchange", () => {

@@ -25,11 +25,6 @@ type planCenter struct {
 	// Roadmap says that the document of the goal was read, and Unread that this
 	// reading read no document at all.
 	Roadmap, Unread bool
-	// Board is the whole plan that was read, and Edition the documents of the
-	// order and of where each piece stands that it was read from. The page
-	// Project shows both.
-	Board   planBoard
-	Edition []projectDocument
 }
 
 // projectBody gives the world the center of the plan, the rows of the order and
@@ -44,7 +39,7 @@ func (p pages) projectBody(ctx context.Context, content *world) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	edition := p.documentsOf(ctx, orderPath, outsidePath)
+	board, edition, rows := p.placedPlan(ctx, content)
 	// Once the plan was read, a reading that fails keeps the center, which says why.
 	p.documents.mu.Lock()
 	_, once := p.documents.last[orderPath]
@@ -52,13 +47,22 @@ func (p pages) projectBody(ctx context.Context, content *world) {
 	if !once {
 		return
 	}
-	board := planFrom(edition[0], edition[1])
 	center := &planCenter{Problems: board.Problems, Sources: board.Sources, Unread: edition[0].Version == 0}
 	if edition[0].Problem == "" {
 		// The goal stands in the same document as the order.
 		goal, _ := sectionOf(strings.Split(edition[0].Text, "\n"), "The Goal", false)
 		center.Roadmap, content.Goal = true, entriesOf(goal)
 	}
+	center.Only = board.Rows[len(rows):]
+	content.Plan, content.Body, content.Unstated = center, rows, !board.Stands
+}
+
+// placedPlan reads the plan and places the live requests of content on it, for
+// the world and for the page Project. It returns the plan, the documents of its
+// edition and the rows of the order.
+func (p pages) placedPlan(ctx context.Context, content *world) (planBoard, []projectDocument, []planRow) {
+	edition := p.documentsOf(ctx, orderPath, outsidePath)
+	board := planFrom(edition[0], edition[1])
 	ordered := slices.ContainsFunc(board.Sources, func(s planSource) bool { return s.Path == orderPath })
 	rows := board.Rows[:0]
 	if ordered {
@@ -82,9 +86,7 @@ func (p pages) projectBody(ctx context.Context, content *world) {
 			}
 		}
 	}
-	center.Only = board.Rows[len(rows):]
-	center.Board, center.Edition = board, edition
-	content.Plan, content.Body, content.Unstated = center, rows, !board.Stands
+	return board, edition, rows
 }
 
 // countPlace counts a request that is not over, and names it on its row, which

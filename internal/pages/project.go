@@ -1,11 +1,12 @@
 package pages
 
 // The page Project is the project as a whole: a summary, the plan with its
-// pieces, what lasts, and what all of it was read from. The plan and the
-// requests are those that the world read, and the states of the pieces are added
-// to that plan here.
+// pieces, what lasts, and what all of it was read from. The plan is read and the
+// requests are placed in it as on the world, and the states of the pieces are
+// added to that plan here.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -15,6 +16,10 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/project"
 )
 
@@ -36,6 +41,11 @@ type projectPage struct {
 	// Counted says that the requests were placed in the plan.
 	Counted                 bool
 	Open, Unplaced, Unknown int
+	// Uncounted says that the requests could not be read, and NoDocuments that
+	// there is no Knowledge to read documents from.
+	Uncounted, NoDocuments bool
+	// Standing says in words how the pieces stand, and is "" without any.
+	Standing string
 	// Rules are the approvals and limits in plain words.
 	Rules                   []string
 	RulesProblem            string
@@ -55,26 +65,41 @@ type shownDocument struct {
 
 type latestDecision struct{ Text, On string }
 
-func (p pages) project(ctx context.Context, r *http.Request) (page, error) {
-	// The world's own reading, so that both pages count and place alike.
-	made, err := p.world(ctx, r)
-	if err != nil {
-		return page{}, err
+// project reads only what the page shows, so that it stands where something
+// that only the world shows cannot be read.
+func (p pages) project(ctx context.Context, _ *http.Request) (page, error) {
+	made, shown, err := p.requests(ctx)
+	unread := err != nil
+	if unread {
+		// The error itself may hold an address.
+		p.log.ErrorContext(ctx, "the requests could not be read", "code", connect.CodeOf(err))
+		made = page{Title: "Denden", ReadAt: timestamppb.Now()}
 	}
-	seen, _ := made.Content.(world)
-	ctx, cancel := context.WithTimeout(ctx, time.Second)
-	defer cancel()
+	// Those that have ended are not counted, so they are not looked at.
+	now := world{Regions: shown.Unfinished}
+	for i := range now.Regions {
+		now.Regions[i].keepLive()
+		now.Regions[i].findKnown()
+	}
+	now.named()
 	file := "https://github.com/" + project.Repository + "/blob/main/"
-	content := projectPage{Invariants: file + ".denden/invariants.json", AllDecision: file + decisionsPath}
+	content := projectPage{Invariants: file + ".denden/invariants.json", AllDecision: file + decisionsPath, Uncounted: unread}
 	// Pages can be served without Knowledge.
-	if p.Knowledge != nil {
+	if p.Knowledge == nil {
+		content.NoDocuments = true
+	} else {
 		var planned []projectDocument
-		if seen.Plan != nil {
-			planned, content.Plan = seen.Plan.Edition, seen.Plan.Board
-			content.Counted, content.Open, content.Unplaced, content.Unknown = true, seen.Open, seen.Unplaced, seen.Unknown
-		} else {
-			planned = p.documentsOf(ctx, orderPath, outsidePath)
-			content.Plan = planFrom(planned[0], planned[1])
+		// Placing has a second of its own, so that a slow choice takes nothing
+		// from what is read after it.
+		placing, placed := context.WithTimeout(ctx, time.Second)
+		content.Plan, planned, _ = p.placedPlan(placing, &now)
+		placed()
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Second)
+		defer cancel()
+		// A reader is told nothing of the plan, and so nothing of places in it.
+		if !unread && !authority.Reader(ctx) {
+			content.Counted, content.Open, content.Unplaced, content.Unknown = true, now.Open, now.Unplaced, now.Unknown
 		}
 		lasting := p.documentsOf(ctx, configPath, decisionsPath)
 		content.Goals = goalsOf(planned[0])
@@ -93,6 +118,7 @@ func (p pages) project(ctx context.Context, r *http.Request) (page, error) {
 			}
 		}
 		content.Check = p.addPieces(ctx, &content.Plan, planned[0])
+		content.Standing = piecesStanding(content.Plan.Rows)
 	}
 	made.Name, made.Content = "project", content
 	made.Title = strings.TrimSuffix(made.Title, " · World") + " · Project"
@@ -135,12 +161,55 @@ func rulesOf(config projectDocument) ([]string, string) {
 		rules = append(rules, "Denden may start "+strconv.Itoa(set.Planning.Daily)+" "+plural(set.Planning.Daily, "change")+" of its own a day.")
 	}
 	if len(set.Owner.Files) > 0 {
-		rules = append(rules, "Set as the owner's to sign, with a passkey, a change of: "+strings.Join(set.Owner.Files, ", ")+".")
+		rules = append(rules, "With a passkey, a signed yes of the owner can land a change of: "+strings.Join(set.Owner.Files, ", ")+
+			". These are not all the files that need a yes.")
 	}
 	for _, a := range set.Approval {
-		rules = append(rules, "Where "+a.Effect+", the step is “"+a.Step+"”, for: "+strings.Join(a.Files, ", ")+".")
+		rules = append(rules, "Where "+a.Effect+", the step is at least “"+a.Step+"”, for: "+strings.Join(a.Files, ", ")+".")
+	}
+	if len(set.Approval) > 0 {
+		rules = append(rules, "Such a step is the least that a file needs: the highest that matches it counts, and the code may ask for more.")
 	}
 	return rules, ""
+}
+
+// standingSaid words the marks that do not follow "is" or "are" as they are.
+var standingSaid = map[string]string{
+	"holds": "holding", "does not hold": "not holding", newState.Words: "in a state that this version does not know",
+}
+
+// piecesStanding counts the pieces by their states, each piece once.
+func piecesStanding(rows []planRow) string {
+	counted, seen := map[string]int{}, map[[3]string]bool{}
+	for _, row := range rows {
+		for _, piece := range row.Shown {
+			// Pieces without a name differ by their words.
+			if key := [3]string{piece.Name, piece.Title, piece.Says}; !seen[key] {
+				seen[key] = true
+				counted[piece.Mark.Words]++
+			}
+		}
+	}
+	var parts []string
+	for _, words := range []string{"done", "holds", "partly there", "does not hold", "not started", "not checked", "not known", newState.Words} {
+		n := counted[words]
+		if n == 0 {
+			continue
+		}
+		said := cmp.Or(standingSaid[words], words)
+		if len(parts) == 0 {
+			said = map[bool]string{true: "is ", false: "are "}[n == 1] + said
+		}
+		parts = append(parts, strconv.Itoa(n)+" "+said)
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	all := parts[len(parts)-1]
+	if len(parts) > 1 {
+		all = strings.Join(parts[:len(parts)-1], ", ") + " and " + all
+	}
+	return "Of " + strconv.Itoa(len(seen)) + " " + plural(len(seen), "piece") + " " + all
 }
 
 // decisionsOf returns the latest decisions of the tables of docs/decisions.md.
