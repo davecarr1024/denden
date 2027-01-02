@@ -117,7 +117,7 @@ UTC. How it works is in the document that it links to.
 | --- | --- |
 | The body of a project stays visible when nothing runs, since it shows what is meant to last. This replaces the empty world of 30 December for the body. Jobs still fade. [How it looks](world.md#zoomed-out-to-projects) | 2027-01-01 |
 | The top of the world is one smooth zoom, in which all cells become small parts of their project, and it shows every project. Its details are reached from there, with a click as the first idea, and a tab holds them too. The map of the plan as a page of its own is not it. | 2027-01-01 |
-| The page of the plan goes. Each branch of the project has the title of its row beside it, and a tap slides its details in beside the map. The old address leads to the world. | 2027-01-01 |
+| The page of the plan goes. The title of each branch of the project stands inside its bubble, since the bubble is that goal. Its number is not on the map, only in its details and in the tab of the project. A tap slides the details in beside the map. The old address leads to the world. | 2027-01-01 |
 | A project is drawn as a body that grows outwards like a job, from its goal to the pieces of its plan, with the jobs around it. What was dropped stays visible, and may fade slowly. It begins with one branch. On a phone, smaller jobs are tried, with less detail before things shrink. | 2027-01-01 |
 | To notice from the corner of the eye, to know one's way around, to see patterns and to enjoy it are aims of the world too, beside finding something fast. | 2027-01-01 |
 | A project has jobs, and a job has tasks. I suggested the name, and the sessions settled it. A request is what somebody asks for. | 2027-01-01 |

@@ -143,7 +143,7 @@ first, and nobody waits for my opinion on what is not [mine to decide](../AGENTS
 | Lane | Now | Next |
 | --- | --- | --- |
 | Order and documents | The main points and the day's decisions in the documents, and why Denden stands still if it does | One request at a time for what Denden does not pick |
-| The world and the pages | One branch of the [project's body](world.md#zoomed-out-to-projects) with its pieces. The smooth zoom (#626) and the body with its branches (#651) are on `main` | Titles at the branches, then the page of the plan goes, then the word *job* |
+| The world and the pages | One branch of the [project's body](world.md#zoomed-out-to-projects) with its pieces. The smooth zoom (#626) and the body with its branches (#651) are on `main` | Titles inside the bubbles of the branches, then the page of the plan goes, then the word *job* |
 | Planning | Watching what Denden picks: #672, from its pick of 00 UTC on 2 January, is the first change that Denden chose, wrote, had reviewed and landed with no session in between. A trial that judges the seven pieces of [updates without a gap](roadmap.md#den-stays-reachable), and on which nobody acts yet ([why](v2.md#what-a-project-is)) | The Git work of a choice out of the loop that starts everything, then #535 |
 | Invariants | One policy of [recovery](design.md#outages) for all workers (#613), on `main` since the evening of 1 January: a service that is away no longer ends a task within seconds | Whether tasks outlast the next outage |
 | Who may act | The server checks at each write to Knowledge that the calling task may do it (#612). A model's opinion on what may land is built (#633) and in use (#635) | The same check for GitHub |
