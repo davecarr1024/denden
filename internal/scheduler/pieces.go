@@ -5,6 +5,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -74,6 +76,52 @@ func hydrate(ctx context.Context, db querier, tasks []*taskv1.Task) error {
 			}
 			*v.pieces = nil
 		}
+	}
+	return nil
+}
+
+// split returns the record to store for a task, and adds to pieces those that the
+// record names in place of a large value, by their SHA-256. The task is as
+// before when split returns.
+func split(t *taskv1.Task, pieces map[string][]byte) []byte {
+	input, complete, outcome := t.Input, t.CompleteInput, t.Outcome
+	defer func() {
+		t.Input, t.CompleteInput, t.Outcome = input, complete, outcome
+		t.InputPieces, t.CompleteInputPieces, t.ValuePieces = nil, nil, nil
+	}()
+	take := func(value *anypb.Any, names *[][]byte) *anypb.Any {
+		if len(value.GetValue()) <= pieceAbove {
+			return value
+		}
+		for _, piece := range cut(value.Value) {
+			name := sha256.Sum256(piece)
+			pieces[string(name[:])] = piece
+			*names = append(*names, name[:])
+		}
+		return &anypb.Any{TypeUrl: value.TypeUrl}
+	}
+	t.Input = take(input, &t.InputPieces)
+	t.CompleteInput = take(complete, &t.CompleteInputPieces)
+	if value := take(outcome.GetValue(), &t.ValuePieces); value != outcome.GetValue() {
+		t.Outcome = &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: value}}
+	}
+	return encode(t)
+}
+
+// savePieces stores the pieces that are not stored yet. It writes them in the
+// order of their names, so that two transactions that share some cannot each
+// wait for the other.
+func savePieces(ctx context.Context, tx pgx.Tx, pieces map[string][]byte) error {
+	if len(pieces) == 0 {
+		return nil
+	}
+	var names, parts [][]byte
+	for _, name := range slices.Sorted(maps.Keys(pieces)) {
+		names, parts = append(names, []byte(name)), append(parts, pieces[name])
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO pieces (hash, piece) SELECT * FROM unnest($1::bytea[], $2::bytea[])
+		ON CONFLICT (hash) DO NOTHING`, names, parts); err != nil {
+		return fmt.Errorf("save pieces: %w", err)
 	}
 	return nil
 }
