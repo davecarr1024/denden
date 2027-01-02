@@ -1173,9 +1173,27 @@ check took 51 percent of their time, writing and repairs 30, waiting for a worke
 | --- | --- | --- |
 | Split the server into more services | Not now. No measured wait comes from its being one program. What takes longest in a release is copying and comparing the database, and waiting for a busy writer mostly takes seconds | [A part has to change, fail or scale alone](v2.md#where-this-leads) |
 | More workers or machines | Not now. Both writers were idle most of 1 January | Work waits because the machine is full |
-| A better order in the scheduler | Not now. It could remove only part of those 7 percent | More requests are open than workers most of the time, and the wait passes 10 percent |
+| A better order for handing out ready tasks | Not now. It could remove only part of those 7 percent | More requests are open than workers most of the time, and the wait passes 10 percent |
 | Deciding how much starts | Yes: the use of the plans is to set it, in place of fixed numbers | Plans still run dry early or end far below their target |
 | More changes side by side | Up to three, and four once changes land together. In a simulation with the files of 359 landed changes, 3 percent hit the same lines as another with two side by side, 8 with four, 16 with eight and 29 with sixteen | A change uses about half as much of the plans, or there are several projects |
+
+***Not now* is not *never*.** These results are about the work of one project in its first days, and about the next step
+only. What they leave open:
+
+- **Scheduling is more than handing out ready tasks.** Which work is worth starting, what is grouped, what is used again and
+  what is checked first can also save some of the other 93 percent. Telling a failed check early and landing together are
+  already steps of that kind. [More of them](ideas.md#scheduling) come one at a time, each with its measurement.
+- **Counting changes is the first form of a controller of resources.** Changes differ widely in cost: of 245 past
+  requests, the dearest tenth used at least nine times as much of Claude as the cheapest tenth did at most, by list
+  prices. A later form counts what a piece is expected to use, from records of similar ones, and not one place for each. It keeps apart the plans, money, the machine, GitHub, my attention and time. What is built now must not stand in the way: how full
+  a resource is stays apart from how a change is chosen, and knows nothing of pull requests.
+- **Context is shared on several levels,** and a trial of one says nothing about the others: knowledge in versions,
+  large values stored once, only the needed part given to a worker, the same text sent once, a provider's cache, and
+  results used again. Stored values and exact results are shared today. No level may turn the words of a change
+  into instructions.
+- **How many changes fit side by side depends on which.** The figures above are for changes picked without
+  looking at each other. Denden could pick those that name other files and contracts than what is under way, and then
+  more than four may fit. The plans stay the limit before that.
 
 <a name="v3-several-changes-at-once"></a>
 ### V3: Several Changes At Once
