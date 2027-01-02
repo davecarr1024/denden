@@ -55,6 +55,18 @@ func latestRetry(t *taskv1.Task) *taskv1.Attempt {
 	return latest
 }
 
+// PauseLifted reports whether NotBefore no longer holds a task back: a price was
+// refused, and the pause is only there because the plan of the last attempt could
+// not take the input. That plan stays ruled out by PlanWaits, and no other has a
+// reason to wait, also one that the scheduler does not route.
+func PauseLifted(t *taskv1.Task) bool {
+	if t.UnaffordableMicrodollars == 0 || len(t.Attempts) == 0 {
+		return false
+	}
+	last := t.Attempts[len(t.Attempts)-1]
+	return last.PlanRetryAt.AsTime().Equal(IncompatibleUntil()) && latestRetry(t) == nil
+}
+
 // PlanWindow reports whether another plan may bypass NotBefore.
 func PlanWindow(t *taskv1.Task) bool {
 	if t.State != taskv1.State_STATE_READY || t.NotBefore == nil || len(t.Attempts) == 0 {

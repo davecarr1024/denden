@@ -228,11 +228,16 @@ func saveTasks(ctx context.Context, tx pgx.Tx, root string, tree *task.Tree, bef
 		if key != "" {
 			saved = `ON CONFLICT (contract, open_key) WHERE human AND state = 2 AND open_key IS NOT NULL DO NOTHING`
 		}
+		// The column only spares claims the work, so a lifted pause is left out of it.
+		notBefore := optionalTime(t.NotBefore)
+		if task.PauseLifted(t) {
+			notBefore = nil
+		}
 		done, err := tx.Exec(ctx, `
 			INSERT INTO tasks (id, root, state, contract, contract_version, human, not_before, deadline, stalled, record, plan_wait, open_key)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12, '')) `+saved,
 			t.Id, root, int32(t.State), t.Contract, t.ContractVersion, t.Human,
-			optionalTime(t.NotBefore), deadline(t), stalled, record, planWait(t), key)
+			notBefore, deadline(t), stalled, record, planWait(t), key)
 		if err != nil {
 			return "", fmt.Errorf("save task %s: %w", t.Id, err)
 		}
