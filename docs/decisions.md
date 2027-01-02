@@ -140,7 +140,7 @@ UTC. How it works is in the document that it links to.
 | On a phone, every page has one slim bar on top, with a menu for the pages and a button for the box. It leaves while I scroll down and returns when I scroll up. What waits for me shows in it. Larger screens stay as they are, but for the page of the world. | 2026-12-30 |
 | Den's pages get tests that use a real browser with its own mouse and touch, since what I do with my hands is what they are for. It is worth building the helpers for that now. | 2026-12-30 |
 | The world view and Den's pages are pursued briskly, in a lane of their own beside the plan. This replaces the pause of the world view. | 2026-12-30 |
-| Den has five tabs: World, For you with Trouble, Bootstrap, Knowledge, and Execution. The other pages open by a link, and a tab for projects comes with the zoom to them. This is because the tabs repeat much of each other. | 2026-12-31 |
+| Den has six tabs: World, For you with Trouble, Project, Bootstrap, Knowledge, and Execution. Project shows the full state of the project, which I asked for after the other five. The other pages open by a link, because the tabs repeated much of each other. | 2027-01-01 |
 | Bootstrap answers *How are we doing?* with more pictures: first what is spent, then the progress, the pace, what holds work up, and the list of changes. | 2026-12-31 |
 | Stop is no tab, but a control in the corner of every page that turns all of Denden off and on. Who may start it again [stays as it is](design.md#who-may-do-what). | 2026-12-31 |
 | Every page has three depths: a summary, details on demand, and below them the stored data as it is, for finding faults. | 2026-12-31 |
