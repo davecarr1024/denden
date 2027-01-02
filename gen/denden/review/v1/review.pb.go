@@ -292,7 +292,8 @@ type Material struct {
 	Difference string `protobuf:"bytes,3,opt,name=difference,proto3" json:"difference,omitempty"`
 	// The changed files as they are at the head, in full.
 	Files []*File `protobuf:"bytes,4,rep,name=files,proto3" json:"files,omitempty"`
-	// The project's rules and design as they are at the base.
+	// The project's rules and design as they are at the base. A long document may
+	// hold only what a reviewer is shown of it, with the headings of the rest.
 	Rules []*File `protobuf:"bytes,5,rep,name=rules,proto3" json:"rules,omitempty"`
 	// Changed files that are not shown in full: they were deleted, a program wrote
 	// them, or they are not text.
@@ -374,10 +375,11 @@ func (x *Material) GetUnshown() []string {
 }
 
 type Commit struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Patch         string                 `protobuf:"bytes,3,opt,name=patch,proto3" json:"patch,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Message string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	// A patch that is the whole difference may be replaced by words that say so.
+	Patch         string `protobuf:"bytes,3,opt,name=patch,proto3" json:"patch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

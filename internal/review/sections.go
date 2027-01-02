@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	"github.com/davecarr1024/denden/internal/project"
@@ -59,6 +60,25 @@ func shownRules(m *reviewv1.Material) map[string]string {
 	return shown
 }
 
+// keepShown takes out of the material what no reviewer is shown, so that it does not count
+// against the limit. The question about what is left is the same as about all of it, also
+// in an older program, so what is stored needs no new form.
+func keepShown(m *reviewv1.Material) {
+	shown := shownRules(m)
+	for _, rule := range m.GetRules() {
+		pieces := project.Pieces(rule.Path, shown[rule.Path])
+		// Links are followed only from a document with named sections. One that would lose
+		// all of its names and still links somewhere stays whole.
+		if slices.ContainsFunc(pieces, func(p project.Piece) bool { return p.Name != "" }) ||
+			!slices.ContainsFunc(pieces, func(p project.Piece) bool { return len(p.Links) > 0 }) {
+			rule.Text = shown[rule.Path]
+		}
+	}
+	for _, commit := range m.GetCommits() {
+		commit.Patch = shownPatch(commit, m)
+	}
+}
+
 // concerning says which pieces of the documents concern the change: those that name what
 // it changes or that it alters, and those that one of these links to.
 func concerning(m *reviewv1.Material, documents map[string][]project.Piece) map[string]map[int]bool {
@@ -103,6 +123,10 @@ func concerning(m *reviewv1.Material, documents map[string][]project.Piece) map[
 func namingAny(paths []string) *regexp.Regexp {
 	var names []string
 	for _, file := range paths {
+		// No text names it, and no expression can hold it. Encoding the material refuses it.
+		if !utf8.ValidString(file) {
+			continue
+		}
 		names = append(names, regexp.QuoteMeta(file))
 		if folder := path.Dir(file); strings.HasPrefix(folder, "internal/") || strings.HasPrefix(folder, "cmd/") {
 			names = append(names, regexp.QuoteMeta(folder))
