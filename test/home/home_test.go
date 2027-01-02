@@ -620,6 +620,10 @@ PATH="${PATH#*:}" exec docker "$@"
 `)
 	h.script("up", next)
 	h.expectVersion(next)
+	times, err := os.ReadFile(filepath.Join(h.dir, "home", "times"))
+	if err != nil || !regexp.MustCompile(`(?m)^away \d+s\nswitch \d+s$`).Match(times) {
+		h.t.Errorf("how long the pages were away is not noted: %q, %v", times, err)
+	}
 	during, err := os.ReadFile(filepath.Join(h.dir, "home", "during"))
 	if err != nil || strings.TrimSpace(string(during)) != "0" {
 		h.t.Errorf("a version that keeps its data was tried on a copy, or Den was held still: %q, %v", during, err)

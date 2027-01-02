@@ -712,14 +712,17 @@ swap() {
   mark wait
   say "switching Den over"
   # Nothing may add work between the last look and the new server.
-  quietly home stop worker && quietly home stop server && goes_on "$1" || exit 1
+  quietly home stop worker || exit 1
+  local stopped=$SECONDS
+  quietly home stop server && goes_on "$1" || exit 1
   # What there was to go back to is older than what Den held just now.
   rm -f "$dir/back" "$dir/after"
   home_commit="$1"
   # Den counts as changed only once the new server answers, so that a run that is cut
   # off leaves the version before.
   failed_page=""
-  if ! open_server || ! pages_load "http://localhost:$port"; then
+  # How long nobody got a page is noted by itself, as a part of the switch.
+  if ! open_server || ! { echo "away $((SECONDS - stopped))s" >>"$dir/times" || true; pages_load "http://localhost:$port"; }; then
     gave_up "$1" "$failed_page"
     say "Den does not start as ${1:0:12}, so it goes back to ${previous:0:12}, with the same data"
     home_commit="$previous"
