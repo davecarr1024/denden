@@ -333,7 +333,7 @@ func TestAChangeThatCannotBeShownCostsNothing(t *testing.T) {
 	}{
 		"too large as a whole":  {base, big, "too large to review"},
 		"too much to show":      {big, many, "more than"},
-		"too many large files":  {many, edited, "files and rules are too large"},
+		"too many large files":  {many, edited, "changed files alone take"},
 		"rules too large":       {rules, after, "is over"},
 		"not an ancestor":       {many, base, "not an ancestor"},
 		"short commit":          {"abc", base, "full ID"},

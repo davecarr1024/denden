@@ -1343,8 +1343,9 @@ and hands off to the last.
    the [decisions](decisions.md), this design, and the documents on [developing](developing.md) and
    [watching](watching.md) as they are at the base, so that a change cannot relax
    the rules of its own review. Files that the head does not have, and generated and binary
-   files, are named but not shown in full. A change that does not fit in a stored
-   value, about 768 KiB, fails before anything is paid for.
+   files, are named but not shown in full. It keeps only what a reviewer is shown, such as the
+   sections below and a single commit's patch once. A change that then does not fit
+   in a stored value, about 768 KiB, fails before anything is paid for.
 2. `FindDefects` and `FindSimplifications` ask a model about that material, and
    may run in parallel. No model is asked about a change of no commits. The
    answer's schema lists the material's files, if there are 1 to 250 of them, so
