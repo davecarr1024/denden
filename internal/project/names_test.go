@@ -242,6 +242,44 @@ func formedPiece(p Piece) []string {
 	return wrong
 }
 
+// What the plan holds says which of the goals that last it serves. A goal is a section of the
+// roadmap with a line "Purpose:".
+func TestThePlanServesTheLastingGoals(t *testing.T) {
+	t.Parallel()
+	text, err := os.ReadFile("../../docs/roadmap.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var goals, serving []string
+	for _, piece := range Pieces("docs/roadmap.md", string(text)) {
+		for line := range strings.Lines(piece.Text) {
+			switch {
+			case strings.HasPrefix(line, "Purpose: "):
+				goals = append(goals, "(#"+piece.Name+")")
+			case strings.HasPrefix(line, "Serves: "):
+				serving = append(serving, line)
+			case piece.Name == "the-order" && strings.HasPrefix(line, "| ") && line[2] >= '1' && line[2] <= '9':
+				cells := strings.Split(strings.TrimSpace(line), " | ")
+				serving = append(serving, cells[len(cells)-1])
+			}
+		}
+	}
+	if len(goals) != 7 || len(serving) < 7 {
+		t.Fatalf("%d lasting goals and %d parts that serve one", len(goals), len(serving))
+	}
+	for _, line := range serving {
+		links := regexp.MustCompile(`\([^)]*\)`).FindAllString(line, -1)
+		if len(links) == 0 {
+			t.Errorf("%q names no goal", line)
+		}
+		for _, link := range links {
+			if !slices.Contains(goals, link) {
+				t.Errorf("%q serves %s, which is no lasting goal", line, link)
+			}
+		}
+	}
+}
+
 func TestPiecesOfThePlanSayWhatWouldShowThem(t *testing.T) {
 	t.Parallel()
 	text, err := os.ReadFile("../../docs/roadmap.md")
