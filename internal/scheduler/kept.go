@@ -97,6 +97,8 @@ func (c *recordCache) load(ctx context.Context, tx pgx.Tx, started time.Time, wh
 		err = errors.Join(err, proto.Unmarshal(record, tasks[i]))
 	}
 	if len(missing) > 0 {
+		var fetched []*taskv1.Task
+		var records [][]byte // As stored, or nil where it names pieces.
 		// One row at a time, so that only what is kept stays in memory.
 		rows, _ = tx.Query(ctx, "SELECT id, record FROM tasks WHERE id = ANY($1)", missing)
 		_, fetchErr := pgx.CollectRows(rows, func(row pgx.CollectableRow) (struct{}, error) {
@@ -107,11 +109,27 @@ func (c *recordCache) load(ctx context.Context, tx pgx.Tx, started time.Time, wh
 			tasks[i] = &taskv1.Task{}
 			err := errors.Join(scanErr, proto.Unmarshal(record, tasks[i]))
 			if err == nil {
-				c.put(versions[i], record)
+				fetched = append(fetched, tasks[i])
+				if namesPieces(tasks[i]) {
+					record = nil
+				}
+				records = append(records, record)
 			}
 			return struct{}{}, err
 		})
 		err = errors.Join(err, fetchErr)
+		if err == nil {
+			err = hydrate(ctx, tx, fetched)
+		}
+		for i, t := range fetched {
+			if err != nil {
+				break
+			}
+			if records[i] == nil {
+				records[i] = encode(t) // Kept whole, so that its pieces are not read again.
+			}
+			c.put(versions[at[t.Id]], records[i])
+		}
 	}
 	if err != nil {
 		return nil, fmt.Errorf("load tasks: %w", err)
