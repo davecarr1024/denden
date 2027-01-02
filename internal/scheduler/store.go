@@ -286,6 +286,9 @@ type querier interface {
 // loadTasks returns the tasks that the end of a SELECT statement chooses.
 func loadTasks(ctx context.Context, db querier, which string, args ...any) ([]*taskv1.Task, error) {
 	tasks, err := loadRecords[taskv1.Task](ctx, db, "SELECT record FROM tasks "+which, args...)
+	if err == nil {
+		err = hydrate(ctx, db, tasks)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("load tasks: %w", err)
 	}

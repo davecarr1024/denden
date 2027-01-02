@@ -275,9 +275,15 @@ type Task struct {
 	// Set when a person's task becomes ready, if its contract limits how long it
 	// waits. Unanswered at this time, by the database's clock, its whole request is
 	// cancelled. Unset means that it waits without a limit.
-	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,23,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,23,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// The next three are set only in a stored record. A large value is left empty
+	// there, and these name the pieces that it was cut into, in order, by their
+	// SHA-256. Whoever reads a record puts the values back.
+	InputPieces         [][]byte `protobuf:"bytes,24,rep,name=input_pieces,json=inputPieces,proto3" json:"input_pieces,omitempty"`
+	CompleteInputPieces [][]byte `protobuf:"bytes,25,rep,name=complete_input_pieces,json=completeInputPieces,proto3" json:"complete_input_pieces,omitempty"`
+	ValuePieces         [][]byte `protobuf:"bytes,26,rep,name=value_pieces,json=valuePieces,proto3" json:"value_pieces,omitempty"` // Of the value of outcome.
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Task) Reset() {
@@ -467,6 +473,27 @@ func (x *Task) GetOrigin() *Origin {
 func (x *Task) GetExpiresAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *Task) GetInputPieces() [][]byte {
+	if x != nil {
+		return x.InputPieces
+	}
+	return nil
+}
+
+func (x *Task) GetCompleteInputPieces() [][]byte {
+	if x != nil {
+		return x.CompleteInputPieces
+	}
+	return nil
+}
+
+func (x *Task) GetValuePieces() [][]byte {
+	if x != nil {
+		return x.ValuePieces
 	}
 	return nil
 }
@@ -1718,7 +1745,7 @@ var File_denden_task_v1_task_proto protoreflect.FileDescriptor
 
 const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\n" +
-	"\x19denden/task/v1/task.proto\x12\x0edenden.task.v1\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x92\b\n" +
+	"\x19denden/task/v1/task.proto\x12\x0edenden.task.v1\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8c\t\n" +
 	"\x04Task\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bcontract\x18\x02 \x01(\tR\bcontract\x12)\n" +
@@ -1747,7 +1774,10 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\x06unlike\x18\x14 \x03(\tR\x06unlike\x12.\n" +
 	"\x06origin\x18\x16 \x01(\v2\x16.denden.task.v1.OriginR\x06origin\x129\n" +
 	"\n" +
-	"expires_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"0\n" +
+	"expires_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12!\n" +
+	"\finput_pieces\x18\x18 \x03(\fR\vinputPieces\x122\n" +
+	"\x15complete_input_pieces\x18\x19 \x03(\fR\x13completeInputPieces\x12!\n" +
+	"\fvalue_pieces\x18\x1a \x03(\fR\vvaluePieces\"0\n" +
 	"\x06Origin\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04link\x18\x02 \x01(\tR\x04link\"3\n" +

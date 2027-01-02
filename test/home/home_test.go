@@ -501,12 +501,12 @@ PATH="${PATH#*:}" exec docker "$@"
 			t.Errorf("the parts of the upgrade are not noted: %q, %v", times, err)
 		}
 		sizes, err := os.ReadFile(filepath.Join(h.dir, "home", "sizes"))
-		said := `^backup [0-9.]+[KMG], database [0-9]+ [kMG]B; largest: (\w+ [0-9]+ [kMG]B(, )?){3}\n$`
+		said := `^backup [0-9.]+[KMG], database [0-9]+ [kMG]B; largest: (\w+ [0-9]+ [kMG]B(, )?){3}(; waited: cpu [0-9]+% mem [0-9]+% io [0-9]+%)?\n$`
 		if err != nil || !regexp.MustCompile(said).Match(sizes) {
 			t.Errorf("the sizes of the data are not noted: %q, %v", sizes, err)
 		}
 		kinds, err := os.ReadFile(filepath.Join(h.dir, "home", "kinds"))
-		if err != nil || !regexp.MustCompile(`^tasks [0-9]+MB, changed in a day [0-9]+MB, input twice [0-9]+MB; most: .*\n$`).Match(kinds) {
+		if err != nil || !regexp.MustCompile(`^tasks [0-9]+MB, [0-9]+MB in a day; once: whole [0-9]+MB, cut [0-9]+MB; most: .*\n$`).Match(kinds) {
 			t.Errorf("what the tasks hold is not noted: %q, %v", kinds, err)
 		}
 		calls, err := os.ReadFile(filepath.Join(h.dir, "home", "calls"))
