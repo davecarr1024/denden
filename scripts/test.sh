@@ -73,8 +73,9 @@ pages | publish | ask | develop)
   # this some waited too long for an answer.
   tests+=(-parallel 8)
   if [ "$share" != 1/1 ]; then
+    # In the order of the files, because the tests of one file take about as long as each other.
     names="$(grep -hoE '^func (Test|Example|Fuzz)[A-Za-z0-9_]*' "internal/$part"/*_test.go |
-      cut -d' ' -f2 | grep -vx TestMain | sort | own_share | paste -sd'|')"
+      cut -d' ' -f2 | grep -vx TestMain | own_share | paste -sd'|')"
     tests+=(-run "^($names)\$")
   fi
   ;;

@@ -7,7 +7,7 @@
 source "$(dirname "$0")/lib.sh"
 module=github.com/davecarr1024/denden
 # The packages whose tests take longest, and over how many machines each is spread.
-declare -A slow=([pages]=4 [publish]=3 [ask]=3 [develop]=2)
+declare -A slow=([pages]=4 [publish]=4 [ask]=3 [develop]=2)
 
 # Prints the folders of the packages that differ from main and of what imports them. It
 # reads the text alone, so that finding the parts needs no Go.
@@ -22,7 +22,7 @@ near() {
   done | sort -u)"
   {
     echo "$changed"
-    for dir in $changed; do git grep -lF "\"$module/$dir\"" -- '*.go' | xargs -r -n1 dirname; done
+    for dir in $changed; do { git grep -lF "\"$module/$dir\"" -- '*.go' || true; } | xargs -r -n1 dirname; done
   } | grep -vxF . | sort -u
 }
 

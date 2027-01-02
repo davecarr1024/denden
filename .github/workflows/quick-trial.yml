@@ -1,6 +1,6 @@
 name: quick check trial
 
-# A trial on this branch only. It is never for main.
+# A trial on heads that failed the check, on this branch only. It is never for main.
 on:
   push:
     branches: [claude/quick-trial]
@@ -9,12 +9,49 @@ permissions:
   contents: read
 
 jobs:
-  times:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: parts
+        run: |
+          cp scripts/quick.sh scripts/test.sh /tmp
+          while read -r sha base; do
+            git fetch -q origin "$sha" "$base"
+            git checkout -qf "$sha"
+            cp /tmp/quick.sh /tmp/test.sh scripts/
+            git update-ref refs/remotes/origin/main "$base"
+            scripts/quick.sh parts | jq -c --arg sha "$sha" --arg base "$base" '.[] | {sha: $sha, base: $base, part: .}'
+          done <<'HEADS' | jq -sc . | sed 's/^/parts=/' | tee -a "$GITHUB_OUTPUT"
+          c820ce174e396f24848e1e8ff193627ac19fb842 1084de6e1b9b4838a6e35ea12dd39abbb6c2e1b5
+          44aab10eacf721f4b2b3239aec0d9c4a130e8929 6390b6137a2d3c55986939cee2f312da783dd6d1
+          79c069714fdec0116b0a34100a12137f34942aff d4000991a543cfb99ceecb8e0a4aaab1aef76894
+          HEADS
+  part:
+    needs: plan
+    name: ${{ matrix.it.sha }} ${{ matrix.it.part }}
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        it: ${{ fromJSON(needs.plan.outputs.parts) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
+      - run: cp scripts/quick.sh scripts/test.sh /tmp
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.it.sha }}
       - uses: ./.github/actions/go
         with:
-          kind: test
-      - run: GOFLAGS=-v scripts/test.sh publish | grep -E -- '^(--- |ok|FAIL)'
+          kind: ${{ startsWith(matrix.it.part, 'lint') && 'cluster' || 'test' }}
+      - run: git fetch --no-tags --depth=1 origin "+$BASE:refs/remotes/origin/main"
+        env:
+          BASE: ${{ matrix.it.base }}
+      - run: cp /tmp/quick.sh /tmp/test.sh scripts/ && scripts/quick.sh ${{ matrix.it.part }}
