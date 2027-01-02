@@ -817,9 +817,10 @@ fixes its own failures.
 5. [The loop](v2.md#the-loop), `DevelopChange`, driven by `CloseRound` and
    `NextStep`: a failed check returns its bounded, cleaned log to `FixFindings` as
    a blocking item, without paying for a review, and counts against the same cap
-   and round limit. Still missing: the loop ends and says so when the cap does not cover
-   another round; today that round waits. This was to come before the second change, but
-   rounds have cost far less than their cap, so it has not mattered yet.
+   and round limit. A round that what is left of the cap does not cover waits about a quarter of an
+   hour for a cheaper writer. Then it ends and says so, and a head that passed is opened.
+   It stays like that: the loop cannot know what a writer that has not tried yet would cost,
+   and ending at once would give up repairs that the other provider can still pay for (#660).
 6. **A cap for each month** over all requests, which the server enforces before a
    paid attempt starts. It comes before the first paid run.
 7. **Protect the authority.** Keep the [workers' secret](design.md#the-workers-secrets)
@@ -838,11 +839,9 @@ fixes its own failures.
 **What remains here.** The contract list, generation from named
 `proto/` inputs, step 9 and a round for a finding ranked *should fix* are
 built. Follow [the order](#the-order) for writer selection and landing.
-End a request at once, and say so, if what is left of its cap cannot pay for the next round or
-review, and test that with the lookup path of step 5 too. [Today](developing.md) it waits, as the
-paragraph *Not yet* there says: a quarter of an hour, and an hour more if Codex has handed the
-round back. Denden picked the test alone on 1 January, and its writer rightly changed nothing,
-because the code does not do this yet. Measure the check in step 8 alongside each change.
+A round that the cap does not cover [waits a quarter of an hour](developing.md), which is meant to
+be so. If Codex has handed the round back, it waits an hour more, which nothing needs.
+Measure the check in step 8 alongside each change.
 
 For example, run the same check with different limits on concurrent
 jobs. Preserve failures, queue time and the time spent repeating work.
@@ -869,8 +868,8 @@ The coordinator covers reviews and landings outside the
   tasks run one after the other. With two eligible workers, race to claim
   the same task and require one live lease.
 - A model program that fails with a secret in its message leaves no trace of it.
-- A round beyond the limit, or one that what is left of the cap does not cover, is
-  not started, and the loop says which.
+- A round beyond the limit is not started. One that no writer can pay for with what is
+  left of the cap ends, and the request says which.
 - One real request ends in a patch on `main` without edits by hand. Its task shows
   the request, base, model, and cost.
 
