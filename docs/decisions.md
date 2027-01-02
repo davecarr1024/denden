@@ -16,11 +16,12 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| The project is organized by seven [goals that last](roadmap.md#what-stays-firm): computational substrate, resource optimization, knowledge and context, persistent intent, human governance, operational reliability and observability. Being bootstrapped is a milestone across them and not what orders the project. Jobs attach to the goal that they serve. So the map can stay recognizable for years, and its branches grow instead of being replaced with each plan. | 2027-01-02 |
 | Normal use of Denden needs no terminal. What I type on the server today gets a place in Den, with the right proof of who does it, and a record. Only the way in for an emergency stays a matter of the terminal. [How](roadmap.md#what-sessions-still-do) | 2026-12-30 |
 | The state of the work is kept in this repository, so that the loss of a conversation loses nothing. [Where things stand](standing.md) | 2026-12-30 |
 | Denden adapts to what already works for a person, and does not ask them to work differently. [Why](philosophy.md#keeping-what-works) | 2026-12-30 |
 | Work is [one prioritized list](roadmap.md#the-order), done from the top. Nothing is planned for after a test or a date. | 2026-12-30 |
-| The architecture stays fluid for now, with experiments and improvements. What has to be clear is the [goals](roadmap.md#what-stays-firm): Denden develops itself, manages its cost, is easy to watch and look into, and optimizes and tunes itself. | 2026-12-30 |
+| The architecture stays fluid for now, with experiments and improvements. What has to be clear is the [goals](roadmap.md#what-stays-firm). | 2026-12-30 |
 | The sessions that develop Denden own that development and its pace. They use their judgment within what was decided and these documents, find the main points there instead of asking me again, and do not wait for my opinion: I would rather react to what I can see. They may add goals and adjust them, and a real change of direction stays mine. That gives Denden itself no such right. [How](../AGENTS.md#how-sessions-work) | 2027-01-01 |
 | Developing Denden is a pilot of using it, and a way to find out what it must be able to do. | 2026-12-30 |
 | Den is to end up dependable, able to grow and shrink with its load, and changeable while it runs: solid deployments, monitoring, and a system that heals itself. It gets there in steps, because it already runs. | 2026-12-30 |

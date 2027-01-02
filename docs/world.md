@@ -110,8 +110,7 @@ selects the map as text.
 
 *Decided on 1 January. The zoom and the body with its branches run since that day, and the rest does not yet. It is a
 first design, kept loose until it has been used.
-[What a project is](v2.md#what-a-project-is) has its own home. The [map of the plan](watching.md) at `/plan` was the
-first try, a page of its own beside the world, and is going.*
+[What a project is](v2.md#what-a-project-is) has its own home.*
 
 **A project is what should be true, and its jobs are what happens now.** The project is lasting: its goal, its plan
 and what was dropped. The jobs are a picture of this moment, and come and go around it.
@@ -126,11 +125,17 @@ on these pages so far. A *request* is what a person or Denden asks for, and it c
   only a new movement goes on to the projects. The owner used it on the day it came: it took a few tries, was
   found without help, and is to stay. Every later level, such as a branch that opens into its pieces, stops the same way.
 - **Every project is there,** each as a cell of its own, also when only one exists.
-- **A project has a body.** The goal is its center, each large part of the plan is a branch, and the pieces grow
-  outward on it, as the steps of a job do. The body is small and dense, lies still in the middle, and stays when
-  nothing runs.
-- **The jobs stand around the body,** near the branch that they serve, with a thin stem to it. The stem says what
-  a job was meant for, not what it achieved. A job whose target is not recorded says so, and nothing guesses one.
+- **A project has a body.** Its center is what the project is for, and each of its
+  [lasting goals](roadmap.md#what-stays-firm) is a branch. The parts of the plan grow outward on the goal that they
+  serve, and the pieces on those, as the steps of a job do. The body is small and dense, lies still in the middle,
+  and stays when nothing runs. Until the map draws the goals, its branches are the rows of the order.
+- **Each goal keeps its place for years.** A goal gets its direction from the center once, and no work that comes, grows
+  or ends moves it there. A goal with nothing under way is drawn all the same.
+- **A milestone is no branch.** It goes across the goals: the parts of the plan that belong to it can be picked out on
+  each of them. The one now is that Denden is bootstrapped.
+- **The jobs stand around the body,** near the goal that they serve, with a thin stem to the part of the plan that they
+  were chosen from. The stem says what a job was meant for, not what it achieved. A job whose target is not recorded
+  says so, and nothing guesses one.
 - **A job that succeeds never marks a piece as done.** That is [judged on its own](v2.md#what-a-project-is), and the
   map shows only what was recorded.
 - **Progress is seen piece by piece.** Each shows whether it is open, partly there or done, or that nobody has checked
@@ -160,10 +165,6 @@ few days of use it is judged by more than speed, since noticing, knowing one's w
 
 It stops or changes when what waits for the owner is found more slowly than before, or when jobs are often read as
 belonging to the wrong branch.
-
-**The page `/plan` goes.** The owner decided so on 1 January, after a look at the live world: a tap on
-a branch slides its details in beside the map, and no link leads from the world to a page of cells and back. An old
-address leads to the world.
 
 **The title of a branch stands inside its bubble,** since the bubble is that goal. The map shows no number at any
 distance: farther out the words fade and the bubble stays. The number stands only in the details and in the project's
