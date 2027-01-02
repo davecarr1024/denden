@@ -1185,8 +1185,9 @@ only. What they leave open:
   already steps of that kind. [More of them](ideas.md#scheduling) come one at a time, each with its measurement.
 - **Counting changes is the first form of a controller of resources.** Changes differ widely in cost: of 245 past
   requests, the dearest tenth used at least nine times as much of Claude as the cheapest tenth did at most, by list
-  prices. A later form counts what a piece is expected to use, from records of similar ones, and not one place for each. It keeps apart the plans, money, the machine, GitHub, my attention and time. What is built now must not stand in the way: how full
-  a resource is stays apart from how a change is chosen, and knows nothing of pull requests.
+  prices. A later form counts what a piece is expected to use, from records of similar ones, and not one place for each.
+  It keeps apart the plans, money, the machine, GitHub, my attention and time. What is built now must not stand in the
+  way: how full a resource is stays apart from how a change is chosen, and knows nothing of pull requests.
 - **Context is shared on several levels,** and a trial of one says nothing about the others: knowledge in versions,
   large values stored once, only the needed part given to a worker, the same text sent once, a provider's cache, and
   results used again. Stored values and exact results are shared today. No level may turn the words of a change
