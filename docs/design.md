@@ -1474,7 +1474,8 @@ gave the first. A change that a person has to approve needs no more AI reviews t
 `ReviewChange` asks for the search for defects as `AvailableProjectDefects`. Codex's plan is
 first on its list, and Claude does it only after Codex's plan refused that very task for its
 quota, and only until that attempt may be repeated, or to spare Codex, as below. For Codex, a reading of its plan at
-Denden's ceiling counts as such a refusal, and so does one that says the limit is reached. A
+Denden's ceiling counts as such a refusal, and so does one that says the limit is reached. For
+this search the ceiling of the week is [2 points lower](#first-model-provider). A
 message alone does not, and neither does a worker that is not there or only busy. The
 scheduler writes on the attempt for whom Claude stood in. It gets the same question and
 material as Codex would, and nothing of the writing. The writer's worker gives the answer for
@@ -2174,6 +2175,12 @@ above 90%, the task waits until the window resets, and the plan is read again at
 least every hour. It also waits if the program cannot say how full a window is.
 One answer can still pass the ceiling after the check. The worker setting
 `DENDEN_CODEX_PLAN_CEILING` sets it.
+In a window of a week, or of a length that the program does not say, the search for defects
+that another plan may take stops 2 points below
+a ceiling of more than 2%, so that Claude [stands in](#a-second-opinion-while-a-plan-is-used-up)
+for it while Codex still gives what else it is asked for, such as its opinion on landing.
+Those points are not held for that opinion alone: the other work that Codex is asked for,
+such as a write or a proposal, can still use them up, and then the opinion waits too.
 
 **How the cap holds.** Claude Code reports an estimated cost for each run, and
 stops at a limit that it checks only between replies. So each attempt reserves

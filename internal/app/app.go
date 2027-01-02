@@ -121,6 +121,9 @@ const (
 	// claudeStop is where Denden stops asking Claude: only when the plan itself
 	// refuses, because it is for Denden alone.
 	claudeStop = 100
+	// keptForOpinions is how many points below Codex's ceiling, in its week, its
+	// search for defects that another plan may take stops.
+	keptForOpinions = 2
 	// readingPause is how often a reviewer reads how full its plan is.
 	readingPause = 15 * time.Minute
 	// expiryInterval is how often a server looks for workers that went silent.
@@ -641,7 +644,8 @@ func comparing(cfg config.Worker, readings reporting) ([]work.Implementation, er
 // reviewing returns how a worker reviews changes, and what keeps the reading of
 // its plan fresh meanwhile.
 func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.Implementation, func(context.Context), error) {
-	var reviewer, drafter model.Model
+	// searcher does the search for defects that another plan may take.
+	var reviewer, drafter, searcher model.Model
 	var writes []work.Implementation
 	var plan string
 	// revision marks the versions of what asks a model, once the way in which
@@ -652,7 +656,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 	case "claude":
 		claude := claudeCode(cfg)
 		claude.Report = readings.of(cfg.ClaudeQuota, claudeStop)
-		reviewer, plan = claude, cfg.ClaudeQuota
+		reviewer, searcher, plan = claude, claude, cfg.ClaudeQuota
 		claude.Budget = min(claude.Budget, maxShortAnswer)
 		drafter = claude
 	case "codex":
@@ -661,7 +665,12 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 		watch = func(ctx context.Context) {
 			asked.Watch(ctx, readingPause, func(err error) { log.WarnContext(ctx, "the plan's usage was not read", "error", err) })
 		}
-		reviewer, drafter = asked, asked
+		// Claude can stand in for the search, which uses far more of the plan than an
+		// opinion on landing, and for that opinion nobody can. So the search stops
+		// sooner in the week, which takes days to start again.
+		spared := asked
+		spared.KeptOfWeek = keptForOpinions
+		reviewer, drafter, searcher = asked, asked, spared
 		plan = codex.PlanName
 		// Codex has been asked for high effort since this revision.
 		revision = ".1"
@@ -670,7 +679,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
-	offers := slices.Concat(review.Implementations(reviewer, plan, review.Repositories{}),
+	offers := slices.Concat(review.ImplementationsSparing(reviewer, searcher, plan, review.Repositories{}),
 		propose.Implementations(drafter, plan, propose.Repositories{}), writes,
 		[]work.Implementation{upkeep.Gather(upkeep.Repositories{}), upkeep.Cut(upkeep.Repositories{})})
 	for i := range offers {
