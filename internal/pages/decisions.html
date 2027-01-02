@@ -15,7 +15,7 @@
 {{range .}}<p><a href="{{link .ID}}">{{text .ID}}</a>{{with .Start}} <span class="why">{{text .}}</span>{{end}}</p>
 {{end}}</section>{{end}}
 {{with .Unprepared}}<section id="unprepared"><h1>Failed or cancelled requests</h1>
-{{range .}}<article class="card"><p><a href="{{link .ID}}">{{text (or .Start .ID)}}</a></p><p>{{template "sign" .Sign}} {{template "why" .Sign}}</p></article>
+{{range .}}<article class="card"><p><a href="{{link .ID}}">{{text (or .Start .ID)}}</a></p><p>{{template "sign" .Sign}} {{template "why" .Sign}}</p>{{if .Again}}<form method="post" action="/wish"><input type="hidden" name="key" value="{{.Again}}"><input type="hidden" name="again" value="{{.ID}}"><p><button>Send again</button></p><p class="why">It goes with the same text and page context. {{.Warning}}</p></form>{{end}}</article>
 {{end}}</section>{{end}}
 <section id="decided"><h1>Decided</h1>
 {{range .Decided}}<article class="card"><h2><a href="{{link .Request}}">{{if .Proposal.GetQuestion}}A request that Denden did not understand{{else}}{{text .Proposal.GetTitle}}{{end}}</a></h2>{{with .Proposal.GetQuestion}}<p>Denden asked: {{text .}}</p>{{end}}<p>{{if .Approved}}Approved.{{else}}Not approved.{{end}} <span class="why">{{text .Note}}</span></p>

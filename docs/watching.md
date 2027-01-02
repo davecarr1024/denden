@@ -67,7 +67,10 @@ The same text sent again from another page starts no second proposal, and the fi
 stands. Once it is taken, For you says so and links to
 where it is prepared. While it is prepared, For you shows how it begins. If that fails or is
 cancelled, also after its proposal was drafted, For you shows it under Failed or cancelled
-requests, with its outcome, as long as it is among the requests that the page reads. Sending needs no script, and going back in the browser
+requests, with its outcome, as long as it is among the requests that the page reads. One whose
+[question expired](design.md#proposals) has **Send again** there for who may act. It sends the
+recorded text and page context as a new request, once, with the current commit and the usual cap.
+The old one stays cancelled and leaves the list. Sending needs no script, and going back in the browser
 does not empty the box. With scripts on, a half-written request is kept in the tab, also over a
 reload and on other pages. One that was sent and not confirmed is kept too, so that sending the
 same text again starts no second proposal. Both are forgotten once a page says that it was
