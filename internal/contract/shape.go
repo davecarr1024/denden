@@ -145,12 +145,17 @@ func onlyAdds(old []string, parts []part) bool {
 // Shape returns the parts of a contract as this program has it, in order.
 func Shape(name string) ([]string, error) {
 	parts, err := partsOf(name)
+	return hashesOf(parts), err
+}
+
+// hashesOf returns the hashes of the parts, in order.
+func hashesOf(parts []part) []string {
 	var hashes []string
 	for _, p := range parts {
 		hashes = append(hashes, p.hash)
 	}
 	slices.Sort(hashes)
-	return hashes, err
+	return hashes
 }
 
 type part struct {
@@ -169,6 +174,12 @@ func partsOf(name string) ([]part, error) {
 	if !ok || !proto.HasExtension(method.Options(), contractv1.E_Contract) {
 		return nil, fmt.Errorf("%q is not a contract", name)
 	}
+	return partsIn(method)
+}
+
+// partsIn returns the parts of a contract's method, which need not be one that
+// this program was built with.
+func partsIn(method protoreflect.MethodDescriptor) ([]part, error) {
 	var parts []part
 	seen := map[protoreflect.FullName]bool{}
 	// Descriptors that were linked into the program can always be written out.

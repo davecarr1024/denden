@@ -5,8 +5,6 @@
 package contract_test
 
 import (
-	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -51,68 +49,6 @@ const (
 	// Contracts in these packages are for tests, and are never published.
 	testingPrefix = "denden.testing."
 )
-
-// hashContract covers the method and its options, and every message and enum
-// that its input and output reach through fields. Comments, the order of
-// declarations, deprecation, and types that are not reached do not count. Only
-// proto3 is handled: elsewhere, more than the declarations decides what a value
-// means.
-func hashContract(method protoreflect.MethodDescriptor) (string, error) {
-	shape := protodesc.ToMethodDescriptorProto(method)
-	// Effects are a set.
-	declared := proto.CloneOf(proto.GetExtension(shape.Options, contractv1.E_Contract).(*contractv1.Contract))
-	slices.Sort(declared.Effects)
-	declared.Effects = slices.Compact(declared.Effects)
-	proto.SetExtension(shape.Options, contractv1.E_Contract, declared)
-	parts := map[string]any{}
-	var errs []error
-	include := func(name string, message proto.Message) {
-		value, err := contract.CanonicalJSON(message, protojson.MarshalOptions{})
-		parts[name], errs = value, append(errs, err)
-	}
-	include("method", shape)
-	// Above, the enum values in options are written as names only.
-	numbered, err := contract.CanonicalJSON(shape, protojson.MarshalOptions{UseEnumNumbers: true})
-	parts["method, numbered"], errs = numbered, append(errs, err)
-	var add func(protoreflect.Descriptor)
-	add = func(d protoreflect.Descriptor) {
-		name := string(d.FullName())
-		if _, seen := parts[name]; seen {
-			return
-		}
-		if d.ParentFile().Syntax() != protoreflect.Proto3 {
-			errs = append(errs, fmt.Errorf("%s is not proto3, which a contract's types must be", name))
-			return
-		}
-		switch d := d.(type) {
-		case protoreflect.EnumDescriptor:
-			if d.Options().(*descriptorpb.EnumOptions).GetAllowAlias() {
-				errs = append(errs, fmt.Errorf("%s has allow_alias, which a contract's types may not", name))
-			}
-			include(name, contract.EnumShape(d))
-		case protoreflect.MessageDescriptor:
-			include(name, contract.MessageShape(d))
-			for i := range d.Fields().Len() {
-				field := d.Fields().Get(i)
-				if m := field.Message(); m != nil {
-					add(m)
-				}
-				if e := field.Enum(); e != nil {
-					add(e)
-				}
-			}
-		}
-	}
-	// The file of the method may be neither that of its input nor of its output.
-	if method.ParentFile().Syntax() != protoreflect.Proto3 {
-		errs = append(errs, fmt.Errorf("%s is not proto3, which a contract's method must be", method.FullName()))
-	}
-	add(method.Input())
-	add(method.Output())
-	// encoding/json writes the keys of a map in order.
-	all, err := json.Marshal(parts)
-	return fmt.Sprintf("%x", sha256.Sum256(all)), errors.Join(append(errs, err)...)
-}
 
 // parseList reads lines of "name version hash". Each entry is keyed by the name
 // and version.
@@ -244,7 +180,7 @@ func contractsInCode(t *testing.T) map[string]string {
 					t.Error(err)
 					continue
 				}
-				hash, err := hashContract(method)
+				hash, err := contract.Hash(method)
 				if err != nil {
 					t.Errorf("%s: %v", name, err)
 					continue
@@ -456,7 +392,7 @@ func TestHash(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return hashContract(built.Services().ByName("WritingService").Methods().ByName("Draft"))
+		return contract.Hash(built.Services().ByName("WritingService").Methods().ByName("Draft"))
 	}
 	hashOf := func(t *testing.T, change func(*descriptorpb.FileDescriptorProto)) string {
 		t.Helper()
@@ -471,7 +407,7 @@ func TestHash(t *testing.T) {
 		t.Fatal(err)
 	}
 	copied := hashOf(t, func(*descriptorpb.FileDescriptorProto) {})
-	if got, err := hashContract(compiled.(protoreflect.MethodDescriptor)); err != nil || got != copied {
+	if got, err := contract.Hash(compiled.(protoreflect.MethodDescriptor)); err != nil || got != copied {
 		t.Fatalf("a rebuilt copy has hash %s, not %s: %v", copied, got, err)
 	}
 	withMood(original)
@@ -596,7 +532,7 @@ func TestOnlyProto3IsHashed(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = hashContract(file.Services().Get(0).Methods().Get(0))
+		_, err = contract.Hash(file.Services().Get(0).Methods().Get(0))
 		if test.want == "" {
 			if err != nil {
 				t.Error(err)

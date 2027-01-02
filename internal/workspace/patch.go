@@ -55,6 +55,10 @@ type Generator struct {
 	Command func(to string) *exec.Cmd
 	// Makes reports whether a file is one of those to make, by its path.
 	Makes func(name string) bool
+	// Add, if not nil, runs after those files were made, and may add to others of
+	// the repository what only a program can tell. It reaches them through their
+	// root, and the rules judge what it changed like the rest.
+	Add func(files *os.Root) error
 }
 
 // Changed is one file that differs between the base and the result.
@@ -298,7 +302,7 @@ func (w *Workspace) Replace(ctx context.Context, files map[string]string, genera
 func (w *Workspace) finishEdit(ctx context.Context, generator *Generator, rules Rules) ([]byte, error) {
 	patch, err := w.patch(ctx, rules)
 	if err == nil && generator != nil {
-		if err = w.generate(ctx, *generator); err == nil {
+		if err = w.generate(ctx, *generator, rules.written); err == nil {
 			patch, err = w.patch(ctx, rules)
 		}
 	}
@@ -308,7 +312,7 @@ func (w *Workspace) finishEdit(ctx context.Context, generator *Generator, rules 
 // generate replaces the files that a generator makes. If it ends with an error it
 // did not understand what the editor wrote. Then the files stay as they are, for a
 // check to say what is wrong.
-func (w *Workspace) generate(ctx context.Context, generator Generator) error {
+func (w *Workspace) generate(ctx context.Context, generator Generator, written *os.Root) error {
 	dir, made := w.files(), filepath.Join(w.root, "made")
 	if err := os.Mkdir(made, 0o700); err != nil {
 		return fmt.Errorf("prepare the generator: %w", withoutPath(err))
@@ -341,7 +345,10 @@ func (w *Workspace) generate(ctx context.Context, generator Generator) error {
 	if err != nil {
 		return fmt.Errorf("take what the generator made: %w", withoutPath(err))
 	}
-	return nil
+	if generator.Add == nil {
+		return nil
+	}
+	return withoutPath(generator.Add(written))
 }
 
 // runEditor runs the command and returns once it and what it started have ended.
