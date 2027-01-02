@@ -257,6 +257,9 @@ To be built, in this order:
    full check. That one stays the only gate to `main`, and the last version is still reviewed.
    - *Proof:* the quick check takes under 3 minutes at the median and finds most of what the full one would. On the next
      30 changes the full check runs at most twice at the mean, and the time to a finished change falls.
+   - *So far:* the workflow and `scripts/quick.sh` are there, and Denden doesn't use them yet. On five changes that
+     had failed the full check, it found the failures of all four whose failure it can see, and the fifth was one of
+     coverage. In the last trial the slowest part took 139 to 149 seconds on three of them. The full check takes about six minutes.
 2. **Denden lands finished changes together.** It joins those that fit without a conflict, has the result checked once,
    and moves `main` to exactly that. Each keeps its review. A join that fails is split until the change at fault is found,
    and that one goes back to be repaired. What only I may approve still waits for me.
