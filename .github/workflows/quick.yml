@@ -6,7 +6,7 @@ name: quick check
 # secret, stores nothing, and may only read.
 on:
   push:
-    branches: ["quick/**"]
+    branches: [claude/quick-trial-2]
 
 permissions:
   contents: read
