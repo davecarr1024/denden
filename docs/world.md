@@ -139,8 +139,9 @@ on these pages so far. A *request* is what a person or Denden asks for, and it c
   the center has no meaning of its own, and no piece gets a date that the plan doesn't have.
 - **What was dropped stays visible,** as the stub of a branch that grows dimmer over weeks. A tap says when, why, and
   what replaced it. It is never shown as trouble.
-- **The panel holds the rest at first,** and a tab for projects holds the same: policies, invariants, decisions and
-  lessons. Nothing recorded gives them a place on the map yet.
+- **The panel is the quick look, and a tab for the project holds its full state:** a summary, the plan with its pieces,
+  what lasts, such as policies, invariants, decisions and lessons, and the raw data. It shows only what
+  is recorded, and nothing recorded gives what lasts a place on the map yet.
 - **Levels:** the world with its projects and what they share, a project, a job, a task with its attempts, and at
   last the information itself. Each shows what belongs to it, instead of the same things smaller.
 - **On a phone** jobs may become smaller to leave room for the body, as an experiment. Details go before sizes do.
@@ -160,9 +161,13 @@ few days of use it is judged by more than speed, since noticing, knowing one's w
 It stops or changes when what waits for the owner is found more slowly than before, or when jobs are often read as
 belonging to the wrong branch.
 
-**The page `/plan` goes.** The owner decided so on 1 January, after a look at the live world: a branch has the title of
-its row beside it, a tap slides its details in beside the map, and no link leads from the world to a page of cells and back.
-An old address leads to the world.
+**The page `/plan` goes.** The owner decided so on 1 January, after a look at the live world: a tap on
+a branch slides its details in beside the map, and no link leads from the world to a page of cells and back. An old
+address leads to the world.
+
+**The title of a branch stands inside its bubble,** since the bubble is that goal. The map shows no number at any
+distance: farther out the words fade and the bubble stays. The number stands only in the details and in the project's
+tab, where it helps to find the row in the plan.
 
 ## Reaching In
 
