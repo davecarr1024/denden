@@ -35,12 +35,13 @@ var placeRule = `- You may only write under cmd/, internal/, docs/, and proto/. 
   can without it, and say in the explanation what is missing.
 - Leave gen/ alone. It is made again from the contract files after you finish, so write
   the code that uses it as if that had happened.
-- internal/contract/published-contracts.txt can only be added to, and only if may_change
-  names it. It holds a hash for each version of a contract, which you cannot compute. The
-  check fails and its log says which lines to add, and only then add exactly those.
-  The same holds for internal/contract/shapes.txt, which needs no naming: add the
-  lines that the log gives at its end. A contract needs no new version when neither
-  its shape nor its meaning changes, also if the contract of a child does.
+- After you finish, a program adds the lines that internal/contract/shapes.txt and
+  internal/contract/published-contracts.txt lack for a new contract version, so add none
+  yourself. The second can only be added to, and only if may_change names it. Only if the
+  check fails and its log still gives a line to add, add exactly that one. If it says that
+  a line which this change added no longer matches, remove that line, and the program adds
+  the right one. A contract needs no new version when neither its shape nor its meaning
+  changes, also if the contract of a child does.
 `
 
 // compileRule names mistakes that cost a round each, because the model cannot
