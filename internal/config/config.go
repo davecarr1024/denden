@@ -47,6 +47,8 @@ const (
 	Heartbeat = "DENDEN_HEARTBEAT_URL"
 	// WentBack is the commit of a version that was tried and not kept.
 	WentBack = "DENDEN_WENT_BACK"
+	// Unproven is the backup that the last trial of it could not restore.
+	Unproven = "DENDEN_UNPROVEN"
 	// HumanContracts names the contracts that a person fulfils, separated by
 	// commas.
 	HumanContracts = "DENDEN_HUMAN_CONTRACTS"
@@ -161,6 +163,7 @@ type Config struct {
 	// Heartbeat is secret.
 	Heartbeat      string
 	WentBack       string
+	Unproven       string
 	Command        string
 	HumanContracts []string
 	Lease          time.Duration
@@ -378,7 +381,7 @@ func Load(getenv func(string) string) (Config, error) {
 		People:        list(getenv(People)),
 		DatabaseURL:   databaseURL, ListenAddr: LoadListenAddr(getenv), Lease: lease, Command: loadCommand(getenv),
 		ServerNames: list(getenv(ServerNames)), PublicName: getenv(PublicName), HumanContracts: list(getenv(HumanContracts)),
-		Heartbeat: getenv(Heartbeat), WentBack: getenv(WentBack),
+		Heartbeat: getenv(Heartbeat), WentBack: getenv(WentBack), Unproven: getenv(Unproven),
 	}, nil
 }
 

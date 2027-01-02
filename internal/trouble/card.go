@@ -314,6 +314,10 @@ func (s *Service) brief(c row, about subject, more bool) *decisionv1.Brief {
 		if known, listed := unsents[strings.TrimPrefix(c.Key, sending)]; listed {
 			b.Summary, b.Options = known.remedy(), []*decisionv1.Option{leave}
 		}
+	case "unproven":
+		b.Title, b.Summary = c.Title, "Until a backup can be restored, there may be no way back from lost data "+
+			"but the disk's snapshots. "+lookAtBackup
+		b.Options = []*decisionv1.Option{leave}
 	case "disk":
 		b.Title, b.Summary = c.Title, "If nothing is done and the disk fills up, the database stops, and an upgrade "+
 			"cannot build or back up. To see what takes the space, run on the server “docker system df” and "+

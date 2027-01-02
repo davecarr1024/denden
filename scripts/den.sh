@@ -29,10 +29,14 @@
 #
 # Den shares nothing with development copies, and runs only what is committed.
 #
-# Nothing here changes Den's data in place. An upgrade fills a new volume from a
-# backup, brings it up to date, and checks it. If anything fails until then, Den goes
-# on with the old volume. Then Den changes to the new one, and from that moment it
-# may accept something, so only a restore goes back.
+# An upgrade that changes the database's schema or server does not change Den's data
+# in place: it fills a new volume from a backup, brings it up to date, and checks it.
+# If anything fails until then, Den goes on with the old volume. Then Den changes to
+# the new one, and from that moment it may accept something, so only a restore goes
+# back. An upgrade that changes neither is not tried on a copy: it backs Den up and
+# replaces the server on the same data, and the one before takes over again if the new
+# one does not start or its pages do not load. That a backup can be restored is proven
+# each night by check.
 from="$PWD" # lib.sh changes to the checkout.
 source "$(dirname "$0")/lib.sh"
 shopt -s inherit_errexit
@@ -68,6 +72,7 @@ go_back=""
 #   monthly-budget  the dollars that Den may spend in a month, if any
 #   writers      how many writers Den has, if that is not as its version says
 #   unfinished   a volume that was never Den's, and can be removed
+#   unproven     the backup that the last check could not restore, if it could not
 #   times        how long each part of the last upgrade took
 #   kinds        how much the records of tasks held after it
 #   sizes        how big Den's data was when last backed up
@@ -156,7 +161,6 @@ codex_volume="$project-codex-login"
 log_driver=json-file
 [ ! -S /run/systemd/journal/socket ] || [ ! -d /var/log/journal ] || log_driver=journald
 copy_commit="" copy_volume=""
-data_stays="" # Set when Den keeps its data, and the copy is only tried on.
 prepared="" # What the copy holds once it is up to date, in short.
 
 compose() {
@@ -178,7 +182,7 @@ home() {
   DENDEN_LOG_DRIVER="$log_driver" DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
     DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME="$public_name" \
     DENDEN_HEARTBEAT_URL="$heartbeat_url" DENDEN_PEOPLE="$people" \
-    DENDEN_WENT_BACK="$(cat "$dir/went-back" 2>/dev/null)" \
+    DENDEN_WENT_BACK="$(cat "$dir/went-back" 2>/dev/null)" DENDEN_UNPROVEN="$(cat "$dir/unproven" 2>/dev/null)" \
     DENDEN_WORKER_SECRET="$worker_secret" DENDEN_PROGRAMS_SECRET="$programs_secret" \
     DENDEN_WRITER_SECRET="$writer_secret" DENDEN_REVIEWER_SECRET="$reviewer_secret" \
     DENDEN_PUBLISHER_SECRET="$publisher_secret" \
@@ -427,12 +431,8 @@ prepare() {
   remove_copy && start_database copy || return 1
   uses_volume || { say "this version keeps its data outside Den's volume"; return 1; }
   copy run --rm --no-deps migrate preflight >&2 || { say "this version cannot go on with the tasks"; return 1; }
-  # Where the data does not move, the copy is thrown away, and there is nothing more
-  # to hold it against.
-  if [ -z "$data_stays" ]; then
-    if [ -n "${2:-}" ]; then same_contents copy "$2" "$(columns_of "$2")" || return 1; fi
-    prepared="$(summarize "$kept" | sql copy)" && [ -n "$prepared" ] || return 1
-  fi
+  if [ -n "${2:-}" ]; then same_contents copy "$2" "$(columns_of "$2")" || return 1; fi
+  prepared="$(summarize "$kept" | sql copy)" && [ -n "$prepared" ] || return 1
   quietly copy up --detach --no-build --wait server || { say "the server does not start"; return 1; }
   if [ -n "$looking" ]; then
     # Without a port here it is not the pages that are wrong, and the switch will tell.
@@ -688,9 +688,9 @@ goes_on() {
   return "$refused"
 }
 
-# swap COMMIT changes Den to a version that keeps its data as it is. Den goes on while
-# the version is tried on a copy, and is never held still: the server is replaced on the
-# same data. The one before can go on with that too, and does if the new one does not start.
+# swap COMMIT changes Den to a version that keeps its data as it is. Den is never held
+# still: the server is replaced on the same data. The one before can go on with that
+# too, and does if the new one does not start or a page of it does not load.
 swap() {
   local previous="$home_commit" stored
   old_volume="$home_volume"
@@ -704,13 +704,8 @@ swap() {
   start_database home && stored="$(store)" || exit 1
   say "backed up to $stored"
   mark backup
-  say "trying ${1:0:12} on a copy, while Den goes on"
-  looking=1
-  data_stays=1
-  prepare "$1" "$stored" && discard_copy || exit $?
-  mark drill
-  # What was asked meanwhile is in Den, and not in the copy. Asked first while Den is
-  # up, a refusal mostly costs nothing.
+  # The version is not tried on a copy: the data stays, and it can go back. Asked
+  # first while Den is up, a refusal mostly costs nothing.
   goes_on "$1" || exit 1
   say "letting private workers finish"
   finish_private || { say "a private worker did not finish"; exit 1; }
@@ -910,8 +905,25 @@ check() {
   build "$commit"
   trap discard_copy EXIT
   trap 'exit 130' INT TERM HUP
-  prepare "$commit" "$backup" || fail "$backup is of no use"
+  if ! prepare "$commit" "$backup"; then
+    [ -n "${1:-}" ] || proven no "$backup"
+    fail "$backup is of no use"
+  fi
   say "$backup can be restored"
+  [ -n "${1:-}" ] || proven yes "$backup"
+}
+
+# proven yes|no BACKUP notes whether the newest backup could be restored, and has
+# Den's server say so to its owner if that changed.
+proven() {
+  if [ "$1" = yes ]; then
+    [ -e "$dir/unproven" ] || return 0
+    rm "$dir/unproven"
+  else
+    write unproven "$(basename "$2")" || say "Den cannot say that its backup is of no use"
+  fi
+  [ -z "$home_commit" ] || quietly home up --detach --no-build --wait server ||
+    say "Den could not be told about its backup"
 }
 
 restore() {

@@ -33,6 +33,8 @@ const (
 	// forgotten is how long a case must be gone from the looks before it can be
 	// told again.
 	forgotten = 30 * time.Minute
+	// unproven starts the key of the case of a backup that could not be restored.
+	unproven = "unproven|"
 )
 
 // Service finds and keeps the cases.
@@ -58,6 +60,8 @@ type Service struct {
 	// WentBack is the commit of a version that was tried and not kept, if one was, and
 	// after a space the page that did not load, unless it did not start.
 	WentBack string
+	// Unproven is the backup that the nightly trial could not restore, if one could not.
+	Unproven string
 	// StopPage is the https address of the page that stops Den, or "" if Den has none.
 	StopPage string
 	// Root is a path on the disk whose room is looked at.
@@ -152,6 +156,10 @@ func (s *Service) Look(ctx context.Context) error {
 			}
 			found = append(found, Case{Key: back + commit, Phone: needsOwner(back + commit),
 				Title: "The release of " + commit + " was not kept: " + why})
+		}
+		if s.Unproven != "" {
+			found = append(found, Case{Key: unproven + s.Unproven, Phone: needsOwner(unproven + s.Unproven),
+				Title: "The newest backup could not be restored in its nightly trial"})
 		}
 		found = append(append(found, copied...), disk...)
 		for _, r := range running {

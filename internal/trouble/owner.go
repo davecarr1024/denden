@@ -15,6 +15,7 @@ const (
 	renewSignIn   = "Only you can renew it, on the server."
 	makeRoom      = "To make room, make the disk larger at your provider, which adds a little to the monthly bill."
 	askForLess    = "To make it last, ask for less."
+	lookAtBackup  = "Only you can look into it, on the server, with “scripts/den.sh check”."
 )
 
 // ownerDo is what the owner can do about the case of a key, in one sentence. It is
@@ -49,6 +50,8 @@ func ownerDo(key string) string {
 		}
 	case "disk":
 		return makeRoom
+	case "unproven":
+		return lookAtBackup
 	case "short":
 		// Before the time of its reset is the window's name. Five hours are over
 		// before anybody could do anything about them.

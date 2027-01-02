@@ -577,28 +577,24 @@ PATH="${PATH#*:}" exec docker "$@"
 	h.refused("goes back to", "up", broken)
 	h.expectVersion(old)
 
-	// So does one whose pages fail, on the copy or once it has taken over.
-	for where, url := range map[string]string{
-		"on the copy": "*//127.0.0.1:*/trouble", "in place": `*"//localhost:$DENDEN_HOME_PORT/trouble"`,
-	} {
-		bad := change("pages fail " + where)
-		h.stub("curl", "BAD="+bad+`
-case "$*" in `+url+`)
+	// So does one whose pages fail once it has taken over.
+	bad := change("pages fail")
+	h.stub("curl", "BAD="+bad+`
+case "$*" in *"//localhost:$DENDEN_HOME_PORT/trouble")
 	# Only the new version fails, not the one that Den ran before.
-	case "$*$(docker inspect --format '{{.Config.Image}}' "$DENDEN_HOME_PROJECT-server-1")" in
-	*//127.0.0.1:*|*"$BAD") printf 503; exit 0 ;;
+	case "$(docker inspect --format '{{.Config.Image}}' "$DENDEN_HOME_PROJECT-server-1")" in
+	*"$BAD") printf 503; exit 0 ;;
 	esac ;;
 esac
 PATH="${PATH#*:}" exec curl "$@"
 `)
-		h.refused("its page /trouble does not load", "up", bad)
-		h.expectVersion(old)
-		if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, "DENDEN_WENT_BACK="+bad[:12]+" /trouble") {
-			h.t.Errorf("Den is not told what it did not keep %s: %s", where, env)
-		}
+	h.refused("its page /trouble does not load", "up", bad)
+	h.expectVersion(old)
+	if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, "DENDEN_WENT_BACK="+bad[:12]+" /trouble") {
+		h.t.Errorf("Den is not told what it did not keep: %s", env)
 	}
 
-	// Work that the version cannot do, and that comes after the trial and the first
+	// Work that the version cannot do, and that comes after the first
 	// look, is still seen before it takes over.
 	late := change("late")
 	h.stub("docker", `case "$*" in *"--project-name $DENDEN_HOME_PROJECT "*" stop server")
@@ -615,7 +611,9 @@ PATH="${PATH#*:}" exec docker "$@"
 
 	next := change("two")
 	volumes := h.volumes()
-	h.stub("docker", `case "$*" in *"-copy "*" migrate preflight"*)
+	// No copy is made, and Den is not held still.
+	h.stub("docker", `case "$*" in *"-copy "*) echo copy >>"$DENDEN_HOME_DIR/during" ;;
+*" stop worker")
 	curl -s --noproxy localhost "http://localhost:$DENDEN_HOME_PORT/overview" | grep -c "Den is updating" >>"$DENDEN_HOME_DIR/during" ;;
 esac
 PATH="${PATH#*:}" exec docker "$@"
@@ -624,7 +622,7 @@ PATH="${PATH#*:}" exec docker "$@"
 	h.expectVersion(next)
 	during, err := os.ReadFile(filepath.Join(h.dir, "home", "during"))
 	if err != nil || strings.TrimSpace(string(during)) != "0" {
-		h.t.Errorf("Den was held still while a version that keeps its data was tried: %q, %v", during, err)
+		h.t.Errorf("a version that keeps its data was tried on a copy, or Den was held still: %q, %v", during, err)
 	}
 	if got := h.volumes(); !slices.Equal(got, volumes) {
 		h.t.Errorf("the data moved: %q, was %q", got, volumes)
@@ -895,6 +893,18 @@ func (h *home) failOnTheCopy(old string) {
 		h.t.Fatal(err)
 	}
 	h.refused("cannot be restored", "check")
+	// The owner is told until a backup can be restored again.
+	told := func() string {
+		return h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1")
+	}
+	if env := told(); !strings.Contains(env, "DENDEN_UNPROVEN=2") {
+		h.t.Errorf("Den is not told that its backup is of no use: %s", env)
+	}
+	h.script("backup")
+	h.script("check")
+	if env := told(); !strings.Contains(env, `"DENDEN_UNPROVEN="`) {
+		h.t.Errorf("Den still says that its backup is of no use: %s", env)
+	}
 
 	// A version that keeps its data outside the volume.
 	run(h.t, h.source, nil, "sed", "-i", "s/postgres-data:/renamed-data:/", "compose.yaml")

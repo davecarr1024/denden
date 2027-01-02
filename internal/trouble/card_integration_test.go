@@ -686,6 +686,18 @@ func TestAReleaseThatWasNotKeptGetsACard(t *testing.T) {
 	}
 }
 
+// A backup that cannot be restored is for the owner, and for no task.
+func TestABackupThatCannotBeRestoredGetsACard(t *testing.T) {
+	d := newDen(t)
+	d.look() // The very first look tells nothing.
+	d.s.Unproven = "20270102T000000Z-abcdef012345"
+	d.look()
+	_, card := d.card()
+	if want := "could not be restored"; !strings.Contains(card.Title, want) || !strings.Contains(card.Summary, "scripts/den.sh check") {
+		t.Errorf("the card says %q and %q", card.Title, card.Summary)
+	}
+}
+
 // The copy of Knowledge is about no task, and only the owner can repair it.
 func TestACopyThatDoesNotArriveHasACardThatSaysWhatToDo(t *testing.T) {
 	d := newDen(t)

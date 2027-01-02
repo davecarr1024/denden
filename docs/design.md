@@ -1288,14 +1288,19 @@ devices use from `public-name` in Den's data directory, and the server accepts i
 follows `main`, [deploying](hosting.md#deployments) its newest commit once that has passed
 `presubmit`.
 
-A version that changes no migration and nothing of the database server, on a Den that answers, is tried on a copy
-while Den goes on as it was. The private workers then finish, the old server and worker stop, the version is asked once
+A version that changes no migration and nothing of the database server, on a Den that answers, is not tried
+on a copy. Den is backed up while it goes on as it was. The private workers then finish, the old server and worker
+stop, the version is asked once
 more whether it can do the unfinished work, and the new server takes over
-on the same data, so Den is away only while the server is replaced. The main pages are loaded on the copy and again from the new server. If the new one does not
+on the same data, so Den is away only while the server is replaced. The main pages are loaded from the new server. If the new one does not
 start or a page that loaded before does not load, the one before takes over again, which it can
 with the same data, Den tells its owner what failed, and that version is not tried again. Until
 the pages have been looked at, the new server already takes what people send: if it raised a
 contract's version and then fails, nothing looks for work that the version before cannot do.
+A version that passes that look can also write something wrong into Den's data before it is
+taken back. That risk is accepted for an update that takes minutes less. That a backup can be
+restored is proven by [`den.sh check`](hosting.md#deployments) each night instead, and Den tells
+its owner if the newest one cannot.
 
 Any other upgrade first holds Den still: the workers stop, and the database is made
 read-only, so that it refuses every write while the server goes on showing what it holds.
