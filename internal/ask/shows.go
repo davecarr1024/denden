@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -39,8 +40,8 @@ const (
 	// showsLast is the end of the time that a request is looked at, in which what is
 	// still open is said to be so.
 	showsLast = time.Hour
-	// showsRead is how many tasks are read for what ran, those of the requests that
-	// changed last.
+	// showsRead is about how many tasks are read for what ran, those of the requests that
+	// changed last. The request that reaches it is still read whole.
 	showsRead = 1000
 	// showsEvery is how long the desk waits after it has looked at every change. It takes
 	// other requests meanwhile, such as to cancel one.
@@ -53,6 +54,9 @@ type showState struct {
 	next time.Time
 	// ended says when a request ended, which does not change.
 	ended map[string]time.Time
+	// over holds the tasks of the listed requests in which nothing can change any more, so
+	// that they are read once.
+	over map[string][]*taskv1.Task
 }
 
 var (
@@ -110,25 +114,20 @@ func checkable(text string) string {
 func spaced(text string) string { return strings.Join(strings.Fields(text), " ") }
 
 // checkShows says of each change that ended a short while ago whether it was seen to
-// work, once that is known of every line. After a failure it looks again at the next look.
+// work, once that is known of every line. It waits as long after a failure, because what
+// takes too long now does so at the next look too.
 func (d Desk) checkShows(ctx context.Context, me string, said func(string, request) bool) error {
 	now := d.Now()
 	if now.Before(d.shown.next) {
 		return nil
 	}
+	d.shown.next = now.Add(showsEvery)
 	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recent}))
 	if err != nil {
 		return err
 	}
-	// Read once at most, and only if some change is to be judged. One more than counts
-	// shows whether there are more.
-	all := sync.OnceValues(func() (*taskv1.ListResponse, error) {
-		read, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{LastChangedFirst: true, Limit: showsRead + 1}))
-		if err != nil {
-			return nil, err
-		}
-		return read.Msg, nil
-	})
+	// Read once at most, and only if some change is to be judged.
+	all := sync.OnceValues(func() (ranTasks, error) { return d.ran(ctx, listed.Msg) })
 	// The builds that GitHub did not know at this look.
 	unknown := map[string]bool{}
 	var failed []error
@@ -139,15 +138,52 @@ func (d Desk) checkShows(ctx context.Context, me string, said func(string, reque
 			break
 		}
 	}
-	if err := errors.Join(failed...); err != nil {
-		return err
+	return errors.Join(failed...)
+}
+
+// ranTasks is what was read of the tasks of the latest requests.
+type ranTasks struct {
+	at    time.Time
+	tasks []*taskv1.Task
+	// last is the last request that was read if there may be more, and else empty.
+	last string
+}
+
+// ran reads the tasks of the listed requests, one request at a time, because those of all
+// together are too much for one answer. It keeps only what evidence is made of.
+func (d Desk) ran(ctx context.Context, listed *taskv1.ListResponse) (ranTasks, error) {
+	read, before := ranTasks{at: listed.ReadAt.AsTime()}, d.shown.over
+	d.shown.over = map[string][]*taskv1.Task{}
+	for i, root := range listed.Tasks {
+		tasks, known := before[root.Id]
+		if !known {
+			tree, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Root: root.Id}))
+			if err != nil {
+				maps.Copy(d.shown.over, before) // What was read before need not be read again.
+				return read, err
+			}
+			known = true
+			for _, t := range tree.Msg.Tasks {
+				known = known && task.Final(t.State) && !slices.ContainsFunc(t.Attempts, func(a *taskv1.Attempt) bool {
+					return a.State == taskv1.AttemptState_ATTEMPT_STATE_ACTIVE
+				})
+				tasks = append(tasks, &taskv1.Task{Id: t.Id, Contract: t.Contract, State: t.State, Origin: t.Origin, Attempts: t.Attempts})
+			}
+		}
+		if known {
+			d.shown.over[root.Id] = tasks
+		}
+		read.tasks = append(read.tasks, tasks...)
+		if len(read.tasks) > showsRead || i+1 == recent {
+			read.last = root.Id
+			break
+		}
 	}
-	d.shown.next = now.Add(showsEvery)
-	return nil
+	return read, nil
 }
 
 // showOne comments on one change, if it is time to.
-func (d Desk) showOne(ctx context.Context, me string, said func(string, request) bool, t *taskv1.Task, now time.Time, all func() (*taskv1.ListResponse, error), unknown map[string]bool) error {
+func (d Desk) showOne(ctx context.Context, me string, said func(string, request) bool, t *taskv1.Task, now time.Time, all func() (ranTasks, error), unknown map[string]bool) error {
 	end := &changev1.Developed{}
 	if t.Contract != develop.DevelopChange.Name || !d.mine(t) || !published(t) || !returned(t, end) || end.GetPullRequest() == nil {
 		return nil
@@ -234,13 +270,12 @@ type evidence struct {
 }
 
 // gather reads from the tasks what ran since a change was asked for.
-func (d Desk) gather(ctx context.Context, read *taskv1.ListResponse, change *taskv1.Task, head string, unknown map[string]bool) (evidence, error) {
-	found := evidence{now: read.ReadAt.AsTime(), public: map[string]bool{}, whole: true}
+func (d Desk) gather(ctx context.Context, read ranTasks, change *taskv1.Task, head string, unknown map[string]bool) (evidence, error) {
+	found := evidence{now: read.at, public: map[string]bool{}, whole: true}
 	asked := change.SubmittedAt.AsTime()
-	if len(read.Tasks) > showsRead {
+	if read.last != "" {
 		// No request that was left out changed after the last one that was read.
-		root, _, _ := strings.Cut(read.Tasks[len(read.Tasks)-1].Id, "/")
-		history, err := d.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root}))
+		history, err := d.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: read.last}))
 		if err != nil {
 			return found, err
 		}
@@ -250,7 +285,7 @@ func (d Desk) gather(ctx context.Context, read *taskv1.ListResponse, change *tas
 			}
 		}
 	}
-	for _, t := range read.Tasks {
+	for _, t := range read.tasks {
 		if !strings.Contains(t.Id, "/") && published(t) {
 			found.public[t.Id] = true
 		}
