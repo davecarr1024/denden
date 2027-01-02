@@ -21,7 +21,7 @@ import (
 const (
 	version = "v1"
 	// judgeVersion is that of the judge, and changes with its prompt.
-	judgeVersion = "v2"
+	judgeVersion = "v3"
 	// maxPart is the most bytes of the evidence and of the repair of an answer.
 	maxPart = 1000
 	// maxFindings is how many answers may say that something is wrong.
@@ -112,7 +112,7 @@ func Judge(m model.Model, plan string) work.Implementation {
 		if err != nil {
 			return work.Result[*upkeepv1.Alignment]{}, err
 		}
-		out := a.alignment()
+		out := a.alignment(in.Landings.GetQuestions())
 		// Caught here, so that the failure says which model it was.
 		if err := judged(in, out); err != nil {
 			return work.Result[*upkeepv1.Alignment]{}, fmt.Errorf("%s: %w", m.Name(), err)
