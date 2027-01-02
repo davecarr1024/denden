@@ -438,8 +438,10 @@ Code: `internal/task`, `internal/scheduler`, `internal/work`.
   If something is left, but less than the lowest price that was refused, it fails
   so only 15 minutes after a price was first refused, or after its pause ended or
   work was last started again if that is later, so that a cheaper worker that was
-  busy has its chance. The failure says what was left and what the lowest price
-  was. The server's clock counts, and a lower price does not begin the wait anew.
+  busy has its chance. A pause only because a plan could not take the input does
+  not count, and once a price is refused it holds back no other worker. The
+  failure says what was left and what the lowest price was. The server's clock
+  counts, and a lower price does not begin the wait anew.
   While something is left of its cap, a task also keeps waiting as long as what
   is left of the month's budget holds it. If that hold is over when the task
   would fail, and the cap still covers the price that the month refused, the 15
