@@ -72,7 +72,8 @@ const priceWait = 15 * time.Minute
 // once nothing reserved in the tree can come back. If nothing at all is left, it
 // does so at once, because no paid attempt can ever fit. If something is left,
 // it first waits priceWait from the first refusal, or from the end of a pause or
-// the last start of work if that is later, and leaves a task alone that what is
+// the last start of work if that is later (a pause that PauseLifted does not
+// count), and leaves a task alone that what is
 // left of the month's budget still holds, if the cap could pay that price. If
 // such a hold is over by then, it does not end the task but begins priceWait
 // again. It refuses
@@ -124,11 +125,14 @@ func (s *step) waitedForPrice(task *taskv1.Task) bool {
 	}
 	from := task.UnaffordableSince.AsTime()
 	// No worker could take it during a pause, or while work was stopped.
-	var started time.Time
+	var paused, started time.Time
+	if !PauseLifted(task) {
+		paused = task.NotBefore.AsTime()
+	}
 	if s.env.Started != nil {
 		started = s.env.Started()
 	}
-	for _, later := range []time.Time{task.NotBefore.AsTime(), started} {
+	for _, later := range []time.Time{paused, started} {
 		if later.After(from) {
 			from = later
 		}
@@ -507,7 +511,7 @@ func (t *Tree) Routable(task *taskv1.Task, offer *taskv1.Offer, now time.Time) e
 }
 
 func (t *Tree) claimable(task *taskv1.Task, offer *taskv1.Offer, now time.Time, routed bool) error {
-	waiting := task.NotBefore != nil && now.Before(task.NotBefore.AsTime())
+	waiting := task.NotBefore != nil && now.Before(task.NotBefore.AsTime()) && !PauseLifted(task)
 	switch {
 	case offer.GetImplementation() == "" || offer.ImplementationVersion == "":
 		return refuse(Invalid, "an offer needs the name and version of an implementation")
