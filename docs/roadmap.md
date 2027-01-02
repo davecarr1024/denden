@@ -1151,13 +1151,24 @@ beside the ordinary path, which stays as the comparison and the way back.
 | Trigger | Smallest comparison, and reason to stop |
 | --- | --- |
 | Writers often fail or cost much because of what they were given | Replay [#77](retrospective-first-landings.md#what-went-well) at its pinned bases and heads: one writer with a diagnosis against a fresh writer, then with the bounded lookup. Stop if a saving drops required evidence. |
-| Review questions about one change are sent whole each time, and the provider reports little from its cache | Put the [shared material](v2.md#what-two-tasks-can-share) first in each question, and compare the reported cached tokens and the findings on known cases. Reviews stay in separate sessions. Stop if a review gets weaker. |
+| Review questions about one change are sent whole each time, and the provider reports little from its cache | Send the [shared material](v2.md#what-two-tasks-can-share) as a block of its own, and compare the reported cached tokens and the findings on known cases. Order alone is not enough, as said there. Reviews stay in separate sessions. Stop if a review gets weaker, or if the only way makes the words of a change pass for instructions. |
 | The records show choices of a writer that turned out wrong | Replay them with [another rule](v2.md#learning-which-offer-to-take), then try it on new work beside the old one. Stop unless it gains at the same quality. |
 | A part besides Knowledge, which is on [the list](#the-order), has to change, fail or scale alone | Make it a [service of its own](v2.md#where-this-leads). Change it, stop it and bring it back while other work goes on. Go back if the whole is no steadier. |
 
 Batches and a search among them are [ideas](ideas.md#scheduling) until something is measured.
 A general planner and a policy language wait as well. No experiment is a condition for the
 development loop.
+
+**Weighed on 2 January 2027: larger steps of the architecture,** against the histories of 249 requests. GitHub's
+check took 51 percent of their time, writing and repairs 30, waiting for a worker 7, and reviews 3.
+
+| Step | Result | What would change it |
+| --- | --- | --- |
+| Split the server into more services | Not now. No measured wait comes from its being one program. What takes longest in a release is copying and comparing the database, and waiting for a busy writer mostly takes seconds | [A part has to change, fail or scale alone](v2.md#where-this-leads) |
+| More workers or machines | Not now. Both writers were idle most of 1 January | Work waits because the machine is full |
+| A better order in the scheduler | Not now. It could remove only part of those 7 percent | More requests are open than workers most of the time, and the wait passes 10 percent |
+| Deciding how much starts | Yes: the use of the plans is to set it, in place of fixed numbers | Plans still run dry early or end far below their target |
+| More changes side by side | Up to three, and four once changes land together. In a simulation with the files of 359 landed changes, 3 percent hit the same lines as another with two side by side, 8 with four, 16 with eight and 29 with sixteen | A change uses about half as much of the plans, or there are several projects |
 
 <a name="v3-several-changes-at-once"></a>
 ### V3: Several Changes At Once
