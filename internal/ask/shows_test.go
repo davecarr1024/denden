@@ -21,6 +21,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/publish"
+	"github.com/davecarr1024/denden/internal/task"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
 )
 
@@ -50,6 +51,8 @@ type showing struct {
 	ghosts int
 	// histories counts how often the history of ask-1 was read.
 	histories int
+	// trees holds the requests whose tasks were listed, and "" for each list of requests.
+	trees []string
 	// clock is the desk's own.
 	clock time.Time
 	next  http.RoundTripper
@@ -99,12 +102,18 @@ func (s *showing) said(desk Desk) string {
 }
 
 func (s *showing) List(_ context.Context, q *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
-	if s.down == map[bool]string{true: "roots", false: "all"}[q.Msg.Roots] {
+	if q.Msg.Roots == (q.Msg.Root != "") {
+		s.t.Errorf("listed the tasks of many requests at once: %v", q.Msg)
+	}
+	s.trees = append(s.trees, q.Msg.Root)
+	if s.down == map[bool]string{true: "roots", false: "tasks"}[q.Msg.Roots] {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("no list"))
 	}
 	found := slices.Clone(s.tasks)
 	if q.Msg.Roots {
 		found = slices.DeleteFunc(found, func(t *taskv1.Task) bool { return strings.Contains(t.Id, "/") })
+	} else {
+		found = slices.DeleteFunc(found, func(t *taskv1.Task) bool { return task.Root(t.Id) != q.Msg.Root })
 	}
 	if limit := int(q.Msg.Limit); limit > 0 {
 		found = found[:min(limit, len(found))]
@@ -152,6 +161,14 @@ func (s *showing) asked(lines ...string) {
 		})}},
 	})
 	s.ended["ask-1"] = s.now.Add(-47 * time.Hour)
+}
+
+// many adds a request with so many tasks that none is read after it.
+func (s *showing) many(id string) {
+	s.tasks = append(s.tasks, &taskv1.Task{Id: id})
+	for i := range showsRead {
+		s.tasks = append(s.tasks, &taskv1.Task{Id: fmt.Sprintf("%s/%d", id, i)})
+	}
 }
 
 // ran adds a task with one attempt, which failed if it has an explanation.
@@ -377,16 +394,14 @@ func TestShowsSaysNothingTwice(t *testing.T) {
 
 func TestShowsTriesAgainWhatCouldNotBeRead(t *testing.T) {
 	t.Parallel()
-	for _, down := range []string{"github", "roots", "all", "History ask-1", "History ask-0"} {
+	for _, down := range []string{"github", "roots", "tasks", "History ask-1", "History ask-0"} {
 		t.Run(down, func(t *testing.T) {
 			t.Parallel()
 			s := newShowing(t)
 			s.asked(shownSucceeds)
 			s.ran("ask-5", shownContract, s.change, time.Hour, "")
 			// More tasks than are read, of which the last one read is old.
-			for range showsRead {
-				s.tasks = append(s.tasks, &taskv1.Task{Id: "ask-0"})
-			}
+			s.many("ask-0")
 			s.ended["ask-0"] = s.now.Add(-100 * time.Hour)
 			desk := s.desk()
 			s.down, s.lose = down, down == "github"
@@ -397,6 +412,10 @@ func TestShowsTriesAgainWhatCouldNotBeRead(t *testing.T) {
 				t.Errorf("said %q", said)
 			}
 			s.down = ""
+			if got := s.said(desk); got != "" {
+				t.Errorf("looked again at once, and said %q", got)
+			}
+			s.clock = s.clock.Add(showsEvery)
 			if got := s.said(desk); !strings.Contains(got, "Seen to work") {
 				t.Errorf("said %q", got)
 			}
@@ -427,9 +446,7 @@ func TestShowsGuessesNothingFromTasksThatWereNotRead(t *testing.T) {
 			s.asked(test.line)
 			s.ended["ask-1"] = s.now.Add(-test.ended)
 			s.ran("ask-5", shownContract, s.change, test.ago, test.explanation)
-			for range showsRead {
-				s.tasks = append(s.tasks, &taskv1.Task{Id: "ask-0"})
-			}
+			s.many("ask-0")
 			// A request that was left out may have changed since the change was asked for.
 			s.ended["ask-0"] = s.now.Add(-time.Hour)
 			got := s.said(s.desk())
@@ -473,6 +490,30 @@ func TestShowsLooksAgainOnlyAfterAWhileAndRemembersWhenARequestEnded(t *testing.
 	}
 	if s.histories != 1 {
 		t.Errorf("read the history %d times", s.histories)
+	}
+}
+
+func TestShowsReadsWhatIsOverOnce(t *testing.T) {
+	t.Parallel()
+	s := newShowing(t)
+	s.asked(shownSucceeds)
+	s.ran("ask-5", otherContract, s.change, time.Hour, "")
+	s.ran("ask-5/late", otherContract, s.change, time.Hour, "").Attempts[0].State = taskv1.AttemptState_ATTEMPT_STATE_ACTIVE
+	s.ran("ask-6", otherContract, s.change, time.Hour, "")
+	going := s.ran("ask-7", otherContract, s.change, time.Hour, "")
+	going.State = taskv1.State_STATE_RUNNING
+	desk := s.desk()
+	if got := s.said(desk); got != "" {
+		t.Errorf("said %q", got)
+	}
+	s.ran("ask-7/step", shownContract, s.change, time.Hour, "")
+	s.clock, s.trees = s.clock.Add(showsEvery), nil
+	if got := s.said(desk); !strings.Contains(got, "Seen to work") {
+		t.Errorf("said %q", got)
+	}
+	s.trees = slices.DeleteFunc(s.trees, func(root string) bool { return root == "" })
+	if !slices.Equal(s.trees, []string{"ask-5", "ask-7"}) {
+		t.Errorf("read %v again", s.trees)
 	}
 }
 
