@@ -34,21 +34,12 @@ const (
 	choiceCap, changeCap = 3, 9
 	// proposalCap is the same for a proposal on what its repairs did not end.
 	proposalCap = 5
-	// maxOpen is how many changes that Denden chose may wait for a person before it
-	// starts nothing more.
-	maxOpen = 3
-	// spareChoices is how many choices of a day may come to nothing. Each costs, and main
-	// can move all day.
-	spareChoices = 1
 	// remembered is how many earlier requests a choice is shown.
 	remembered = 25
 	// maxRemembered is the most bytes of each text of one.
 	maxRemembered = 1500
 	// maxPlan is the most bytes of a document of the plan.
 	maxPlan = 1 << 20
-	// beside is how many other changes may go on while Denden starts one. There are two
-	// writers, and a request should find one of them free.
-	beside = 1
 	// What the names of a choice begin with, and those of its change end with.
 	choiceStart, changeEnd = "next-", "-change"
 )
@@ -56,8 +47,10 @@ const (
 // planState is what the desk knows about planning until its program ends. Without it, the
 // desk would only look more often.
 type planState struct {
-	// full is the last hour in which too much waited for a person.
-	full string
+	// full is the last hour in which too much waited for a person, and fullOwn how many
+	// changes of Denden's own went on when that was found.
+	full    string
+	fullOwn int
 	// refused is the last choice that does not quote the plan.
 	refused string
 	// tasks are those of finished requests, as tasksOf keeps them.
@@ -69,17 +62,23 @@ type planState struct {
 	gaveUp string
 }
 
-// waitsForRoom reports whether Denden is to ask for no choice and start no chosen change,
-// because every plan with a reading is heading to run out or used up. It logs when it
-// begins to wait. Without any reading, also if none can be read, it does not.
-func (d Desk) waitsForRoom(ctx context.Context) bool {
+// readings returns what the plans were last read to have used, or nothing if that cannot
+// be read.
+func (d Desk) readings(ctx context.Context) *planv1.ListReadingsResponse {
 	ctx, cancel := context.WithTimeout(ctx, plansWait)
 	defer cancel()
-	short := false
 	listed, err := d.Plans.ListReadings(ctx, connect.NewRequest(&planv1.ListReadingsRequest{}))
-	if err == nil {
-		short = plans.Short(listed.Msg)
+	if err != nil {
+		return &planv1.ListReadingsResponse{}
 	}
+	return listed.Msg
+}
+
+// waitsForRoom reports whether Denden is to ask for no choice and start no chosen change,
+// because every plan with a reading is heading to run out or used up. It logs when it
+// begins to wait. Without any reading, it does not.
+func (d Desk) waitsForRoom(ctx context.Context, listed *planv1.ListReadingsResponse) bool {
+	short := plans.Short(listed)
 	if short && !d.planned.short {
 		d.Log.InfoContext(ctx, "asks for no choice and starts no chosen change, because the model plans are heading to run out")
 	}
@@ -131,10 +130,11 @@ func (d Desk) onHold(ctx context.Context, requests []*taskv1.Task) (map[string]b
 	return held, errors.Join(failed...)
 }
 
-// planNext starts what was chosen last, or has the next piece of work chosen, if a writer
-// is free, nothing that Denden chose goes on, the project allows one more today, and a model
-// plan has room. A held request does not go on here. What to choose is a task's to say, and
-// which provider answers, and when, is the scheduler's.
+// planNext starts what was chosen last, or has the next piece of work chosen, if the
+// project lets Denden plan, and what goes on and what waits for a person leave room: the
+// use of the model plans says how much may go on side by side. A held request does not go
+// on here. What to choose is a task's to say, and which provider answers, and when, is the
+// scheduler's.
 //
 // A choice is named after its hour, so however often this is called, and by however many
 // desks, there is one in an hour, and those of a day can be looked up. A choice that found
@@ -158,29 +158,30 @@ func (d Desk) planNext(ctx context.Context) (failed error) {
 		return err
 	}
 	var last *taskv1.Task
-	today, choices, changes := 0, 0, map[string]bool{}
+	changes := map[string]bool{}
 	for _, t := range made {
-		isToday := now.Sub(t.SubmittedAt.AsTime()) < 24*time.Hour
 		switch {
 		case !isChoice(t):
 			changes[t.Id] = true
-			if isToday {
-				today++
-			}
-			continue
-		case isToday:
-			choices++
-		}
-		if t.Id > last.GetId() { // The names are in the order of their hours.
+		case t.Id > last.GetId(): // The names are in the order of their hours.
 			last = t
 		}
 	}
 	// A proposal holds up nothing, so it follows all else, also while no writer is free.
 	defer func() { failed = errors.Join(failed, d.askUndecided(ctx, base, now, made, last, proposals > 0)) }()
-	if len(going) > beside || slices.ContainsFunc(going, func(t *taskv1.Task) bool { return isChoice(t) || chosen(t) }) {
-		return nil
+	var facts plans.Going
+	for _, t := range going {
+		switch {
+		case isChoice(t):
+			facts.Choosing = true
+		case chosen(t):
+			facts.Own++
+		default:
+			facts.Others++
+		}
 	}
-	if today >= d.Daily {
+	listed := d.readings(ctx)
+	if plans.Busy(listed, facts) {
 		return nil
 	}
 	asked, choice := &planningv1.ChooseNextRequest{}, &planningv1.Choice{}
@@ -190,8 +191,11 @@ func (d Desk) planNext(ctx context.Context) (failed error) {
 		// Main can move between a choice and its change, so a choice for an older main is
 		// started for a day. startChange looks up what it quotes in the newest one.
 		if (same || fresh) && returned(last, choice) && choice.Change != nil && d.planned.refused != last.Id {
-			if d.waitsForRoom(ctx) {
+			if d.waitsForRoom(ctx, listed) {
 				return nil // The choice is kept.
+			}
+			if full, err := d.full(ctx, made, choiceName(now), facts.Own); err != nil || full {
+				return err // The choice is kept.
 			}
 			return d.startChange(ctx, last.Id, base, asked.Record, choice)
 		}
@@ -201,13 +205,13 @@ func (d Desk) planNext(ctx context.Context) (failed error) {
 		}
 	}
 	key := choiceName(now)
-	if last.GetId() == key || choices >= d.Daily+spareChoices {
+	if last.GetId() == key {
 		return nil
 	}
-	if full, err := d.full(ctx, made, key); err != nil || full {
+	if full, err := d.full(ctx, made, key, facts.Own); err != nil || full {
 		return err
 	}
-	waits := d.waitsForRoom(ctx)
+	waits := d.waitsForRoom(ctx, listed)
 	if waits && d.planned.gaveUp == key {
 		return nil
 	}
@@ -244,25 +248,32 @@ func (d Desk) made(ctx context.Context) ([]*taskv1.Task, time.Time, error) {
 	return tasks, listed.Msg.ReadAt.AsTime(), nil
 }
 
-// full reports whether so much of what Denden chose waits for a person that it starts
-// nothing more by itself in this hour, of which key is the name of a choice.
-func (d Desk) full(ctx context.Context, made []*taskv1.Task, key string) (bool, error) {
-	if d.planned.full == key {
+// full reports whether what waits for a person, with the own changes of Denden that go on
+// and may come to wait too, leaves no room for one more. underWay is how many go on, none
+// if it is left out. If there is no room, that holds for the hour of which key is the name
+// of a choice, until one of those that went on ends.
+func (d Desk) full(ctx context.Context, made []*taskv1.Task, key string, underWay ...int) (bool, error) {
+	going := plans.Going{}
+	for _, n := range underWay {
+		going.Own += n
+	}
+	if d.planned.full == key && going.Own >= d.planned.fullOwn {
 		return true, nil
 	}
-	waiting, err := d.waiting(ctx, made)
-	if err != nil || waiting < maxOpen {
+	var err error
+	if going.Waiting, err = d.waiting(ctx, made); err != nil || !going.Crowded() {
 		return false, err
 	}
-	d.planned.full = key
-	d.Log.InfoContext(ctx, "starts nothing by itself, because its changes wait for a person", "waiting", waiting)
+	d.planned.full, d.planned.fullOwn = key, going.Own
+	d.Log.InfoContext(ctx, "starts nothing by itself, because its changes wait for a person", "waiting", going.Waiting, "under_way", going.Own)
 	return true, nil
 }
 
-// waiting counts the changes that Denden chose and a person has to land, up to maxOpen.
+// waiting counts the changes that Denden chose and a person has to land, up to
+// plans.MaxWaiting.
 func (d Desk) waiting(ctx context.Context, made []*taskv1.Task) (count int, err error) {
 	for _, t := range made {
-		if isChoice(t) || count == maxOpen {
+		if isChoice(t) || count == plans.MaxWaiting {
 			continue
 		}
 		how, _, err := d.became(ctx, t)
