@@ -193,8 +193,6 @@ goes to a private repository of its own. Passwords, tokens and keys are in neith
 <a name="what-waits-for-me"></a>
 ## What Waits For Me
 
-Nothing that these documents know of, on 2 January at 13:36 UTC. For you in Den shows it as it is now.
-
 <a name="requests-that-are-ready"></a>
 ## Requests That Are Ready
 
