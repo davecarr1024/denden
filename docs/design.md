@@ -1978,19 +1978,18 @@ Code: `internal/ask`.
 <a name="choosing-what-comes-next"></a>
 ### Choosing What Comes Next
 
-`"planning": {"daily": 12}` in `.denden/project.json` lets the publisher start twelve changes of
-its own accord in 24 hours; without it, none. It asks for a choice only when at most one other
-change goes on and nothing that it chose does; a waiting proposal or a [held](#holding-a-request)
-request does not count, a change waiting for the owner's answer does. It asks at most once an
-hour, and in the last 24 hours, by the database's clock, at most once more than it may start changes. The setting is that of the
-publisher's commit, and a program built from none starts nothing. The choice, the plan it reads
-and its change start from the current `main`, even if Den is behind.
+`daily` in `.denden/project.json`, as the publisher's commit has it, turns planning on; a program
+built from none starts nothing. The plans set the pace. While every reading under an hour old is
+behind an even line to its target (Claude 95%, Codex 78%, otherwise nine tenths of the stop, never
+above it) of the `weekly` window, and no other window runs out, up to three changes go on, two of
+them chosen at most, and these with what waits for a person make three at most. Else it chooses
+only beside at most one other change and none of its own. A waiting proposal or a
+[held](#holding-a-request) request does not count. It asks at most once an hour, and starts from
+the current `main`.
 
-The publisher asks for no choice and starts no chosen change while every model plan with a
-reading is used up or, at its pace so far, runs out before a window of it resets. A reading is
-made only when its plan is used, so one that is an hour old holds nothing back unless it says
-that the plan is used up until a later reset. A choice already made keeps its usual time limit,
-proposals to the owner go on, and the log says once when the wait begins.
+It asks for and starts nothing while every plan with a reading is used up or runs out before a
+reset; an old reading counts only if used up. A choice keeps its time limit meanwhile, proposals
+go on, and the log says once when the wait begins. `/metrics` tells what holds it back.
 
 1. **Record.** The choice gets what became of the last 25 changes, and the titles of this
    repository's open pull requests, not a stranger's, which would let them steer it. The choice
@@ -2042,8 +2041,7 @@ The choice's contract cannot check the quote, so the publisher looks it up on `m
 starts the request [like any other](#developing-a-change), capped at 9 dollars. A choice is
 capped at 3 dollars, the daily proposal at 5, the
 [review of the design](#asking-whether-the-design-still-holds) at 3 and the daily
-[check of the pieces](#asking-whether-the-pieces-are-there) at 6, so twelve changes a day count
-at most 161 dollars, approvals not included. Either provider can pick and word.
+[check of the pieces](#asking-whether-the-pieces-are-there) at 6. Either provider can pick and word.
 
 What the plan does not decide is not picked, and at most proposed to the owner. Only the model is asked whether a piece belongs to
 an open milestone, is free, costs no money and needs nothing from the owner, or whether a
@@ -2063,7 +2061,7 @@ failed, or the quote was not found, the same commit is not weighed again for a d
 moves, the next hour may choose again. The publisher sees the latest 200 choices and changes of
 this kind.
 
-Code: `internal/planning`, `internal/ask`.
+Code: `internal/planning`, `internal/ask`, `internal/plans`.
 
 <a name="asking-whether-the-design-still-holds"></a>
 ### Asking Whether The Design Still Holds

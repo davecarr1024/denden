@@ -20,6 +20,7 @@ import (
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/scheduler"
 )
 
@@ -43,7 +44,9 @@ type Sources struct {
 	Seen     func(context.Context) ([]scheduler.Seen, error)
 	Readings func(context.Context) ([]*planv1.Reading, error)
 	Size     func(context.Context) (int64, error)
-	Pools    map[string]*pgxpool.Pool
+	// Held says what holds Denden back from choosing, or "" if nothing does.
+	Held  func(context.Context) (plans.Held, error)
+	Pools map[string]*pgxpool.Pool
 }
 
 // Measures counts what a server does, and answers a collector.
@@ -132,7 +135,8 @@ var (
 	inUse     = describe("database_connections_in_use", "Connections of a pool that are in use.", "pool")
 	most      = describe("database_connections_max", "How many connections a pool may have.", "pool")
 	waited    = describe("database_connection_wait_seconds_total", "How long callers waited because no connection of a pool was free.", "pool")
-	allStored = []*prometheus.Desc{read, tasks, seen, used, resets, stops, readAt, size, inUse, most, waited}
+	heldBack  = describe("planning_held", "Whether this holds Denden back from choosing work, 1 or 0.", "by")
+	allStored = []*prometheus.Desc{read, tasks, seen, used, resets, stops, readAt, size, inUse, most, waited, heldBack}
 )
 
 // Describe is part of prometheus.Collector.
@@ -155,6 +159,16 @@ func (s stored) Collect(to chan<- prometheus.Metric) {
 		}
 		gauge(read, 1, source)
 	}
+
+	// What holds planning back is read beside the other sources, so that a database that
+	// stalls does not use up all the time that a collector waits.
+	var why plans.Held
+	var whyErr error
+	heldRead := make(chan struct{})
+	go func() {
+		defer close(heldRead)
+		why, whyErr = within(s.Held)
+	}()
 
 	counts, err := within(s.Counts)
 	told("tasks", err)
@@ -187,6 +201,13 @@ func (s stored) Collect(to chan<- prometheus.Metric) {
 	told("database", err)
 	if err == nil {
 		gauge(size, float64(bytes))
+	}
+	<-heldRead
+	told("planning", whyErr)
+	if whyErr == nil {
+		for _, by := range plans.EveryHeld {
+			gauge(heldBack, map[bool]float64{true: 1}[by == why], string(by))
+		}
 	}
 	for name, pool := range s.Pools {
 		now := pool.Stat()

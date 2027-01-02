@@ -6,6 +6,7 @@ package pages
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -31,15 +32,13 @@ import (
 )
 
 const (
-	// chosenDay is the time in which Denden starts only so many changes of its own.
+	// chosenDay is the time of which the changes that Denden started are counted.
 	chosenDay = 24 * time.Hour
-	// chosenWaiting is how many changes that Denden chose may wait for a person
-	// before it chooses nothing more, and chosenSpare how many choices beyond the
-	// daily changes it may make in a day. The desk has the same numbers.
-	chosenWaiting, chosenSpare = 3, 1
 	// usedUntil is how the table of the plans ends the row of a window that is
 	// used up.
 	usedUntil = ", used up until then"
+	// foundNothing is what came of a choice that succeeded without a change.
+	foundNothing = "found nothing to do"
 )
 
 // whyNothing is what the world says below "Nothing running.".
@@ -71,17 +70,14 @@ type chosenPart struct {
 	Ago, Picked string
 	// Waiting counts its changes that, by leftWaiting, still wait for a person, if
 	// they are so many that it chooses nothing more. Newer says that some of them
-	// are newer than the last choice, so that it was not told of them. Without
-	// such a count, Next is when it may start the next one, if it has reached a
-	// limit of the day.
+	// were left after the last choice, so that it was not told that they waited.
 	Waiting int
 	Newer   bool
-	Next    *timestamppb.Timestamp
 	// Unsaid says that when it may choose again is not told: Denden is or may be
 	// stopped, a plan of the writers is used up, or it cannot be read how many of
 	// its changes wait.
 	Unsaid bool
-	// Short says that, by plans.Short, its own work waits for the model plans.
+	// Short says that, by plans.Holds, its own work waits for the model plans.
 	Short bool
 }
 
@@ -93,12 +89,9 @@ func (p pages) whyIdle(ctx context.Context, done []request) *whyNothing {
 	// As the box itself: a proposal is about the commit that the server was built
 	// from, and a reader can send nothing.
 	why := &whyNothing{Last: lastOfDone(done), Box: build.Commit() != build.Unknown && !authority.Reader(ctx)}
-	short := p.whyNoMore(ctx, why)
-	if daily := approval.Daily(denden.Project); daily > 0 {
-		why.Chosen = p.chose(ctx, daily)
-	}
-	if why.Chosen != nil {
-		why.Chosen.Short = short
+	listed := p.whyNoMore(ctx, why)
+	if approval.Daily(denden.Project) > 0 {
+		why.Chosen = p.chose(ctx, listed)
 	}
 	if why.Chosen != nil && (why.Stopped || why.StopUnread || why.Used != nil) {
 		why.Chosen.Unsaid = true
@@ -132,12 +125,12 @@ func lastOfDone(done []request) *lastDone {
 
 // whyNoMore sets the first reason that holds why nothing follows. Nothing is open,
 // or the map would show it, so the last reason is that nobody has asked. If it
-// cannot be read whether Denden is stopped, no reason is given. short is what
-// plans.Short says of the readings, and false if they were not read.
-func (p pages) whyNoMore(ctx context.Context, why *whyNothing) (short bool) {
+// cannot be read whether Denden is stopped, no reason is given. listed are the
+// readings of the plans, or nil if they were not read.
+func (p pages) whyNoMore(ctx context.Context, why *whyNothing) (listed *planv1.ListReadingsResponse) {
 	if p.Stopping == nil {
-		why.Used, short, why.PlansUnread = p.usedUp(ctx)
-		return short
+		why.Used, listed, why.PlansUnread = p.usedUp(ctx)
+		return listed
 	}
 	stopped, since, err := p.Stopping(ctx)
 	switch {
@@ -148,23 +141,22 @@ func (p pages) whyNoMore(ctx context.Context, why *whyNothing) (short bool) {
 	case stopped:
 		why.Stopped, why.Since = true, wholeMinute(since)
 	default:
-		why.Used, short, why.PlansUnread = p.usedUp(ctx)
+		why.Used, listed, why.PlansUnread = p.usedUp(ctx)
 	}
-	return short
+	return listed
 }
 
 // usedUp is the window of a plan that keeps the writers from work, as the table
 // of the plans shows it, or nil. The writers draw on Claude's plan, and may be
 // routed to Codex's, so neither is said to be used up while a recent reading of
-// the other has room. short is what plans.Short says of the same readings, and
-// unread says that they cannot be read.
-func (p pages) usedUp(ctx context.Context) (window *show.PlanRow, short, unread bool) {
+// the other has room. listed are the readings, and unread says that they cannot
+// be read.
+func (p pages) usedUp(ctx context.Context) (window *show.PlanRow, listed *planv1.ListReadingsResponse, unread bool) {
 	response, err := p.Plans.ListReadings(ctx, connect.NewRequest(&planv1.ListReadingsRequest{}))
 	if err != nil {
 		p.log.ErrorContext(ctx, "the plans' readings could not be read", "code", connect.CodeOf(err))
-		return nil, false, true
+		return nil, nil, true
 	}
-	short = plans.Short(response.Msg)
 	rows := show.Plans(response.Msg)
 	recent := map[string]bool{}
 	// Of each plan, the used-up window that resets last, and when it does.
@@ -188,75 +180,113 @@ func (p pages) usedUp(ctx context.Context) (window *show.PlanRow, short, unread 
 	other, codexUsed := used[codex]
 	switch {
 	case !claudeUsed || !codexUsed && recent[codex]:
-		return nil, short, false
+		return nil, response.Msg, false
 	case codexUsed && resets[codex].Before(resets[claude]):
-		return &other, short, false
+		return &other, response.Msg, false
 	}
-	return &first, short, false
+	return &first, response.Msg, false
 }
 
-// chose reads the latest choices of next work and the changes that came of them,
-// or nil if they cannot be read. daily is how many changes Denden may start in a
-// day.
-func (p pages) chose(ctx context.Context, daily int) *chosenPart {
+// ownWork is what the latest records say of what Denden chose.
+type ownWork struct {
+	now     time.Time
+	last    *taskv1.Task // The latest choice, or nil.
+	changes []*taskv1.Task
+	// started counts the changes of the last 24 hours.
+	started int
+}
+
+// ownRecords reads the latest choices of next work and the changes that came of them.
+func (p pages) ownRecords(ctx context.Context) (own ownWork, err error) {
 	listed, err := p.list(ctx, &taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recurringListed, IdPrefix: choicePrefix})
+	if err != nil {
+		return own, err
+	}
+	own.now = listed.ReadAt.AsTime()
+	for _, t := range listed.Tasks {
+		at := t.SubmittedAt.AsTime()
+		switch {
+		case !strings.HasPrefix(t.Id, choicePrefix):
+		case t.Contract == planning.ChooseNext.Name:
+			if own.last == nil || at.After(own.last.SubmittedAt.AsTime()) {
+				own.last = t
+			}
+		case t.Contract == develop.DevelopChange.Name && strings.HasSuffix(t.Id, choiceChange):
+			own.changes = append(own.changes, t)
+			if own.now.Sub(at) < chosenDay {
+				own.started++
+			}
+		}
+	}
+	return own, nil
+}
+
+// chose says what Denden chose itself, or nil if that cannot be read. listed are the
+// readings of the plans, by which plans.Holds says what holds the next choice back.
+func (p pages) chose(ctx context.Context, listed *planv1.ListReadingsResponse) *chosenPart {
+	own, err := p.ownRecords(ctx)
 	if err != nil {
 		p.log.ErrorContext(ctx, "the choices of next work could not be read", "code", connect.CodeOf(err))
 		return nil
 	}
-	now := listed.ReadAt.AsTime()
-	var last *taskv1.Task
-	var changes []*taskv1.Task
-	// When the changes and the choices of the last day were asked for.
-	var started, choices []time.Time
-	for _, t := range listed.Tasks {
-		at := t.SubmittedAt.AsTime()
-		today := now.Sub(at) < chosenDay
-		switch {
-		case !strings.HasPrefix(t.Id, choicePrefix):
-		case t.Contract == planning.ChooseNext.Name:
-			if last == nil || at.After(last.SubmittedAt.AsTime()) {
-				last = t
-			}
-			if today {
-				choices = append(choices, at)
-			}
-		case t.Contract == develop.DevelopChange.Name && strings.HasSuffix(t.Id, choiceChange):
-			changes = append(changes, t)
-			if today {
-				started = append(started, at)
-			}
-		}
+	made := &chosenPart{Started: own.started}
+	if own.last != nil {
+		made.Ago, made.Picked = waited(own.now.Sub(own.last.SubmittedAt.AsTime())), picked(own.last)
 	}
-	made := &chosenPart{Started: len(started)}
-	if last != nil {
-		made.Ago, made.Picked = waited(now.Sub(last.SubmittedAt.AsTime())), picked(last)
-	}
-	waiting, newer, unsure := leftWaiting(changes, last)
-	if waiting >= chosenWaiting {
+	waiting, newer, unsure := leftWaiting(own.changes, own.last)
+	switch plans.Holds(listed, plans.Going{Waiting: waiting}) {
+	case plans.HeldByWaiting:
 		made.Waiting, made.Newer = waiting, newer > 0
-		return made
+	case plans.HeldByPlan:
+		made.Short = true
 	}
 	// Those that cannot be told may be enough to stop it.
-	made.Unsaid = waiting+unsure >= chosenWaiting
-	next := freeAgain(started, daily)
-	if at := freeAgain(choices, daily+chosenSpare); at.After(next) {
-		next = at
-	}
-	if !next.IsZero() {
-		made.Next = wholeMinute(next)
-	}
+	made.Unsaid = made.Waiting == 0 && waiting+unsure >= plans.MaxWaiting
 	return made
 }
 
-// freeAgain is when fewer than limit of these times will be within a day, or zero
-// if fewer are now. All of them are within the day that has passed.
-func freeAgain(times []time.Time, limit int) time.Time {
-	if len(times) < limit {
-		return time.Time{}
+// HeldBack says, by the records, what holds Denden back from choosing, or "" if nothing
+// does, it is stopped, or the project does not let it plan. It goes by plans.Holds, as the
+// publisher does when it starts, which serves no measurements of its own.
+func HeldBack(ctx context.Context, api API) (plans.Held, error) {
+	var stopped bool
+	var err error
+	if api.Stopping != nil {
+		stopped, _, err = api.Stopping(ctx)
 	}
-	slices.SortFunc(times, func(a, b time.Time) int { return b.Compare(a) })
-	return times[limit-1].Add(chosenDay)
+	if err != nil || stopped || approval.Daily(denden.Project) == 0 {
+		return "", err
+	}
+	p := pages{API: api}
+	readings, readingsErr := api.Plans.ListReadings(ctx, connect.NewRequest(&planv1.ListReadingsRequest{}))
+	own, ownErr := p.ownRecords(ctx)
+	unfinished, unfinishedErr := p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_UNFINISHED})
+	holds, holdsErr := api.Holdings.read(ctx)
+	if err := errors.Join(readingsErr, ownErr, unfinishedErr, holdsErr); err != nil {
+		return "", err
+	}
+	var going plans.Going
+	for _, t := range unfinished.Tasks {
+		_, held := currentHold(holds[t.Id])
+		switch {
+		case held:
+		case t.Contract == planning.ChooseNext.Name:
+			going.Choosing = true
+		case t.Contract != develop.DevelopChange.Name:
+		case strings.HasPrefix(t.Id, choicePrefix):
+			going.Own++
+		default:
+			going.Others++
+		}
+	}
+	going.Waiting, _, _ = leftWaiting(own.changes, own.last)
+	if last := own.last; last != nil {
+		at := last.SubmittedAt.AsTime()
+		going.Chosen = at.Truncate(time.Hour).Equal(own.now.Truncate(time.Hour))
+		// A choice that failed, or cannot be read, does not say that nothing is left.
+		going.Nothing = own.now.Sub(at) < chosenDay && picked(last) == foundNothing
+	}
+	return plans.Holds(readings.Msg, going), nil
 }
 
 // picked says what came of a choice, or "" if that cannot be read.
@@ -270,16 +300,17 @@ func picked(t *taskv1.Task) string {
 	case t.Outcome.GetValue().UnmarshalTo(choice) != nil:
 		return ""
 	case choice.Change == nil:
-		return "found nothing to do"
+		return foundNothing
 	}
 	return "picked something"
 }
 
 // leftWaiting counts the changes that were left for a person and, by the records,
 // still wait: the last choice was told that their pull request is open, or they
-// are newer than that choice, which newer counts. unsure counts the older ones
-// left for a person of which that cannot be told, because what the choice was
-// told cannot be read.
+// were left after that choice, which newer counts, because they are newer than it
+// or it was told that they were under way. unsure counts the older ones left for
+// a person of which that cannot be told, because what the choice was told cannot
+// be read.
 func leftWaiting(changes []*taskv1.Task, last *taskv1.Task) (count, newer, unsure int) {
 	told := &planningv1.ChooseNextRequest{}
 	unread := last != nil && last.GetInput().UnmarshalTo(told) != nil ||
@@ -297,9 +328,25 @@ func leftWaiting(changes []*taskv1.Task, last *taskv1.Task) (count, newer, unsur
 			newer++
 		case slices.ContainsFunc(told.Record.GetOpen(), func(open string) bool { return strings.HasPrefix(open, pull) }):
 			count++
+		case wasUnderWay(told.Record.GetUnderWay(), t):
+			count++
+			newer++
 		case unread:
 			unsure++
 		}
 	}
 	return count, newer, unsure
+}
+
+// wasUnderWay reports whether a choice was told that this change was under way. It
+// is told the text of each, whose first line is the title.
+func wasUnderWay(underWay []string, t *taskv1.Task) bool {
+	asked := &changev1.DevelopChangeRequest{}
+	if t.Input.UnmarshalTo(asked) != nil {
+		return false
+	}
+	title, _, _ := strings.Cut(asked.Request.GetText(), "\n")
+	return title != "" && slices.ContainsFunc(underWay, func(told string) bool {
+		return slices.Contains(strings.Split(told, "\n"), title)
+	})
 }

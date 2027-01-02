@@ -25,6 +25,7 @@ choices about size and speed are to [start from what was measured](ideas.md).
 | Was a worker there, and free | `den_worker_claims_total`, by the kind of worker whose secret was shown. One that asked and got nothing was free. One that did not ask was busy or away |
 | When did a worker last offer each kind of work | `den_offer_seen_timestamp_seconds`, by contract and plan |
 | How full is each plan | `den_plan_used_ratio`, with `den_plan_stop_ratio`, `den_plan_resets_timestamp_seconds` and `den_plan_read_timestamp_seconds` |
+| What holds Denden back from choosing work | `den_planning_held`, 1 for the limit that holds: `plan`, `under_way`, `waiting`, `hour` or `nothing_left`, and all 0 if none does. It is Den's estimate from its records at each reading, not what the publisher decided: it cannot see what a person landed since the last choice or whether `main` has moved, and it counts the work of every repository. `sum_over_time` counts the readings at which a limit seemed to hold, not the choices that it held back |
 | How quick are pages and calls, and how many fail | `den_http_request_duration_seconds` by route, `den_call_duration_seconds` by call, both with their code |
 | Is the database the limit | `den_database_size_bytes`, `den_database_connections_in_use`, `den_database_connection_wait_seconds_total` |
 | Is the machine the limit | `node_memory_MemAvailable_bytes`, `node_pressure_*`, `node_filesystem_avail_bytes`, `node_cpu_seconds_total` |
