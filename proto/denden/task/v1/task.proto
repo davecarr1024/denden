@@ -63,6 +63,12 @@ message Task {
   // waits. Unanswered at this time, by the database's clock, its whole request is
   // cancelled. Unset means that it waits without a limit.
   google.protobuf.Timestamp expires_at = 23;
+  // The next three are set only in a stored record. A large value is left empty
+  // there, and these name the pieces that it was cut into, in order, by their
+  // SHA-256. Whoever reads a record puts the values back.
+  repeated bytes input_pieces = 24;
+  repeated bytes complete_input_pieces = 25;
+  repeated bytes value_pieces = 26; // Of the value of outcome.
 }
 
 // Origin is where a request came from. It gives no permission and is no part of
