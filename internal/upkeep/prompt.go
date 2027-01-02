@@ -9,7 +9,7 @@ import (
 
 type reply struct {
 	Answers []struct {
-		Question string `json:"question"`
+		Number   int    `json:"number"`
 		Verdict  string `json:"verdict"`
 		Evidence string `json:"evidence"`
 		File     string `json:"file"`
@@ -24,10 +24,15 @@ var verdicts = map[string]upkeepv1.Answer_Verdict{
 	"cannot_tell":     upkeepv1.Answer_VERDICT_CANNOT_TELL,
 }
 
-func (r reply) alignment() *upkeepv1.Alignment {
+// alignment puts the question behind each number. A number that no question has leaves it
+// empty, which judged refuses.
+func (r reply) alignment(questions []*upkeepv1.Question) *upkeepv1.Alignment {
 	out := &upkeepv1.Alignment{}
 	for _, a := range r.Answers {
-		answer := &upkeepv1.Answer{Question: a.Question, Verdict: verdicts[a.Verdict]}
+		answer := &upkeepv1.Answer{Verdict: verdicts[a.Verdict]}
+		if a.Number >= 1 && a.Number <= len(questions) {
+			answer.Question = questions[a.Number-1].Holds
+		}
 		// What comes with nothing wrong says nothing, so it is dropped.
 		if finds(answer.Verdict) {
 			answer.Evidence, answer.File, answer.Repair = a.Evidence, a.File, a.Repair
@@ -45,13 +50,13 @@ const schema = `{
     "answers": {"type": "array", "items": {
       "type": "object",
       "properties": {
-        "question": {"type": "string"},
+        "number": {"type": "integer"},
         "verdict": {"type": "string", "enum": ["holds", "only_missing", "breaks_the_idea", "cannot_tell"]},
         "evidence": {"type": "string"},
         "file": {"type": "string"},
         "repair": {"type": "string"}
       },
-      "required": ["question", "verdict", "evidence", "file", "repair"],
+      "required": ["number", "verdict", "evidence", "file", "repair"],
       "additionalProperties": false
     }}
   },
@@ -64,7 +69,7 @@ of alignment, the subjects of the commits that landed, and how some of the files
 before. A document of the project is shown whole, as it is now, and also how it differs, if it
 does. Answer every question once, in the order given.
 
-- question: what should hold, copied exactly.
+- number: the number of the question.
 - verdict: holds; only_missing, if something is only not there yet; breaks_the_idea; or
   cannot_tell, if it cannot be told from what was shown. cannot_tell is the right answer when
   the shown files say nothing about a question.
@@ -90,8 +95,8 @@ func question(l *upkeepv1.Landings) string {
 	var b strings.Builder
 	b.WriteString(instructions)
 	b.WriteString("\n# Questions\n\n")
-	for _, q := range l.GetQuestions() {
-		fmt.Fprintf(&b, "- %s: %s\n", q.Holds, q.Asks)
+	for i, q := range l.GetQuestions() {
+		fmt.Fprintf(&b, "%d. %s: %s\n", i+1, q.Holds, q.Asks)
 	}
 	b.WriteString("\n# What landed, the oldest first\n\n")
 	for _, subject := range l.GetSubjects() {
