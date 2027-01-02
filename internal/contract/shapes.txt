@@ -70,3 +70,4 @@ denden.change.v1.ChangeService.DevelopChange 10 +60b434718ab5
 denden.change.v1.ChangeService.LandChange 7 +60b434718ab5
 denden.change.v1.ChangeService.NextStep 11 +60b434718ab5
 denden.decision.v1.DecisionService.Decide 2 +bab6b8b149b3
+denden.review.v1.ReviewService.PrepareReview 2

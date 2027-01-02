@@ -2180,7 +2180,7 @@ that another plan may take stops 2 points below
 a ceiling of more than 2%, so that Claude [stands in](#a-second-opinion-while-a-plan-is-used-up)
 for it while Codex still gives what else it is asked for, such as its opinion on landing.
 Those points are not held for that opinion alone: the other work that Codex is asked for,
-such as a write or a proposal, can still use them up, and then the opinion waits too.
+such as a write or a proposal, can still use them up. Then there is no opinion, and the change waits for the owner.
 
 **How the cap holds.** Claude Code reports an estimated cost for each run, and
 stops at a limit that it checks only between replies. So each attempt reserves

@@ -4,12 +4,13 @@ import (
 	"strings"
 	"testing"
 
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	"github.com/davecarr1024/denden/internal/review"
 )
 
 // The patch beside the same difference, and a section that nobody is shown, would each
-// take this change over the limit. The lines are long, because reading very many of them
-// can take longer than a test waits.
+// take this change over the limit. Only the material is asked for, because every further
+// step would carry it once more, and the test would take longer than it waits.
 func TestBytesThatNobodyIsShownDoNotCount(t *testing.T) {
 	t.Parallel()
 	o := newOrigin(t)
@@ -19,25 +20,21 @@ func TestBytesThatNobodyIsShownDoNotCount(t *testing.T) {
 	base := o.commit("start", map[string]string{"docs/design.md": design})
 	big := strings.Repeat(strings.Repeat("a line of text ", 67)+"\n", 300) + "the last line\n"
 	head := o.commit("add much", map[string]string{"big.txt": big})
-	m := reviewer{defects: `{"findings":[]}`, simplifications: `{"findings":[]}`, questions: make(chan string, 2)}
-	s := start(t, o, m)
+	s := start(t, o, reviewer{})
 
-	_, err := run(s, "r", review.ReviewChange, request(base, head))
+	got, err := run(s, "r", review.Prepare, &reviewv1.PrepareReviewRequest{Change: request(base, head).Change})
 
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The two searches may run in either order.
-	defects := <-m.questions
-	if other := <-m.questions; strings.Contains(defects, "needless parts") {
-		defects = other
+	if len(got.Files) != 1 || got.Files[0].Text != big || !strings.Contains(got.Difference, "+the last line") {
+		t.Error("the changed file or the difference is not whole")
 	}
-	for _, shown := range []string{
-		"`big.txt` is read.", "sections, which are not shown here: Two]", "+the last line",
-		"is the patch of this commit", "# File big.txt, after the change",
-	} {
-		if !strings.Contains(defects, shown) {
-			t.Errorf("the reviewer is not shown %q", shown)
-		}
+	if len(got.Rules) != 1 || !strings.Contains(got.Rules[0].Text, "`big.txt` is read.") ||
+		!strings.Contains(got.Rules[0].Text, "sections, which are not shown here: Two]") || strings.Contains(got.Rules[0].Text, "unrelated") {
+		t.Error("the design is not cut to what a reviewer is shown")
+	}
+	if len(got.Commits) != 1 || !strings.Contains(got.Commits[0].Patch, "is the patch of this commit") {
+		t.Error("the patch is kept beside the same difference")
 	}
 }
