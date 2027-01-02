@@ -1,6 +1,6 @@
 package pages
 
-// Above what is happening now, the page Bootstrap shows the plan row by row. It
+// The page Project shows the plan row by row. It
 // is read from two tables of the project documents, which have the same numbers:
 // the order says what each row is to deliver, and where each piece stands says
 // what is on main, under way and next. Nothing is said that they do not say.
@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
+
+	alignment "github.com/davecarr1024/denden/internal/upkeep"
 )
 
 // orderPath is the document that has the order.
@@ -21,7 +23,7 @@ const planRunes = 36
 
 var planNumber = regexp.MustCompile(`^([0-9]+)\.\s+(.+)$`)
 
-// planBoard is what Bootstrap and the world say of the plan.
+// planBoard is what Project and the world say of the plan.
 type planBoard struct {
 	// Problems say which of the two tables cannot be shown, and why.
 	Problems []string
@@ -53,6 +55,14 @@ type planRow struct {
 	// have quoted of it.
 	Now    []planRequest
 	quoted []planQuote
+	// Pieces are those of the section of the roadmap that the title links to,
+	// and Shown is what is known of each.
+	section string
+	Pieces  []alignment.Written
+	Shown   []planPiece
+	// ordered says that the order has the row, and Unbroken that its pieces were
+	// looked for and that it has none.
+	ordered, Unbroken bool
 }
 
 // planLine is one line of where the pieces stand.
@@ -68,7 +78,9 @@ type planText struct{ First, Rest string }
 // read of it. The text has every cell, as the document does.
 type planEntry struct {
 	number, title, text string
-	cells               []string
+	// link is the name of the section that the title links to, if any.
+	link  string
+	cells []string
 }
 
 // planFrom reads the two tables. The rows are matched by number, which only one
@@ -79,7 +91,7 @@ func planFrom(roadmap, standing projectDocument) planBoard {
 	stands := planTable(&board, standing, outsidePath, "Where Each Piece Stands", "On main", "Under way", "Next")
 	for _, e := range order {
 		board.Rows = append(board.Rows, planRow{Number: e.number, Title: e.title, Deliver: planTextOf(e.cells[0]),
-			quoted: []planQuote{{orderPath, e.text}}})
+			quoted: []planQuote{{orderPath, e.text}}, section: e.link, ordered: true})
 	}
 	for _, e := range stands {
 		at := slices.IndexFunc(board.Rows, func(r planRow) bool { return r.Number == e.number })
@@ -194,6 +206,9 @@ func planEntries(lines, heads []string) ([]planEntry, bool) {
 		e := planEntry{number: named[1], title: named[2], cells: make([]string, len(heads)),
 			text: spaced("| " + strings.Join(row, " | ") + " |")}
 		copy(e.cells, row[1:])
+		if link := pieceLink.FindStringSubmatch(row[0]); link != nil {
+			e.link = link[1]
+		}
 		entries = append(entries, e)
 	}
 	return entries, true
