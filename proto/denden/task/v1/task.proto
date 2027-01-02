@@ -59,6 +59,10 @@ message Task {
   repeated string unlike = 20;
   // As in SubmitRequest. It never changes.
   Origin origin = 22;
+  // Set when a person's task becomes ready, if its contract limits how long it
+  // waits. Unanswered at this time, by the database's clock, its whole request is
+  // cancelled. Unset means that it waits without a limit.
+  google.protobuf.Timestamp expires_at = 23;
 }
 
 // Origin is where a request came from. It gives no permission and is no part of

@@ -324,11 +324,17 @@ func optionalTime(t *timestamppb.Timestamp) *time.Time {
 	return &at
 }
 
+// deadline is when time alone changes a task: its lease ends, or its question
+// lapses.
 func deadline(t *taskv1.Task) *time.Time {
-	if t.State != taskv1.State_STATE_RUNNING {
+	switch t.State {
+	case taskv1.State_STATE_RUNNING:
+		return optionalTime(t.Attempts[len(t.Attempts)-1].Deadline)
+	case taskv1.State_STATE_READY:
+		return optionalTime(t.ExpiresAt) // Only a person's task has one.
+	default:
 		return nil
 	}
-	return optionalTime(t.Attempts[len(t.Attempts)-1].Deadline)
 }
 
 // planWait is a candidate filter only. Avoid locking and decoding each

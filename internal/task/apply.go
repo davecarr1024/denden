@@ -150,6 +150,10 @@ func (Expire) apply(*step) error { return nil }
 // below it are cancelled instead of being given another try.
 func (s *step) expire() {
 	for _, task := range s.tree.Tasks() {
+		if s.unanswered(task) {
+			s.lapse(task)
+			continue
+		}
 		attempt := active(task)
 		if attempt == nil || s.env.Now.Before(attempt.Deadline.AsTime()) {
 			continue
@@ -159,6 +163,27 @@ func (s *step) expire() {
 		s.retry(task, why)
 		s.settle()
 	}
+}
+
+// Lapsed is why a request ends whose question nobody answered in time.
+const Lapsed = "the question was not answered within a week"
+
+// unanswered reports whether a person's task has waited as long as it may. A
+// program that does not know its version leaves it alone.
+func (s *step) unanswered(task *taskv1.Task) bool {
+	_, err := contractOf(task)
+	return err == nil && task.State == taskv1.State_STATE_READY && task.Human &&
+		task.ExpiresAt != nil && !s.env.Now.Before(task.ExpiresAt.AsTime())
+}
+
+// lapse cancels a question and the whole request that asked it. Cancelling, unlike
+// a failed question, lets nothing that follows run, and is no trouble to look into.
+func (s *step) lapse(question *taskv1.Task) {
+	s.cancel(question, Lapsed, "")
+	if root := s.tree.Task(Root(question.Id)); !Final(root.State) {
+		s.cancel(root, Lapsed, question.Id)
+	}
+	s.settle()
 }
 
 // retry makes a task ready again after a broken attempt, or fails it if it has
@@ -250,6 +275,13 @@ func (s *step) unblock(task *taskv1.Task) bool {
 	default:
 		task.ReusedView = view.ID
 		s.succeed(task, proto.CloneOf(view.Value), "reused view %d", view.ID)
+	}
+	if task.Human && task.State == taskv1.State_STATE_READY {
+		// A task whose contract is unknown is stalled, and did not get here.
+		asked, _ := contractOf(task)
+		if wait := asked.Wait(input); wait > 0 {
+			task.ExpiresAt = timestamppb.New(s.env.Now.Add(wait))
+		}
 	}
 	return true
 }
