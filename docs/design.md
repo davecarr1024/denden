@@ -1668,7 +1668,9 @@ reasons name the step and the effect.
 A person is asked about a change only if it loosens a limit, a permission or a rule, costs
 money, or cannot be undone. Which files it touches says little about that, so a model reads the
 difference and answers these three questions with yes, no or unsure. A test that is taken away with
-no other in its place loosens something, and so does a program or library from outside. **Only three times no lands
+no other in its place loosens something, unless the same difference takes away what it tested, and
+that was no limit, refusal, check or record. A program or library from outside loosens something too. What
+a link or a browser remembers of a page is nothing lasting. **Only three times no lands
 the change.** A yes or an unsure leaves it to [the owner](#the-owners-approval), who is told what the
 model found. What only a model has to approve comes to the owner too if one finds something in it. What the standards leave to the owner is never judged.
 
