@@ -20,12 +20,15 @@ import (
 	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/approval"
 	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/planning"
+	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/project"
+	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 )
 
@@ -280,6 +283,78 @@ func TestAnIdleWorldSaysThatItsOwnWorkWaitsForThePlans(t *testing.T) {
 	}
 }
 
+// heldRecords are the records by which it is told what holds Denden back.
+type heldRecords struct {
+	taskv1connect.TaskServiceClient
+	chosen, unfinished []*taskv1.Task
+	broken             bool
+}
+
+func (r heldRecords) List(_ context.Context, q *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
+	if r.broken {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("secret detail"))
+	}
+	tasks := r.unfinished
+	if q.Msg.IdPrefix == "next-" {
+		tasks = r.chosen
+	}
+	return connect.NewResponse(&taskv1.ListResponse{ReadAt: timestamppb.New(noon), Tasks: tasks}), nil
+}
+
+func TestTheRecordsSayWhatHoldsDendenBack(t *testing.T) {
+	t.Parallel()
+	change := func(id string) *taskv1.Task {
+		return &taskv1.Task{Id: id, Contract: develop.DevelopChange.Name}
+	}
+	// Six days before its reset, 70 of 80 percent is heading to run out.
+	short := []*planv1.Reading{{
+		Plan: "claude-plan", StopPercent: 80, ReadAt: timestamppb.New(noon),
+		Windows: []*planv1.Window{{Name: "weekly", UsedPercent: 70, ResetsAt: timestamppb.New(noon.Add(6 * 24 * time.Hour))}},
+	}}
+	choosing := &taskv1.Task{Id: "next-9", Contract: planning.ChooseNext.Name}
+	failed := madeChoice(t, "next-1", time.Hour, false)
+	failed.State = taskv1.State_STATE_FAILED
+	for name, test := range map[string]struct {
+		readings           []*planv1.Reading
+		chosen, unfinished []*taskv1.Task
+		held               string // The request that is held.
+		want               plans.Held
+	}{
+		"nothing":           {},
+		"a plan":            {readings: short, want: plans.HeldByPlan},
+		"a choice goes on":  {unfinished: []*taskv1.Task{choosing}, want: plans.HeldByWork},
+		"its own change":    {unfinished: []*taskv1.Task{change("next-9-change")}, want: plans.HeldByWork},
+		"its own, held":     {unfinished: []*taskv1.Task{change("next-9-change")}, held: "next-9-change"},
+		"others' changes":   {unfinished: []*taskv1.Task{change("ask-1"), change("ask-2")}, want: plans.HeldByWork},
+		"no change":         {unfinished: []*taskv1.Task{{Id: "a"}, {Id: "b"}}},
+		"this hour":         {chosen: []*taskv1.Task{madeChoice(t, "next-1", 0, true)}, want: plans.HeldByHour},
+		"nothing to choose": {chosen: []*taskv1.Task{madeChoice(t, "next-1", time.Hour, false)}, want: plans.HeldByNothing},
+		"a kept choice":     {chosen: []*taskv1.Task{madeChoice(t, "next-1", time.Hour, true)}},
+		"a failed choice":   {chosen: []*taskv1.Task{failed}},
+	} {
+		api := pages.API{
+			Tasks: heldRecords{chosen: test.chosen, unfinished: test.unfinished},
+			Plans: planReadings{readings: test.readings},
+			Holdings: func(context.Context) (map[string][]scheduler.Holding, error) {
+				return map[string][]scheduler.Holding{test.held: {{Number: 1}}}, nil
+			},
+		}
+		if got, err := pages.HeldBack(t.Context(), api); err != nil || got != test.want {
+			t.Errorf("%s: held by %q, %v, want %q", name, got, err, test.want)
+		}
+	}
+
+	api := pages.API{Tasks: heldRecords{broken: true}, Plans: planReadings{readings: short}}
+	if got, err := pages.HeldBack(t.Context(), api); err == nil || got != "" {
+		t.Errorf("with no list, held by %q, %v", got, err)
+	}
+	// While Denden is stopped, no limit of its planning holds it back.
+	api.Stopping = func(context.Context) (bool, time.Time, error) { return true, noon, nil }
+	if got, err := pages.HeldBack(t.Context(), api); err != nil || got != "" {
+		t.Errorf("stopped, held by %q, %v", got, err)
+	}
+}
+
 func TestAnIdleWorldSaysWhatDendenChose(t *testing.T) {
 	t.Parallel()
 	daily := approval.Daily(denden.Project)
@@ -298,12 +373,15 @@ func TestAnIdleWorldSaysWhatDendenChose(t *testing.T) {
 	ready.State = taskv1.State_STATE_READY
 	unread := madeChoice(t, "next-1", time.Hour, false)
 	unread.Outcome = nil
-	// The oldest of these leave the day first, and one more change left it already.
+	// The change 9 was still under way at this choice, and left for a person since.
+	beside := madeChoice(t, "next-1", 48*time.Hour, true)
+	beside.Input = packed(t, &planningv1.ChooseNextRequest{Record: &planningv1.Record{
+		Open: []string{"#7, Chosen", "#8, Chosen"}, UnderWay: []string{"Held, so it waits, and is still under way.\n\nChosen"},
+	}})
+	// One more change left the day already. The number of the setting holds nothing back.
 	started := []*taskv1.Task{madeChange(t, "next-a-change", 23*time.Hour, 0), madeChange(t, "next-b-change", 25*time.Hour, 0)}
-	asked := []*taskv1.Task{madeChoice(t, "next-a", 20*time.Hour, false), madeChoice(t, "next-b", 2*time.Hour, false)}
 	for i := 1; i < daily; i++ {
 		started = append(started, madeChange(t, fmt.Sprintf("next-%d-change", i), time.Hour, 0))
-		asked = append(asked, madeChoice(t, fmt.Sprintf("next-%d", i), time.Hour, false))
 	}
 	for name, test := range map[string]struct {
 		chosen []*taskv1.Task
@@ -323,11 +401,7 @@ func TestAnIdleWorldSaysWhatDendenChose(t *testing.T) {
 		"unread":    {[]*taskv1.Task{unread}, []string{"Its last choice was 1 h 0 min ago."}},
 		"as many changes as a day has": {
 			started,
-			[]string{fmt.Sprintf("Denden started %d changes", daily), nextAt + "2026-12-27T13:00:00Z"},
-		},
-		"as many choices as a day has": {
-			asked,
-			[]string{nextAt + "2026-12-27T16:00:00Z"},
+			[]string{fmt.Sprintf("Denden started %d changes", daily), again},
 		},
 		"three wait": {
 			[]*taskv1.Task{
@@ -345,6 +419,13 @@ func TestAnIdleWorldSaysWhatDendenChose(t *testing.T) {
 				madeChange(t, "next-b-change", 72*time.Hour, 8), madeChange(t, "next-c-change", 72*time.Hour, 9),
 			},
 			[]string{waits + "</p>"},
+		},
+		"one of three was under way at the last choice": {
+			[]*taskv1.Task{
+				beside, madeChange(t, "next-a-change", 72*time.Hour, 7),
+				madeChange(t, "next-b-change", 72*time.Hour, 8), madeChange(t, "next-c-change", 50*time.Hour, 9),
+			},
+			[]string{left + "</p>"},
 		},
 		"two wait": {
 			[]*taskv1.Task{
