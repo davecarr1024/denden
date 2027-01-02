@@ -9,33 +9,40 @@
 <p class="totals">{{template "counts" .}}</p></div>
 {{if .Incomplete}}<p class="glance incomplete">This reading may be incomplete: {{if .Unread}}a history could not be read.{{else}}only the ten requests that ended last are read, and they do not reach back 60 seconds.{{end}} How things are is not known. <span class="stale">These facts are also old<span data-since></span>.</span></p>
 {{else}}<p class="glance"><span class="loading">Loading: how things are is not confirmed yet.</span><span class="fresh">{{.Glance}}</span><span class="stale">These facts are old<span data-since></span>: how things are now is not known.</span></p>{{end}}
-{{if or .Live .Body}}
+{{if or .Live .Plan}}
 <a class="short" href="{{.Lead}}"><span class="stale">Old facts: </span>{{if .Incomplete}}Incomplete: {{end}}{{.Short}}<span class="stale" data-since></span></a>
 <div class="map-layout">
 <section class="map" aria-label="Requests and their tasks">
 <p class="everything" hidden><a href="#everything" data-everything>Show everything</a></p>
 {{if .Unsure}}<p class="unsure" aria-hidden="true">Trouble: not known</p>
 {{end -}}
-{{if and .Body (not .Live) (not .Incomplete)}}<div class="idle">{{template "idle" .}}</div>
+{{if and .Plan (not .Live) (not .Incomplete)}}<div class="idle">{{template "idle" .}}</div>
 {{end -}}
 <div class="viewport" tabindex="0" role="region" aria-label="Map">
 <div class="canvas">
 <div class="project"><svg aria-hidden="true"><path/></svg>
 <p class="project-name">Denden</p>
 <p class="project-line"><span class="stale">Old facts: </span>{{if .Incomplete}}Incomplete: {{end}}{{.Line}}</p></div>
-{{with .Body}}<svg class="core" aria-hidden="true"></svg>
+{{with .Plan}}<svg class="core" aria-hidden="true"></svg>
 <ul class="branches" aria-label="The project">
-<li><a class="goal" href="/plan"><span>The plan</span></a><template>
+<li><a class="goal" href="/bootstrap#plan"{{if .Unread}} data-unread="yes"{{end}}><span>The plan</span></a><template>
 <h3>The goal</h3>
 {{range $.Goal}}<p>{{text .Text}}</p>
-{{else}}<p>docs/roadmap.md states no goal.</p>
+{{else}}<p>{{if .Roadmap}}docs/roadmap.md states no goal.{{else}}The goal is not known.{{end}}</p>
+{{end}}{{range .Problems}}<p class="flag">{{.}}</p>
 {{end}}<p>{{$.Open}} {{if eq $.Open 1}}request{{else}}requests{{end}} now, {{$.Unplaced}} of them with no recorded place in the plan.{{with $.Unknown}} For {{.}} of them the place is not known.{{end}}</p>
-<p><a class="details" href="/plan">The whole plan →</a></p>
+{{with .Only}}<h4>Only in docs/standing.md</h4>
+{{range .}}<details><summary>{{.Number}}. {{text .Title}}{{with .Where}} <span class="why">— {{text .}}</span>{{end}}</summary>
+{{range .Now}}<p><a data-go="{{.ID}}" href="{{link .ID}}">{{text .Name}}</a></p>
+{{end}}{{template "planrow" .}}</details>
+{{end}}{{end}}{{range .Sources}}<p class="why">From {{.Path}} on main at revision {{text .Revision}}, read {{template "time" .ReadAt}}.</p>
+{{end}}<p><a class="details" href="/bootstrap#plan">The whole plan →</a></p>
 </template></li>
-{{range .}}<li><a href="/plan#row-{{.Number}}" data-number="{{.Number}}"{{if .UnderWay}} data-under="yes"{{end}}{{if not .Lines}} data-unknown="yes"{{end}}><span>{{text .Title}}</span>{{if not .Lines}}<span>: what is under way is not known</span>{{end}}</a><template>
+{{range $.Body}}<li><a href="/bootstrap?row={{.Number}}#plan" data-number="{{.Number}}"{{if .UnderWay}} data-under="yes"{{end}}{{if not .Lines}} data-unknown="yes"{{end}}><span>{{text .Title}}</span>{{if not .Lines}}<span>: what is under way is not known</span>{{end}}</a><template>
 <h3>{{.Number}}. {{text .Title}}</h3>
 {{if .Now}}<p class="why">Requests now</p>
 {{range .Now}}<p><a data-go="{{.ID}}" href="{{link .ID}}">{{text .Name}}</a></p>
+{{end}}{{with $.Unknown}}<p>The row of {{.}} other {{if eq . 1}}request{{else}}requests{{end}} is not known.</p>
 {{end}}{{else}}<p>No request is {{if or $.Unstated $.Unknown}}known to be {{end}}at work on this row.</p>
 {{end}}{{if and (not .Lines) (not $.Unstated)}}<p>{{.Where}}.</p>
 {{end}}{{template "planrow" .}}</template></li>
@@ -85,7 +92,7 @@
 {{range .Regions}}{{if and .Live .Awaited}}<p class="node dim awaits"><a href="{{link .ID}}">{{text .Name}}</a>{{if .Twin}} <span class="sr">{{text .ID}}</span>{{end}}: nothing runs. It waits at <a href="{{link .Awaited.Id}}">{{text .Awaited.Name}}</a>{{if .Awaited.Twin}} <span class="sr">{{text .Awaited.Id}}</span>{{end}}, {{.Awaited.Sign.Words}}:{{template "why" .Awaited.Sign}}{{with .AlsoAwaited}} ({{.}} more {{if eq . 1}}task waits{{else}}tasks wait{{end}} too){{end}}</p>
 {{end}}{{end}}
 {{end}}
-{{if and (not .Live) (not .Body) (not .Incomplete)}}{{template "idle" .}}{{end}}
+{{if and (not .Live) (not .Plan) (not .Incomplete)}}{{template "idle" .}}{{end}}
 <div hidden>{{range .Regions}}{{range .All}}{{if not .Visible}}
 <span class="unseen" data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}">{{template "recorded" .}}</span>{{end}}{{end}}{{end}}</div>
 </div>

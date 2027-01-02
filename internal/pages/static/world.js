@@ -14,6 +14,15 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 // An ID is written into a fragment encoded, so that it reads back as it was,
 // whatever it holds. A fragment that cannot be decoded names nothing.
 const fragment = id => "#" + encodeURI(id);
+// The end of a row is named by the number that the row is printed with, so that
+// its address opens no other row once the order has changed.
+const rowID = link => "row-" + link.dataset.number;
+const ofPlan = id => id === "plan:0" || /^row-\d+$/.test(id);
+// Whether the page is still loading, and what of the plan its address named then.
+// That is opened once a reading has words for it.
+let loading = true;
+addEventListener("DOMContentLoaded", () => loading = false, {once: true});
+let awaited = unfragment(location.hash);
 function unfragment(hash) {
   try {
     return decodeURIComponent(hash.slice(1));
@@ -459,7 +468,7 @@ function keepPlaces(regions, key) {
 // follow from the room alone. The titles are made to be read where the room is
 // drawn at this scale.
 function coreIn(across, down, scale = 1) {
-  if (!scene.body.length) return undefined;
+  if (!scene.goal) return undefined;
   const core = {x: across / 2, y: down / 2, r: .18 * Math.min(across, down), scale};
   core.titles = titlesAround(core, across);
   return core;
@@ -589,7 +598,7 @@ function arrange(regions, width, height) {
   // the requests does not: one that ends is read after those that have not.
   const held = closer() || (farther() && arranged?.screen === screenSize());
   const body = scene.body.length;
-  const key = level => JSON.stringify([held, width, height, body, scene.body.map(titleOf), titleSize(), regions.map(region => {
+  const key = level => JSON.stringify([held, width, height, body, !!scene.goal, scene.body.map(titleOf), titleSize(), regions.map(region => {
     const {root, ended, long, notes, own, branch} = region;
     const {words, block} = heading(region);
     return [root, ended, long, notes, words, block.below.map(other => other.height),
@@ -1321,7 +1330,7 @@ function drawCore(plan) {
     number.textContent = link.dataset.number;
     const state = link.dataset.unknown ? " unknown" : link.dataset.under ? " under" : "";
     const end = svg("circle", {class: "end" + state, cx: endX, cy: endY, r: dot});
-    end.dataset.plan = "plan:" + (i + 1);
+    end.dataset.plan = rowID(link);
     drawing.append(svg("path", {class: "branch", d: `M${x} ${y}L${endX} ${endY}`}), end, number);
     put(link, endX, endY);
     showTitle(link, plan.core.titles[i], endX, endY);
@@ -2300,12 +2309,18 @@ function draw(live) {
   canvas.querySelectorAll(".wires > *, .hex").forEach(old => old.remove());
   // The links to the ends of the branches, in the order of the rows.
   const body = [...canvas.querySelectorAll(".branches a[data-number]")];
-  scene = {canvas, viewport, regions, links, body};
-  // What the panel can show of the plan: the center, and then each end.
   const goal = canvas.querySelector(".branches .goal");
+  scene = {canvas, viewport, regions, links, body, goal};
+  // What the panel can show of the plan: the center, and then each end.
+  const parts = new Map([...(goal ? [["plan:0", goal]] : []), ...body.map(link => [rowID(link), link])]);
   // A reading of an older server has no words for it, and its links stay links.
-  const panels = new Map((goal ? [goal, ...body] : []).map((link, i) => ["plan:" + i, link])
-    .filter(([, link]) => link.parentElement.querySelector("template")));
+  const panels = new Map([...parts].filter(([, link]) => link.parentElement.querySelector("template")));
+  // Whether this reading cannot say what a part of the plan holds: it could not
+  // read the plan, or comes from an older server. What the inspector shows of it
+  // stays as it is, and the next good reading goes on with it. A row that a read
+  // order no longer has is gone.
+  const unsaid = id => ofPlan(id) && !points.has(id) &&
+    (panels.has(id) ? !!panels.get(id).dataset.unread : !body.length || parts.has(id));
   const pinned = new URL(location).searchParams.get("id") ??
     canvas.querySelector("[data-selected]")?.dataset.task;
 
@@ -2334,6 +2349,7 @@ function draw(live) {
   function choose(id) {
     if (!drawn(id)) return;
     selected = id;
+    awaited = undefined;
     asked = true;
     expired = false;
     const first = !inspected();
@@ -2402,6 +2418,7 @@ function draw(live) {
     a.href = fragment(id);
     pressable(a, id).onclick = event => {
       event.preventDefault();
+      if (!drawn(id)) return; // Its words stayed from an earlier reading.
       // What is gone to from the inspector is seen on the whole map.
       if (farther()) travel(1);
       choose(id);
@@ -2457,6 +2474,14 @@ function draw(live) {
     write(into);
     // What is selected gets the room for its name first.
     if (scene && !unplaced) label();
+    if (inspect.shows === selected && unsaid(selected)) {
+      // Its links lead on through what this reading draws.
+      for (const a of inspect.querySelectorAll('a[href^="#"]')) {
+        a.onclick = pointer(unfragment(a.getAttribute("href")), "").onclick;
+      }
+      return;
+    }
+    inspect.shows = selected;
     const made = [...into.querySelectorAll("a")];
     const shown = [...inspect.querySelectorAll("a")];
     if (inspect.written === into.innerHTML) {
@@ -2548,7 +2573,7 @@ function draw(live) {
       return;
     }
     // All that these say is written above.
-    if (things.has(selected) || panels.has(selected)) return;
+    if (things.has(selected) || panels.has(selected) || unsaid(selected)) return;
     const edge = links.get(selected);
     if (edge) {
       // A reused view has a page of its own.
@@ -2600,7 +2625,8 @@ function draw(live) {
   // The row of the plan that a request was chosen for, which leads to that row.
   // Where that is not known, nothing is said of it.
   function placeInPlan(region) {
-    const id = "plan:" + (region.dataset.branch ?? "");
+    const end = body[region.dataset.branch - 1];
+    const id = end && rowID(end);
     const link = panels.get(id);
     if (link) {
       const row = link.parentElement.querySelector("template").content.querySelector("h3").textContent;
@@ -2618,7 +2644,7 @@ function draw(live) {
       choose(farther() && event.detail ? "plan:0" : id);
     };
   }
-  if (panels.size) scene.openGoal = () => choose("plan:0");
+  if (panels.has("plan:0")) scene.openGoal = () => choose("plan:0");
   scene.rename = () => {
     if (panels.has(selected)) remember(selected);
   };
@@ -2713,8 +2739,9 @@ function draw(live) {
   const named = panels.has(hash) || links.has(hash) || things.has(hash) || !!points.get(hash)?.item;
   // Nothing takes the place of a selection that left the map, or of a task that
   // the address names and the map does not show.
-  expired ||= selected !== undefined && !drawn(selected);
+  expired ||= selected !== undefined && !drawn(selected) && !unsaid(selected);
   selected = expired ? undefined
+    : unsaid(selected) ? selected
     : named ? hash
     : points.has(pinned) ? pinned
     : pinned ? undefined
@@ -2722,19 +2749,21 @@ function draw(live) {
   // An inspector that shows nothing does not hold the map closer.
   if (selected === undefined) asked = false;
   // A fragment that names nothing on the map is left alone.
-  if (selected !== undefined && (!location.hash || named)) remember(selected);
+  if (selected !== undefined && drawn(selected) && (!location.hash || named)) remember(selected);
   render();
   refocus(viewport);
   // What is selected may be far down the map. Later, the reader decides where to look.
   // The plan that the address names opens again. That waits for the other
   // scripts, of which one gives an open panel its entry of the history.
-  if (!opened && panels.has(selected)) {
-    const id = selected;
-    addEventListener("DOMContentLoaded", () => {
+  if (hash === awaited && panels.has(hash)) {
+    awaited = undefined;
+    const open = () => {
       if (!history.state?.panel) history.replaceState(history.state, "", location.pathname + location.search);
-      choose(id);
-    }, {once: true});
-  } else if (!opened && selected !== undefined) show(anchor(selected));
+      choose(hash);
+    };
+    if (loading) addEventListener("DOMContentLoaded", open, {once: true});
+    else open();
+  } else if (!opened && drawn(selected)) show(anchor(selected));
   opened = true;
   // A question that arrives moves the link back down, which may then lie on the
   // name of the request that was gone to. It is then gone to anew.

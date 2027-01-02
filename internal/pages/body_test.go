@@ -41,12 +41,12 @@ func TestTheWorldHasABranchForEachRowOfTheOrder(t *testing.T) {
 	work.chose(t, "next-2", "Beside the order", quoting("standing.md", "Only where it stands"))
 	body := worldRead(t, work, "ann")
 	inOrder(t, body,
-		`<a class="goal" href="/plan">`,
-		`<a href="/plan#row-1" data-number="1" data-under="yes"><span>What is in review</span></a>`,
-		`<a href="/plan#row-2" data-number="2"><span>My five requests</span></a>`,
-		`<a href="/plan#row-3" data-number="3"><span>My stop</span></a>`,
+		`<a class="goal" href="/bootstrap#plan">`,
+		`<a href="/bootstrap?row=1#plan" data-number="1" data-under="yes"><span>What is in review</span></a>`,
+		`<a href="/bootstrap?row=2#plan" data-number="2"><span>My five requests</span></a>`,
+		`<a href="/bootstrap?row=3#plan" data-number="3"><span>My stop</span></a>`,
 		`<h3>3. My stop</h3>`, `data-go="next-1-change"`,
-		`<a href="/plan#row-4" data-number="4" data-unknown="yes"><span>Only in the order</span><span>: what is under way is not known</span></a>`,
+		`<a href="/bootstrap?row=4#plan" data-number="4" data-unknown="yes"><span>Only in the order</span><span>: what is under way is not known</span></a>`,
 		`<p>Not listed in where each piece stands.</p>`,
 		`data-root="next-1-change"`, `data-root="next-2-change"`,
 	)
@@ -67,7 +67,7 @@ func TestTheCenterOfTheBodyTellsTheGoalAndWhatHasNoPlace(t *testing.T) {
 	order := "## The Goal\n\nDenden develops **itself**.\n\n" + planOrderText
 	body := readWorld(t, pagesOfWork(planDocuments(t, order, planStandsText), work), "ann")
 	shows(t, body, `<h3>The goal</h3>`, `<p>Denden develops itself.</p>`, `data-unplaced="yes"`,
-		"1 request now, 1 of them with no recorded place in the plan.</p>", `href="/plan">The whole plan`)
+		"1 request now, 1 of them with no recorded place in the plan.</p>", `href="/bootstrap#plan">The whole plan`)
 	shows(t, worldRead(t, plannedWork{}, "ann"), "docs/roadmap.md states no goal.", "No request is at work on this row.")
 }
 
@@ -116,7 +116,9 @@ func TestAChoiceThatCannotBeReadCostsOnlyItsRequestTheStem(t *testing.T) {
 	served := authority.Entrance(authority.Only([]string{"ann"}))(pages.Handler(api, "denden", "", slog.New(slog.DiscardHandler)))
 	body := readWorld(t, served, "ann")
 	shows(t, body, `data-root="next-1-change"`, `data-root="next-2-change"`, `data-branch="3"`,
-		"For 1 of them the place is not known.", "No request is known to be at work on this row.")
+		"For 1 of them the place is not known.", "No request is known to be at work on this row.",
+		// So does a row that has a list.
+		"<p>The row of 1 other request is not known.</p>")
 	if strings.Count(body, "data-branch=") != 1 {
 		t.Errorf("want a stem for the one that was read, and no other:\n%s", body)
 	}
