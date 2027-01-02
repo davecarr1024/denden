@@ -292,7 +292,8 @@ type Material struct {
 	Difference string `protobuf:"bytes,3,opt,name=difference,proto3" json:"difference,omitempty"`
 	// The changed files as they are at the head, in full.
 	Files []*File `protobuf:"bytes,4,rep,name=files,proto3" json:"files,omitempty"`
-	// The project's rules and design as they are at the base.
+	// The project's rules and design as they are at the base. A long document may
+	// hold only what a reviewer is shown of it, with the headings of the rest.
 	Rules []*File `protobuf:"bytes,5,rep,name=rules,proto3" json:"rules,omitempty"`
 	// Changed files that are not shown in full: they were deleted, a program wrote
 	// them, or they are not text.
@@ -374,10 +375,11 @@ func (x *Material) GetUnshown() []string {
 }
 
 type Commit struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
-	Patch         string                 `protobuf:"bytes,3,opt,name=patch,proto3" json:"patch,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Message string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	// A patch that is the whole difference may be replaced by words that say so.
+	Patch         string `protobuf:"bytes,3,opt,name=patch,proto3" json:"patch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1114,7 +1116,7 @@ const file_denden_review_v1_review_proto_rawDesc = "" +
 	"\rReviewService\x12]\n" +
 	"\fReviewChange\x12%.denden.review.v1.ReviewChangeRequest\x1a\x1a.denden.review.v1.Findings\"\n" +
 	"\xa2\xbb\x18\x06\b\x02\x1a\x02\x01\x02\x12`\n" +
-	"\rPrepareReview\x12&.denden.review.v1.PrepareReviewRequest\x1a\x1a.denden.review.v1.Material\"\v\xa2\xbb\x18\a\b\x01\x10\x01\x1a\x01\x01\x12Z\n" +
+	"\rPrepareReview\x12&.denden.review.v1.PrepareReviewRequest\x1a\x1a.denden.review.v1.Material\"\v\xa2\xbb\x18\a\b\x02\x10\x01\x1a\x01\x01\x12Z\n" +
 	"\vFindDefects\x12$.denden.review.v1.FindDefectsRequest\x1a\x1a.denden.review.v1.Findings\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12j\n" +
 	"\x13FindSimplifications\x12,.denden.review.v1.FindSimplificationsRequest\x1a\x1a.denden.review.v1.Findings\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12^\n" +
 	"\rSecondOpinion\x12&.denden.review.v1.SecondOpinionRequest\x1a\x1a.denden.review.v1.Findings\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12d\n" +

@@ -75,8 +75,6 @@ func (r Repositories) gather(ctx context.Context, change *reviewv1.Change) (mate
 	for _, c := range commits {
 		material.Commits = append(material.Commits, &reviewv1.Commit{Id: c.ID, Message: c.Message, Patch: c.Patch})
 	}
-	// Stops early, before many large files are held at once.
-	total := 0
 	read := func(commit, path string) (string, bool) {
 		if err != nil {
 			return "", false
@@ -84,15 +82,17 @@ func (r Repositories) gather(ctx context.Context, change *reviewv1.Change) (mate
 		var text string
 		var ok bool
 		text, ok, err = w.File(ctx, commit, path, materialLimit)
-		if total += len(text); total > materialLimit {
-			err = &workspace.Refusal{Reason: "the changed files and rules are too large to show"}
-		}
 		return text, ok
 	}
+	total := 0
 	for _, path := range paths {
 		// What is under gen/ is never shown, so it is not read either.
 		if !strings.HasPrefix(path, "gen/") {
 			if text, ok := read(change.Head, path); ok && !generated.MatchString(text) {
+				// Stops early, before many large files are held at once.
+				if total += len(text); total > materialLimit {
+					err = &workspace.Refusal{Reason: fmt.Sprintf("the changed files alone take %d bytes or more, over %d", total, materialLimit)}
+				}
 				material.Files = append(material.Files, &reviewv1.File{Path: path, Text: text})
 				continue
 			}
@@ -104,5 +104,6 @@ func (r Repositories) gather(ctx context.Context, change *reviewv1.Change) (mate
 			material.Rules = append(material.Rules, &reviewv1.File{Path: path, Text: text})
 		}
 	}
+	keepShown(material)
 	return material, err
 }
