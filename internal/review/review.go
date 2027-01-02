@@ -374,12 +374,19 @@ func Simplifications(m model.Model, plan string) work.Implementation {
 // second opinion, with a model as the reviewer. The plan is the one that the model draws on, or "" if it
 // bills money.
 func Implementations(m model.Model, plan string, repositories Repositories) []work.Implementation {
+	return ImplementationsSparing(m, m, plan, repositories)
+}
+
+// ImplementationsSparing is Implementations for a worker that asks spared, and not m,
+// for the search for defects that another plan may take. The two are one model under
+// one name, and spared may stop sooner.
+func ImplementationsSparing(m, spared model.Model, plan string, repositories Repositories) []work.Implementation {
 	return []work.Implementation{
 		work.Implement(ReviewChange, "plan", version, submitReview),
 		work.Implement(Prepare, "git", version, repositories.prepare),
 		work.Implement(ReadInvariant, "project", version, readInvariant),
 		projectReviewer(m, plan),
-		available(m, plan, defects),
+		available(spared, plan, defects),
 		work.Implement(ProjectFindings, "invariant", version, projectFindings),
 		work.Implement(FindDefects, m.Name(), questionVersion,
 			func(ctx context.Context, t *work.Task, in *reviewv1.FindDefectsRequest) (work.Result[*reviewv1.Findings], error) {
