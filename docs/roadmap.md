@@ -879,7 +879,7 @@ fixes its own failures.
 `proto/` inputs, step 9 and a round for a finding ranked *should fix* are
 built. Follow [the order](#the-order) for writer selection and landing.
 A round that the cap does not cover [waits a quarter of an hour](developing.md), which is meant to
-be so. If Codex has handed the round back, it waits an hour more, which nothing needs.
+be so.
 Measure the check in step 8 alongside each change.
 
 For example, run the same check with different limits on concurrent
