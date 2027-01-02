@@ -3,7 +3,7 @@
 What the first five changes that Denden landed by itself showed, and what comes next. On
 the afternoon of 2026-12-28, #70, #73, #74, #76, and #77 went from a request
 to `main`, and nobody touched them on the way. The
-[last retrospective](retrospective-first-change.md) covers the first change that Denden
+[last retrospective](retrospective-first-change.txt) covers the first change that Denden
 wrote.
 
 The sources are the pull requests, the tasks as Denden printed them there, GitHub's checks,
