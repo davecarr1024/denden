@@ -65,19 +65,68 @@ func Watch(ctx context.Context, items knowledgev1connect.KnowledgeServiceClient,
 	if Composition(hub.Repository) == nil {
 		return
 	}
+	syncing := pausable{paused: "project sync paused", resumed: "project sync goes on"}
+	help := pausable{paused: "the record of help paused", resumed: "the record of help goes on"}
+	retry := firstRetry
 	for {
-		if err := observe(ctx, items, tasks, hub); err != nil && ctx.Err() == nil {
-			log.WarnContext(ctx, "project sync paused", "reason", err)
+		observed := observe(ctx, items, tasks, hub)
+		if ctx.Err() == nil {
+			syncing.say(ctx, log, observed)
 		}
-		if err := requestHelp(ctx, items, tasks, hub); err != nil && ctx.Err() == nil {
-			log.WarnContext(ctx, "the record of help paused", "reason", err)
+		requested := requestHelp(ctx, items, tasks, hub)
+		if ctx.Err() == nil {
+			help.say(ctx, log, requested)
+		}
+		next := every
+		// Only what could not be reached is looked for again soon. Looking more often
+		// repairs nothing else, such as documents that are missing.
+		if errors.Is(observed, errUnavailable) || errors.Is(requested, errUnavailable) {
+			next, retry = retry, min(2*retry, longestRetry)
+		} else {
+			retry = firstRetry
 		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(15 * time.Minute):
+		case <-time.After(next):
 		}
 	}
+}
+
+// How often Watch looks, and how soon again after it could not.
+const (
+	every        = 15 * time.Minute
+	firstRetry   = 30 * time.Second
+	longestRetry = 5 * time.Minute
+)
+
+// pausable is a part of the watch, of which the log says when it pauses and when
+// it goes on. A pause is said again if its reason changes.
+type pausable struct {
+	paused, resumed string
+	waiting         bool
+	reason          string
+}
+
+func (p *pausable) say(ctx context.Context, log *slog.Logger, err error) {
+	// Only this package's own words are logged: another error can hold a secret.
+	var reason string
+	for _, known := range []error{errInconsistent, errStale, errConflict, errUnavailable, errRefused, errUnsafe} {
+		if errors.Is(err, known) {
+			reason = known.Error()
+		}
+	}
+	switch {
+	case err == nil && p.waiting:
+		log.InfoContext(ctx, p.resumed)
+	case err != nil && (!p.waiting || reason != p.reason):
+		said := []any{"waiting_for", "GitHub, tasks and project knowledge"}
+		if reason != "" {
+			said = append(said, "reason", reason)
+		}
+		log.WarnContext(ctx, p.paused, said...)
+	}
+	p.waiting, p.reason = err != nil, reason
 }
 
 func observe(ctx context.Context, items knowledgev1connect.KnowledgeServiceClient, tasks taskv1connect.TaskServiceClient, hub github.Client) error {

@@ -1,7 +1,7 @@
 # Keeping Denden's project knowledge current
 
 The publisher for `davecarr1024/denden` observes `main` on startup and
-every 15 minutes thereafter. This check has 30 seconds to request work. The scheduler records each reconciliation
+every 15 minutes thereafter, or [sooner after a failure](design.md#restart-and-recovery). This check has 30 seconds to request work. The scheduler records each reconciliation
 as a `ReconcileDocuments` task. Only the publisher offers that work.
 
 ## Inspect an edition
