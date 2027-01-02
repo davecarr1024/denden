@@ -10,9 +10,8 @@
   const stopPanel = document.getElementById("den-stop"); // Only where the page may ask.
   const open = () => document.querySelector("header [popover]:popover-open, #den-stop:popover-open");
   const close = () => open()?.hidePopover();
-  // The map has panels of its own, and the bar at every size. So has the map of
-  // the plan.
-  const sheet = () => document.querySelector(".mapped body > aside:not(.closed), .mapped .key[open], .planned .plan-cells > li > details[open]");
+  // The map has panels of its own, and the bar at every size.
+  const sheet = () => document.querySelector(".mapped body > aside:not(.closed), .mapped .key[open]");
   const mapped = () => document.documentElement.classList.contains("mapped");
   const away = (is) => bar.classList.toggle("away", is);
 

@@ -68,6 +68,7 @@ func TestThePlanIsShownRowByRow(t *testing.T) {
 	part := planOf(t, body)
 	inOrder(t, part,
 		`<details data-fold="plan"><summary><h2>The plan</h2></summary>`,
+		`<p><a href="/world">The map of the plan</a></p>`,
 		"<p>1 of 4 rows is known to have something under way. It is not known for 1 row that docs/standing.md does not list. 1 more row is listed only in docs/standing.md, and not counted.</p>",
 		`<li value="1"><details data-fold="plan 1"><summary>What is in review <span class="why">— Under way: the trial</span></summary>`,
 		`<p class="why">To deliver</p><p>A task ends once for &lt;good&gt;.</p>`,
@@ -167,68 +168,16 @@ func TestAReaderSeesNothingOfThePlan(t *testing.T) {
 	}
 }
 
-// mapPages serves the pages over the documents, and reads one as who is named.
-func mapPages(t *testing.T, knowledge *shelf) func(path, login string) string {
-	t.Helper()
-	api := around(checked{changing{tree: []*taskv1.Task{}}, knowledge})
-	api.Knowledge = knowledge
-	handler := authority.Entrance(authority.Only([]string{"ann"}))(pages.Handler(api, "denden", "", nil))
-	return func(path, login string) string {
-		t.Helper()
-		request, answer := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody), httptest.NewRecorder()
+func TestTheOldAddressOfThePlanLeadsToTheWorld(t *testing.T) {
+	t.Parallel()
+	served := pagesOfWork(planDocuments(t, planOrderText, planStandsText), plannedWork{})
+	for login, want := range map[string]string{"ann": "/world#plan:0", "eve": "/world"} {
+		request, answer := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/plan", http.NoBody), httptest.NewRecorder()
 		request.Header.Set("Tailscale-User-Login", login)
-		handler.ServeHTTP(answer, request)
-		if answer.Code != http.StatusOK {
-			t.Fatalf("%s gave %d:\n%s", path, answer.Code, answer.Body.String())
+		served.ServeHTTP(answer, request)
+		if got := answer.Header().Get("Location"); answer.Code != http.StatusFound || got != want {
+			t.Errorf("%s: status %d to %q, want a redirect to %q", login, answer.Code, got, want)
 		}
-		return answer.Body.String()
-	}
-}
-
-func TestThePlanIsAMapOfCells(t *testing.T) {
-	t.Parallel()
-	read := mapPages(t, planDocuments(t, planOrderText, planStandsText))
-	body := read("/plan", "ann")
-	inOrder(t, body,
-		`<div class="plan-map">`,
-		`<li value="1"><details name="plan-cell" data-fold="cell 1"><summary class="under-way"><span class="number">1</span> <strong>What is in review</strong> <span class="why">Under way: the trial</span></summary>`,
-		`<h2>What is in review</h2>`,
-		`<p class="why">To deliver</p><p>A task ends once for &lt;good&gt;.</p>`,
-		`<p class="why">On main</p><p>The end.</p>`,
-		`<p class="why">Under way</p><p>The trial</p>`,
-		`<p class="why">Next</p><p>Later on</p>`,
-		`<li value="2">`, `<summary><span class="number">2</span>`, "Next: In order",
-		`<li value="3">`, "No work named under way or next",
-		`<li value="4">`, "Not listed in where each piece stands",
-		`<li value="5">`, "Only where it stands",
-		`<a href="/world">Back to the world</a>`,
-	)
-	if got := strings.Count(body, `class="under-way"`); got != 1 {
-		t.Errorf("%d cells have the outline of what is under way, want 1:\n%s", got, body)
-	}
-	// The world has no link to it in its corner.
-	if world := read("/world", "ann"); strings.Contains(world, `class="to-plan"`) {
-		t.Errorf("the corner of the world still leads to the plan:\n%s", world)
-	}
-}
-
-func TestTheMapOfThePlanNamesATableThatCannotBeRead(t *testing.T) {
-	t.Parallel()
-	body := mapPages(t, planDocuments(t, planOrderText, "## Other\n"))("/plan", "ann")
-	shows(t, body, "docs/standing.md has no section “Where Each Piece Stands”.", "<strong>Only in the order</strong></summary>")
-	if strings.Contains(body, `class="under-way"`) || strings.Contains(body, "under way or next") {
-		t.Errorf("says where the rows stand without the table that says it:\n%s", body)
-	}
-}
-
-func TestAReaderSeesNothingOfTheMapOfThePlan(t *testing.T) {
-	t.Parallel()
-	read := mapPages(t, planDocuments(t, planOrderText, planStandsText))
-	shows(t, read("/plan", "ann"), "Only in the order")
-	body := read("/plan", "eve")
-	shows(t, body, "Only who may act here sees what the project documents say.")
-	if strings.Contains(body, "<li value=") || strings.Contains(body, "Only in the order") {
-		t.Errorf("shows a reader what was kept:\n%s", body)
 	}
 }
 
@@ -297,8 +246,7 @@ type plannedWork struct {
 	open, later []*taskv1.Task
 	arrived     *atomic.Bool // Whether the later requests are there too.
 	choices     map[string]*taskv1.Task
-	over        string // A request that ends after the list of them was read.
-	fails       string // Which read fails: "list", "tree", "choice" or "slow".
+	fails       string // Which read fails: "choice" or "slow".
 	read        *[]string
 }
 
@@ -310,26 +258,15 @@ func (w plannedWork) requests() []*taskv1.Task {
 }
 
 func (w plannedWork) List(_ context.Context, r *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
-	unavailable := connect.NewError(connect.CodeUnavailable, errors.New("secret detail"))
 	response := &taskv1.ListResponse{ReadAt: timestamppb.New(noon)}
 	switch {
 	case r.Msg.Root != "":
-		if w.fails == "tree" {
-			return nil, unavailable
-		}
 		for _, t := range w.requests() {
-			if t.Id != r.Msg.Root {
-				continue
+			if t.Id == r.Msg.Root {
+				response.Tasks = []*taskv1.Task{t}
 			}
-			if t.Id == w.over {
-				t = &taskv1.Task{Id: t.Id, Contract: t.Contract, State: taskv1.State_STATE_SUCCEEDED, Input: t.Input}
-			}
-			response.Tasks = []*taskv1.Task{t}
 		}
 	case r.Msg.Progress == taskv1.Progress_PROGRESS_UNFINISHED:
-		if w.fails == "list" {
-			return nil, unavailable
-		}
 		response.Tasks = w.requests()
 	}
 	return connect.NewResponse(response), nil
@@ -376,25 +313,24 @@ func pagesOfWork(knowledge *shelf, work plannedWork) http.Handler {
 	return authority.Entrance(authority.Only([]string{"ann"}))(pages.Handler(api, "denden", "", slog.New(slog.DiscardHandler)))
 }
 
-func planRead(t *testing.T, work plannedWork, login string) string {
+// rowOfWorld is what the panel of the end of a row says.
+func rowOfWorld(t *testing.T, body, number string) string {
 	t.Helper()
-	request, answer := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/plan", http.NoBody), httptest.NewRecorder()
-	request.Header.Set("Tailscale-User-Login", login)
-	pagesOfWork(planDocuments(t, planOrderText, planStandsText), work).ServeHTTP(answer, request)
-	if answer.Code != http.StatusOK || strings.Contains(answer.Body.String(), "secret") {
-		t.Fatalf("status = %d:\n%s", answer.Code, answer.Body.String())
+	_, after, found := strings.Cut(body, `data-number="`+number+`"`)
+	part, _, ended := strings.Cut(after, "</template>")
+	if !found || !ended {
+		t.Fatalf("the world has no row %s:\n%s", number, body)
 	}
-	return answer.Body.String()
+	return part
 }
 
 func quoting(path, words string) *planningv1.Piece {
 	return &planningv1.Piece{Path: "docs/" + path, Words: words}
 }
 
-func TestTheMapOfThePlanSaysWhatIsAtWork(t *testing.T) {
+func TestTheRowsOfTheWorldSayWhatIsAtWork(t *testing.T) {
 	t.Parallel()
-	read := []string{}
-	work := plannedWork{read: &read, over: "next-9-change"}
+	work := plannedWork{}
 	// The words wrap where the row of the table does not.
 	work.chose(t, "next-1", "Wrapped words", quoting("roadmap.md", "A [task](x.md) ends\n   **once**  for <good>."))
 	work.chose(t, "next-2", "Second for the first row", quoting("standing.md", "The [trial](#trial) | Later on"))
@@ -406,62 +342,24 @@ func TestTheMapOfThePlanSaysWhatIsAtWork(t *testing.T) {
 	work.chose(t, "next-7", "A finding", &planningv1.Piece{Finding: "f"})
 	work.chose(t, "next-8", "Chose nothing", nil)
 	work.choices["next-8"].Outcome = nil
-	// It ends while the page is read.
-	work.chose(t, "next-9", "Over meanwhile", quoting("roadmap.md", "I can stop."))
-	work.chose(t, "next-10", "Over already", quoting("roadmap.md", "I can stop."))
-	work.open[len(work.open)-1].State = taskv1.State_STATE_SUCCEEDED
 	work.open = append(work.open,
 		asking(t, "job", "By hand", taskv1.State_STATE_READY),
 		asking(t, "wish-abc", "From the box", taskv1.State_STATE_READY),
 		asking(t, "next-11-change", "Only named like one", taskv1.State_STATE_READY),
 	)
-	body := planRead(t, work, "ann")
-	inOrder(t, body,
-		`<li value="1">`, `Under way: the trial</span> <span class="why now">2 requests now</span></summary>`,
-		`<p class="why">Requests now</p><ul class="requests"><li><a href="/world?id=next-1-change">Wrapped words</a></li><li><a href="/world?id=next-2-change">Second for the first row</a></li></ul>`,
-		`<li value="2">`, `<li value="3">`, `<span class="why now">1 request now</span></summary>`,
-		`<a href="/world?id=next-3-change">For the stop</a>`, `<li value="4">`, `</ol>`,
-		`<p class="requests-now"><a href="/world">8 requests now are not matched to a row</a></p>`,
-		"From docs/roadmap.md",
-	)
-	for _, unwanted := range []string{"In no row", "By hand", "Over meanwhile", "Over already", "not known just now"} {
-		if strings.Contains(body, unwanted) {
-			t.Errorf("want no %q:\n%s", unwanted, body)
-		}
-	}
-	if slices.Contains(read, "next-9") || slices.Contains(read, "next-10") {
-		t.Errorf("read the choice of a request that is over: %v", read)
-	}
+	body := worldRead(t, work, "ann")
+	shows(t, rowOfWorld(t, body, "1"), "Requests now", `data-go="next-1-change"`, `data-go="next-2-change"`)
+	shows(t, rowOfWorld(t, body, "3"), `data-go="next-3-change"`, ">For the stop</a>")
+	shows(t, rowOfWorld(t, body, "2"), "No request is at work on this row.")
+	shows(t, body, "11 requests now, 8 of them with no recorded place in the plan.</p>")
 }
 
-func TestOneRequestThatIsInNoRowOfThePlan(t *testing.T) {
+// A choice that is not read in time costs no more than what it says.
+func TestTheWorldIsShownWhereAChoiceIsSlow(t *testing.T) {
 	t.Parallel()
-	work := plannedWork{open: []*taskv1.Task{asking(t, "job", "By hand", taskv1.State_STATE_READY)}}
-	shows(t, planRead(t, work, "ann"), `<a href="/world">1 request now is not matched to a row</a>`)
-}
-
-func TestTheMapOfThePlanSaysNothingWithoutARequest(t *testing.T) {
-	t.Parallel()
-	body := planRead(t, plannedWork{}, "ann")
-	if strings.Contains(body, "requests-now") || strings.Contains(body, "Requests now") {
-		t.Errorf("want nothing of requests:\n%s", body)
-	}
-}
-
-func TestTheMapOfThePlanSaysThatTheRequestsAreNotKnown(t *testing.T) {
-	t.Parallel()
-	for _, fails := range []string{"list", "tree", "choice", "slow"} {
-		work := plannedWork{fails: fails}
-		work.open = []*taskv1.Task{asking(t, "job", "By hand", taskv1.State_STATE_READY)}
-		work.chose(t, "next-1", "Wrapped words", quoting("roadmap.md", "I can stop."))
-		body := planRead(t, work, "ann")
-		shows(t, body, "Which requests are at work is not known just now.", "Only in the order", "From docs/roadmap.md")
-		for _, unwanted := range []string{"request now", "requests now", "not matched", "Wrapped words"} {
-			if strings.Contains(body, unwanted) {
-				t.Errorf("%s: want no %q:\n%s", fails, unwanted, body)
-			}
-		}
-	}
+	work := plannedWork{fails: "slow"}
+	work.chose(t, "next-1", "Wrapped words", quoting("roadmap.md", "I can stop."))
+	shows(t, worldRead(t, work, "ann"), "For 1 of them the place is not known.", "Only in the order")
 }
 
 func TestAReaderIsToldNothingOfTheRequestsOfThePlan(t *testing.T) {
@@ -469,11 +367,62 @@ func TestAReaderIsToldNothingOfTheRequestsOfThePlan(t *testing.T) {
 	read := []string{}
 	work := plannedWork{read: &read}
 	work.chose(t, "next-1", "Wrapped words", quoting("roadmap.md", "I can stop."))
-	body := planRead(t, work, "eve")
-	if strings.Contains(body, "requests-now") || strings.Contains(body, "Requests now") ||
-		strings.Contains(body, "Wrapped words") || len(read) > 0 {
-		t.Errorf("tells a reader of requests, or read %v:\n%s", read, body)
+	body := worldRead(t, work, "eve")
+	if strings.Contains(body, `class="branches"`) || strings.Contains(body, "Requests now") || len(read) > 0 {
+		t.Errorf("tells a reader of the plan, or read %v:\n%s", read, body)
 	}
+}
+
+func TestTheCenterSaysWhatIsWrongWithTheTables(t *testing.T) {
+	t.Parallel()
+	body := readWorld(t, pagesOfWork(planDocuments(t, planOrderText, "## Other\n"), plannedWork{}), "ann")
+	shows(t, body, `<p class="flag">docs/standing.md has no section “Where Each Piece Stands”.</p>`,
+		"From docs/roadmap.md on main at revision abc123, read <time")
+
+	// Without the order there are no branches, and the center has every row of
+	// the other table, with the requests at it.
+	work := plannedWork{}
+	work.chose(t, "next-1", "For the stop", quoting("standing.md", "Stop works"))
+	body = readWorld(t, pagesOfWork(planDocuments(t, "## Other\n", planStandsText), work), "ann")
+	inOrder(t, body, `<a class="goal" href="/bootstrap#plan">`,
+		`<p class="flag">docs/roadmap.md has no section “The Order”.</p>`,
+		"<h4>Only in docs/standing.md</h4>", "<summary>1. In review",
+		"<summary>3. My stop", `data-go="next-1-change"`, "<summary>5. Only where it stands",
+		"From docs/standing.md on main at revision abc123, read <time")
+	if strings.Contains(body, "data-number=") || strings.Contains(body, "data-unplaced") {
+		t.Errorf("want no branch, and no request said to have no place:\n%s", body)
+	}
+}
+
+// lapsing is Knowledge that cannot be read once it is gone.
+type lapsing struct {
+	knowledgev1connect.KnowledgeServiceClient
+	gone *atomic.Bool
+}
+
+func (l lapsing) ListItems(ctx context.Context, r *connect.Request[knowledgev1.ListItemsRequest]) (*connect.Response[knowledgev1.ListItemsResponse], error) {
+	if l.gone.Load() {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("secret detail"))
+	}
+	return l.KnowledgeServiceClient.ListItems(ctx, r)
+}
+
+func TestTheCenterStaysOnceThePlanWasRead(t *testing.T) {
+	t.Parallel()
+	knowledge := planDocuments(t, planOrderText, planStandsText)
+	gone := &atomic.Bool{}
+	api := around(checked{changing{}, knowledge})
+	api.Knowledge = lapsing{knowledge, gone}
+	served := authority.Entrance(authority.Only([]string{"ann"}))(pages.Handler(api, "denden", "", nil))
+	gone.Store(true)
+	if body := readWorld(t, served, "ann"); strings.Contains(body, `class="goal"`) {
+		t.Errorf("want no body before the plan was ever read:\n%s", body)
+	}
+	gone.Store(false)
+	shows(t, readWorld(t, served, "ann"), `<a class="goal" href="/bootstrap#plan">`)
+	gone.Store(true)
+	shows(t, readWorld(t, served, "ann"), `data-unread="yes"`, "The goal is not known.",
+		"Denden cannot read the project documents now.")
 }
 
 // The page and the documents cannot drift apart unnoticed.
