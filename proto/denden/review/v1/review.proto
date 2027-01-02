@@ -23,11 +23,14 @@ service ReviewService {
     };
   }
   // PrepareReview gathers everything that the reviewers will see.
+  // Version 2 may keep only an excerpt of a document of the rules, and words in
+  // place of a commit's patch. A stored value cannot give back what was left out,
+  // so a change to which sections are chosen raises the version too.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc PrepareReview(PrepareReviewRequest) returns (Material) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       reusable: true
       effects: [EFFECT_READ_NETWORK]
     };
@@ -123,7 +126,8 @@ message Material {
   string difference = 3;
   // The changed files as they are at the head, in full.
   repeated File files = 4;
-  // The project's rules and design as they are at the base.
+  // The project's rules and design as they are at the base. A long document may
+  // hold only what a reviewer is shown of it, with the headings of the rest.
   repeated File rules = 5;
   // Changed files that are not shown in full: they were deleted, a program wrote
   // them, or they are not text.
@@ -133,6 +137,7 @@ message Material {
 message Commit {
   string id = 1;
   string message = 2;
+  // A patch that is the whole difference may be replaced by words that say so.
   string patch = 3;
 }
 
