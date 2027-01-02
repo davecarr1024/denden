@@ -34,7 +34,7 @@ const (
 var pageTitles = map[string]string{
 	"/": "World", "/world": "World", "/overview": "Overview", "/for-you": "For you",
 	"/decision": decisionTitle, "/task": taskTitle, "/item": itemTitle, "/view": "View",
-	"/bootstrap": "Bootstrap", "/changes": "Changes", "/tasks": "Tasks", "/execution": "Execution",
+	"/project": "Project", "/bootstrap": "Bootstrap", "/changes": "Changes", "/tasks": "Tasks", "/execution": "Execution",
 	"/knowledge": "Knowledge", "/views": "Views", "/trouble": "Trouble", "/passkey": "Passkey",
 	"/stop": "Stop", "/acts": "Who did what", "/plan": "The plan",
 }

@@ -109,12 +109,38 @@ func after(text, marker string) (all []string) {
 	return all
 }
 
+// Written is a piece of the plan as a text of the roadmap has it now.
+type Written struct {
+	// Piece has its name, heading, kind and what would show it, as a check reads them.
+	Piece *upkeepv1.Piece
+	// Seen are its dated observations.
+	Seen []string
+}
+
+// WrittenPieces returns the sections of a text that say their kind.
+func WrittenPieces(text string) []Written {
+	var all []Written
+	for _, section := range project.Pieces(roadmap, text) {
+		if len(after(section.Text, kindLine)) > 0 {
+			piece, _, _ := worded(section)
+			all = append(all, Written{Piece: piece, Seen: after(section.Text, seenLine)})
+		}
+	}
+	return all
+}
+
+// worded returns what the own words of a piece say of it.
+func worded(section project.Piece) (piece *upkeepv1.Piece, done, holds []string) {
+	kind, _, _ := strings.Cut(after(section.Text, kindLine)[0], "\n")
+	done, holds = after(section.Text, doneLine), after(section.Text, holdsLine)
+	return &upkeepv1.Piece{Name: section.Name, Heading: section.Heading, Kind: pieceKinds[strings.TrimSuffix(kind, ".")],
+		ShownBy: strings.Join(slices.Concat(done, holds), "\n")}, done, holds
+}
+
 // gathered returns the piece that a section of the roadmap is, with its evidence.
 func gathered(read func(file string) (string, error), section project.Piece) (*upkeepv1.Piece, error) {
-	kind, _, _ := strings.Cut(after(section.Text, kindLine)[0], "\n")
-	done, holds := after(section.Text, doneLine), after(section.Text, holdsLine)
-	shownBy := strings.Join(slices.Concat(done, holds), "\n")
-	piece := &upkeepv1.Piece{Name: section.Name, Heading: section.Heading, Kind: pieceKinds[strings.TrimSuffix(kind, ".")], ShownBy: shownBy}
+	piece, done, holds := worded(section)
+	shownBy := piece.ShownBy
 	if piece.Name == "" || piece.Kind == upkeepv1.Piece_KIND_UNSPECIFIED {
 		return nil, &workspace.Refusal{Path: roadmap, Reason: fmt.Sprintf(
 			"has a piece %q without a name, or of a kind that is neither a development goal nor an operational goal", section.Heading)}
