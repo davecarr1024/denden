@@ -67,6 +67,9 @@ type ReviewServiceClient interface {
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	ReviewChange(context.Context, *connect.Request[v1.ReviewChangeRequest]) (*connect.Response[v1.Findings], error)
 	// PrepareReview gathers everything that the reviewers will see.
+	// Version 2 may keep only an excerpt of a document of the rules, and words in
+	// place of a commit's patch. A stored value cannot give back what was left out,
+	// so a change to which sections are chosen raises the version too.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	PrepareReview(context.Context, *connect.Request[v1.PrepareReviewRequest]) (*connect.Response[v1.Material], error)
@@ -226,6 +229,9 @@ type ReviewServiceHandler interface {
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	ReviewChange(context.Context, *connect.Request[v1.ReviewChangeRequest]) (*connect.Response[v1.Findings], error)
 	// PrepareReview gathers everything that the reviewers will see.
+	// Version 2 may keep only an excerpt of a document of the rules, and words in
+	// place of a commit's patch. A stored value cannot give back what was left out,
+	// so a change to which sections are chosen raises the version too.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	PrepareReview(context.Context, *connect.Request[v1.PrepareReviewRequest]) (*connect.Response[v1.Material], error)
