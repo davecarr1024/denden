@@ -203,9 +203,10 @@ func lockSpending(ctx context.Context, tx pgx.Tx, root string, since time.Time) 
 
 // committedSince adds up what counts against the budget of the month that began
 // at since, in every tree but one. A row that did not change since then and is
-// not running holds nothing that counts.
+// not running holds nothing that counts. That is in the records themselves, so their
+// pieces are not read.
 func committedSince(ctx context.Context, tx pgx.Tx, but string, since time.Time) (int64, error) {
-	tasks, err := loadTasks(ctx, tx, "WHERE root <> $1 AND (changed_at >= $2 OR state = $3)",
+	tasks, err := loadRecords[taskv1.Task](ctx, tx, "SELECT record FROM tasks WHERE root <> $1 AND (changed_at >= $2 OR state = $3)",
 		but, since, int32(taskv1.State_STATE_RUNNING))
 	if err != nil {
 		return 0, fmt.Errorf("add up the month's spending: %w", err)
@@ -215,11 +216,20 @@ func committedSince(ctx context.Context, tx pgx.Tx, but string, since time.Time)
 
 func saveTasks(ctx context.Context, tx pgx.Tx, root string, tree *task.Tree, before map[string][]byte) (string, error) {
 	var collided string
+	var changed []*taskv1.Task
+	var records [][]byte
+	pieces := map[string][]byte{}
 	for _, t := range tree.Tasks() {
-		record, stalled := encode(t), tree.Stalled(t)
-		if bytes.Equal(record, before[t.Id]) && !stalled {
-			continue
+		// A record that did not change stays as it was written, whole or not.
+		if !bytes.Equal(encode(t), before[t.Id]) || tree.Stalled(t) {
+			changed, records = append(changed, t), append(records, split(t, pieces))
 		}
+	}
+	if err := savePieces(ctx, tx, pieces); err != nil {
+		return "", err
+	}
+	for i, t := range changed {
+		record, stalled := records[i], tree.Stalled(t)
 		saved := `ON CONFLICT (id) DO UPDATE SET state = excluded.state, not_before = excluded.not_before,
 				deadline = excluded.deadline, stalled = excluded.stalled, record = excluded.record, plan_wait = excluded.plan_wait`
 		// Only a submission gives a key, so the task is new. An update leaves the key alone,

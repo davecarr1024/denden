@@ -5,6 +5,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -74,6 +76,54 @@ func hydrate(ctx context.Context, db querier, tasks []*taskv1.Task) error {
 			}
 			*v.pieces = nil
 		}
+	}
+	return nil
+}
+
+// split returns the record to store for a task, and adds to pieces those that the
+// record names in place of a large value, by their SHA-256. The task is as
+// before when split returns.
+func split(t *taskv1.Task, pieces map[string][]byte) []byte {
+	values := storedValues(t)
+	// Taken before any is emptied, because two of them can be the same message.
+	var whole [len(values)][]byte
+	for i, v := range values {
+		whole[i] = v.value.GetValue()
+	}
+	for i, v := range values {
+		if len(whole[i]) <= pieceAbove {
+			continue
+		}
+		for _, piece := range cut(whole[i]) {
+			name := sha256.Sum256(piece)
+			pieces[string(name[:])] = piece
+			*v.pieces = append(*v.pieces, name[:])
+		}
+		v.value.Value = nil
+	}
+	record := encode(t)
+	for i, v := range values {
+		if *v.pieces != nil {
+			v.value.Value, *v.pieces = whole[i], nil
+		}
+	}
+	return record
+}
+
+// savePieces stores the pieces that are not stored yet. It writes them in the
+// order of their names, so that two transactions that share some cannot each
+// wait for the other.
+func savePieces(ctx context.Context, tx pgx.Tx, pieces map[string][]byte) error {
+	if len(pieces) == 0 {
+		return nil
+	}
+	var names, parts [][]byte
+	for _, name := range slices.Sorted(maps.Keys(pieces)) {
+		names, parts = append(names, []byte(name)), append(parts, pieces[name])
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO pieces (hash, piece) SELECT * FROM unnest($1::bytea[], $2::bytea[])
+		ON CONFLICT (hash) DO NOTHING`, names, parts); err != nil {
+		return fmt.Errorf("save pieces: %w", err)
 	}
 	return nil
 }

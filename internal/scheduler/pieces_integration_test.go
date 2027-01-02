@@ -4,12 +4,15 @@ package scheduler_test
 
 import (
 	"crypto/sha256"
+	"strconv"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	testingv1 "github.com/davecarr1024/denden/gen/denden/testing/v1"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 )
 
@@ -83,5 +86,64 @@ func TestATaskWhosePiecesCannotBeReadIsNotReadInPart(t *testing.T) {
 				t.Error("a worker got the task")
 			}
 		})
+	}
+}
+
+// words returns text that does not repeat itself, of the given length.
+func words(length int) string {
+	var text strings.Builder
+	for i := 0; text.Len() < length; i++ {
+		text.WriteString(strconv.Itoa(i*i) + " ")
+	}
+	return text.String()[:length]
+}
+
+func TestLargeValuesAreStoredOnce(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	stored := func() (records, pieces int) {
+		t.Helper()
+		if err := left.pool.QueryRow(t.Context(), `SELECT (SELECT sum(octet_length(record)) FROM tasks),
+			(SELECT coalesce(sum(octet_length(piece)), 0) FROM pieces)`).Scan(&records, &pieces); err != nil {
+			t.Fatal(err)
+		}
+		return records, pieces
+	}
+	long := words(400_000)
+	left.submit("one", tt.Look(long))
+	records, pieces := stored()
+	if records > 20_000 || pieces < 400_000 || pieces > 500_000 {
+		t.Errorf("one input of 400 KB, held as input and filled-in input, made records of %d bytes and pieces of %d", records, pieces)
+	}
+	// Another task whose input holds the first one shares most of it.
+	left.submit("two", tt.Look("before "+long))
+	if _, both := stored(); both-pieces > 100_000 {
+		t.Errorf("a second input that holds the first added %d bytes of pieces", both-pieces)
+	}
+	claimed, err := left.tryClaim("ann", offer(look))
+	if err != nil || !proto.Equal(claimed.Task.CompleteInput, tt.Pack(&testingv1.LookRequest{Topic: long})) {
+		t.Errorf("a worker did not get the whole input: %v", err)
+	}
+	// A result is kept the same way, and read back whole.
+	result := words(300_000) + " at the end"
+	before, _ := stored()
+	left.finish(claimed.Lease, note(result))
+	if got := left.get("one").Outcome.GetValue(); !proto.Equal(got, tt.Pack(tt.Note(result))) {
+		t.Errorf("the result of %d bytes came back as another one of %d", len(result), len(got.GetValue()))
+	}
+	if records, _ := stored(); records > before+20_000 {
+		t.Errorf("the result made the records grow from %d to %d bytes", before, records)
+	}
+}
+
+func TestATaskIsNotStoredWithoutItsPieces(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	if _, err := left.pool.Exec(t.Context(), "DROP TABLE pieces"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := left.trySubmit(tt.Look(words(40_000)).Request("one", nil))
+	if connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Errorf("submit = %v, want that storage is unavailable", err)
 	}
 }
