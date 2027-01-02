@@ -32,10 +32,10 @@ on each day with work. A decision of mine counts as kept only once it is in this
   that is a fault to find, and no gap to fill by hand.
 - **A request goes out with a review** and with `-rounds 5`. If its files all stand under `rule` in `.denden/project.json`, it
   can land without a session. If Codex is at its stop, Claude [stands in](design.md#reviews).
-- **Codex's week** ends on 8 January, 01:16 UTC. On 1 January 20 percent of it was used at 17:00 UTC and 26 at 18:23.
-  From there about 8.6 percent a day lasts until then, and reviews alone use two to three times that. At that pace it reaches its
-  stop around 3 January, and Claude stands in for all of its reviews, also of what is hard to undo. #614, on `main` since 19:11 UTC, is there to
-  prevent that. At 20:37 UTC 29 percent was used, too soon to say whether it does.
+- **Codex's week** ends on 8 January, 01:16 UTC. On 2 January at 00:29 UTC 33 percent of it was used, so about 7.8 percent a day
+  lasts until then. From 20:37 UTC on 1 January it used 4 percent in four hours, though Claude takes the
+  searches for defects that it may (#614). Reviews of what is hard to undo, and the opinions on landing, still need Codex. At that
+  pace it reaches its stop on 3 January, and then Claude stands in.
 - **A fault in an open pull request of Denden** is repaired with `/denden repair` [there](design.md#asking-on-github).
 - **Codex writes only what fits:** at most 32 files and 512 KiB. So a request names with `-may-change` the tests that it
   really touches and not all of a folder.
@@ -74,7 +74,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 
 | | On `main` | Under way | Next |
 | --- | --- | --- | --- |
-| 1. In review | The end of a used-up cap, pauses for one plan only, the second review that stands in, my signature and its trial, and with #426 the first ordinary change that needed my yes and landed without a session. `main` moved while the question waited, and the yes held after a new check and review. A refusal on Den is not shown yet, nor is a signature verified on another computer | [A model says](design.md#a-models-opinion-on-landing) whether a change loosens something, costs money or can't be undone (#633), and for what Denden writes that decides since #635, with my yes of 1 January. Nothing has landed by it yet | To watch what lands by it. Then a live proof of the stand-in, with one ordinary change and one that must be refused. Then the [rules of a project as a program](v2.md#resolving-policy) |
+| 1. In review | The end of a used-up cap, pauses for one plan only, the second review that stands in, my signature and its trial, and with #426 the first ordinary change that needed my yes and landed without a session. `main` moved while the question waited, and the yes held after a new check and review. A refusal on Den is not shown yet, nor is a signature verified on another computer | [A model says](design.md#a-models-opinion-on-landing) whether a change loosens something, costs money or can't be undone (#633), and for what Denden writes that decides since #635, with my yes of 1 January. The first change that it let land, without a session, is #672 | To watch what lands by it. Then a live proof of the stand-in, with one ordinary change and one that must be refused. Then the [rules of a project as a program](v2.md#resolving-policy) |
 | 2. My five requests | The live world, which fits without a zoom, opens what it shows, and is zoomed and moved by touch; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day; a [record of who helped](watching.md#who-helped) with each change, and how close Denden is to being bootstrapped; the mouse in the world; `/denden status` says how much of the plans is used; a tap on a notification goes to a page that is open; the [five principles of operation](design-reviews.md#principles-of-operation) on the page Changes, of which one can be counted so far; things outside Denden, such as pull requests, as shapes in the world | [Helpers for tests](decisions.md#what-i-see) with the real mouse and touch of a browser | [In this order](#what-comes-first) |
 | 2. After them | Denden [asks one question](design.md#proposals) about a request that it does not understand, instead of guessing a proposal. No real model has shown yet when it asks. A failed check runs once more if the fixer finds nothing to repair. A writer hears at once that it may not touch a file. After an update Den loads its main pages, and goes back by itself if one that worked fails. A task of the publisher waits out an outage of GitHub, at most a day (#416). A repaired check failure leaves a lesson for the next writer of that file (#414) | A conflict with `main` goes to the fixer (#433). Then one that really lands that way | A stronger model is asked before I am |
 | 2. Codex as writer | It looks up files that it is missing, answers with replacements instead of whole files, and wrote and repaired a real change of a page (#527) | | Perhaps a look-up for repairs, and by symbol |
@@ -144,7 +144,7 @@ first, and nobody waits for my opinion on what is not [mine to decide](../AGENTS
 | --- | --- | --- |
 | Order and documents | The main points and the day's decisions in the documents, and why Denden stands still if it does | One request at a time for what Denden does not pick |
 | The world and the pages | One branch of the [project's body](world.md#zoomed-out-to-projects) with its pieces. The smooth zoom (#626) and the body with its branches (#651) are on `main` | Titles inside the bubbles of the branches, then the page of the plan goes, then the word *job* |
-| Planning | Watching what Denden picks: eight picks until the evening of 1 January, of which none has landed without a session yet. A trial that judges the seven pieces of [updates without a gap](roadmap.md#den-stays-reachable), and on which nobody acts yet ([why](v2.md#what-a-project-is)) | The Git work of a choice out of the loop that starts everything, then #535 |
+| Planning | Watching what Denden picks: #672, from its pick of 00 UTC on 2 January, is the first change that Denden chose, wrote, had reviewed and landed with no session in between. A trial that judges the seven pieces of [updates without a gap](roadmap.md#den-stays-reachable), and on which nobody acts yet ([why](v2.md#what-a-project-is)) | The Git work of a choice out of the loop that starts everything, then #535 |
 | Invariants | One policy of [recovery](design.md#outages) for all workers (#613), on `main` since the evening of 1 January: a service that is away no longer ends a task within seconds | Whether tasks outlast the next outage |
 | Who may act | The server checks at each write to Knowledge that the calling task may do it (#612). A model's opinion on what may land is built (#633) and in use (#635) | The same check for GitHub |
 | Self-repair | A failure that came with the running release is repaired sooner (#617). On `main` since the evening of 1 January, and a pick says what will show that it worked (#637) | Denden's own picks say what will show that they work |
@@ -160,7 +160,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 
 | Piece | Who has it | Until |
 | --- | --- | --- |
-| Choosing the next work, row 6, which runs since 01:42 UTC on 31 December, with up to twelve changes a day | A session watches it | One of its pieces has landed without a session |
+| Choosing the next work, row 6, which runs since 01:42 UTC on 31 December, with up to twelve changes a day | A session watches it | Several of its pieces have landed without a session, and were right |
 | Versions of a contract side by side, releases that need an empty Den, row 5 | A session | They run |
 | Repairs of what a request may not change, such as the test harness. A failure that came with a release is being added to [what Denden may repair itself](design.md#choosing-what-comes-next) | A session | It is on `main` |
 | Looking at pictures of pages | A session | A worker with a browser does it (row 27 of the [table](roadmap.md#what-sessions-still-do)) |
