@@ -3,7 +3,6 @@ package contract_test
 import (
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -27,7 +26,7 @@ func TestEveryContractHasItsShapeListed(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !slices.Equal(listed[key], parts) {
-			line, hint := shapeLine(listed, name, version, parts), ""
+			line, hint := contract.ShapeLine(listed, name, version, parts), ""
 			if line == key {
 				hint = "\nNothing in its shape changed. Unless something means something else now, take the raise back: " +
 					"a changed contract of a child needs none."
@@ -37,43 +36,17 @@ func TestEveryContractHasItsShapeListed(t *testing.T) {
 	}
 }
 
-// shapeLine is what a list needs to say that a version has these parts.
-func shapeLine(listed map[string][]string, name, version string, parts []string) string {
-	number, _ := strconv.Atoi(version)
-	var before []string
-	for earlier := range number {
-		if found, ok := listed[name+" "+strconv.Itoa(earlier)]; ok {
-			before = found
-		}
-	}
-	entries := parts
-	if before != nil {
-		entries = nil
-		for _, part := range before {
-			if !slices.Contains(parts, part) {
-				entries = append(entries, "-"+part)
-			}
-		}
-		for _, part := range parts {
-			if !slices.Contains(before, part) {
-				entries = append(entries, "+"+part)
-			}
-		}
-	}
-	return strings.Join(append([]string{name, version}, entries...), " ")
-}
-
 func TestALaterLineSaysOnlyWhatDiffers(t *testing.T) {
 	t.Parallel()
 	const first = "# a list\na.B 1 x y\n"
-	line := shapeLine(contract.ReadShapes(first), "a.B", "2", []string{"y", "z"})
+	line := contract.ShapeLine(contract.ReadShapes(first), "a.B", "2", []string{"y", "z"})
 	if line != "a.B 2 -x +z" {
 		t.Errorf("the line is %q", line)
 	}
 	if got := contract.ReadShapes(first + line + "\n")["a.B 2"]; !slices.Equal(got, []string{"y", "z"}) {
 		t.Errorf("version 2 has %v", got)
 	}
-	same := shapeLine(contract.ReadShapes(first), "a.B", "2", []string{"x", "y"})
+	same := contract.ShapeLine(contract.ReadShapes(first), "a.B", "2", []string{"x", "y"})
 	if got := contract.ReadShapes(first + same + "\n")["a.B 2"]; same != "a.B 2" || !slices.Equal(got, []string{"x", "y"}) {
 		t.Errorf("a version with the same shape is listed as %q, with %v", same, got)
 	}
