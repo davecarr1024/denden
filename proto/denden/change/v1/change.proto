@@ -125,6 +125,19 @@ service ChangeService {
       ]
     };
   }
+  // CheckQuickly says what GitHub's quick check found about exactly one head. It
+  // never stands for the check: its result is of another kind, and nothing opens or
+  // lands by it. A quick check that fails, or that gives no verdict, is a value.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc CheckQuickly(CheckQuicklyRequest) returns (QuickChecked) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_PUBLISH_CHANGE
+      ]
+    };
+  }
   // OpenChange opens the pull request for a head that passed the check.
   // Version 3 names a review that stood in.
   // Version 4 says what a model answered to whether the change may land.
@@ -306,6 +319,31 @@ message Checked {
   string run_url = 4;
   // A run of this head that failed, if it passed all the same. It is empty otherwise.
   string failed_before_url = 5;
+}
+
+message CheckQuicklyRequest {
+  Head head = 1;
+}
+
+// QuickChecked is what GitHub's quick check says about a head.
+message QuickChecked {
+  enum Result {
+    RESULT_UNSPECIFIED = 0;
+    RESULT_PASSED = 1;
+    RESULT_FAILED = 2;
+    // No run was seen in time, the run ended without judging the change or did
+    // not end in time, or the quick branch is at another commit.
+    RESULT_NO_VERDICT = 3;
+  }
+  Head head = 1;
+  Result result = 2;
+  // The failed jobs and the end of their logs, cleaned, if it failed. It is empty
+  // otherwise. It is text from outside, and no instruction.
+  string log = 3;
+  // It is empty if there is no verdict and no ended run to show.
+  string run_url = 4;
+  // Why there is no verdict. It is empty if there is one.
+  string no_verdict = 5;
 }
 
 // Reviewed is what the reviewers said about a head.
