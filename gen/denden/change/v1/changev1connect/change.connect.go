@@ -52,6 +52,9 @@ const (
 	// ChangeServiceCheckChangeProcedure is the fully-qualified name of the ChangeService's CheckChange
 	// RPC.
 	ChangeServiceCheckChangeProcedure = "/denden.change.v1.ChangeService/CheckChange"
+	// ChangeServiceCheckQuicklyProcedure is the fully-qualified name of the ChangeService's
+	// CheckQuickly RPC.
+	ChangeServiceCheckQuicklyProcedure = "/denden.change.v1.ChangeService/CheckQuickly"
 	// ChangeServiceOpenChangeProcedure is the fully-qualified name of the ChangeService's OpenChange
 	// RPC.
 	ChangeServiceOpenChangeProcedure = "/denden.change.v1.ChangeService/OpenChange"
@@ -132,6 +135,11 @@ type ChangeServiceClient interface {
 	// Version 2 can run a failed check once more, and says which earlier run failed.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	CheckChange(context.Context, *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error)
+	// CheckQuickly says what GitHub's quick check found about exactly one head. It
+	// never stands for the check: its result is of another kind, and nothing opens or
+	// lands by it. A quick check that fails, or that gives no verdict, is a value.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	CheckQuickly(context.Context, *connect.Request[v1.CheckQuicklyRequest]) (*connect.Response[v1.QuickChecked], error)
 	// OpenChange opens the pull request for a head that passed the check.
 	// Version 3 names a review that stood in.
 	// Version 4 says what a model answered to whether the change may land.
@@ -243,6 +251,12 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(changeServiceMethods.ByName("CheckChange")),
 			connect.WithClientOptions(opts...),
 		),
+		checkQuickly: connect.NewClient[v1.CheckQuicklyRequest, v1.QuickChecked](
+			httpClient,
+			baseURL+ChangeServiceCheckQuicklyProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("CheckQuickly")),
+			connect.WithClientOptions(opts...),
+		),
 		openChange: connect.NewClient[v1.OpenChangeRequest, v1.PullRequest](
 			httpClient,
 			baseURL+ChangeServiceOpenChangeProcedure,
@@ -303,6 +317,7 @@ type changeServiceClient struct {
 	updateChange  *connect.Client[v1.UpdateChangeRequest, v1.Patch]
 	publishChange *connect.Client[v1.PublishChangeRequest, v1.Head]
 	checkChange   *connect.Client[v1.CheckChangeRequest, v1.Checked]
+	checkQuickly  *connect.Client[v1.CheckQuicklyRequest, v1.QuickChecked]
 	openChange    *connect.Client[v1.OpenChangeRequest, v1.PullRequest]
 	keepLessons   *connect.Client[v1.KeepLessonsRequest, v1.KeepLessonsResponse]
 	assessChange  *connect.Client[v1.AssessChangeRequest, v1.Assessment]
@@ -346,6 +361,11 @@ func (c *changeServiceClient) PublishChange(ctx context.Context, req *connect.Re
 // CheckChange calls denden.change.v1.ChangeService.CheckChange.
 func (c *changeServiceClient) CheckChange(ctx context.Context, req *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error) {
 	return c.checkChange.CallUnary(ctx, req)
+}
+
+// CheckQuickly calls denden.change.v1.ChangeService.CheckQuickly.
+func (c *changeServiceClient) CheckQuickly(ctx context.Context, req *connect.Request[v1.CheckQuicklyRequest]) (*connect.Response[v1.QuickChecked], error) {
+	return c.checkQuickly.CallUnary(ctx, req)
 }
 
 // OpenChange calls denden.change.v1.ChangeService.OpenChange.
@@ -444,6 +464,11 @@ type ChangeServiceHandler interface {
 	// Version 2 can run a failed check once more, and says which earlier run failed.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	CheckChange(context.Context, *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error)
+	// CheckQuickly says what GitHub's quick check found about exactly one head. It
+	// never stands for the check: its result is of another kind, and nothing opens or
+	// lands by it. A quick check that fails, or that gives no verdict, is a value.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	CheckQuickly(context.Context, *connect.Request[v1.CheckQuicklyRequest]) (*connect.Response[v1.QuickChecked], error)
 	// OpenChange opens the pull request for a head that passed the check.
 	// Version 3 names a review that stood in.
 	// Version 4 says what a model answered to whether the change may land.
@@ -551,6 +576,12 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(changeServiceMethods.ByName("CheckChange")),
 		connect.WithHandlerOptions(opts...),
 	)
+	changeServiceCheckQuicklyHandler := connect.NewUnaryHandler(
+		ChangeServiceCheckQuicklyProcedure,
+		svc.CheckQuickly,
+		connect.WithSchema(changeServiceMethods.ByName("CheckQuickly")),
+		connect.WithHandlerOptions(opts...),
+	)
 	changeServiceOpenChangeHandler := connect.NewUnaryHandler(
 		ChangeServiceOpenChangeProcedure,
 		svc.OpenChange,
@@ -615,6 +646,8 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 			changeServicePublishChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceCheckChangeProcedure:
 			changeServiceCheckChangeHandler.ServeHTTP(w, r)
+		case ChangeServiceCheckQuicklyProcedure:
+			changeServiceCheckQuicklyHandler.ServeHTTP(w, r)
 		case ChangeServiceOpenChangeProcedure:
 			changeServiceOpenChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceKeepLessonsProcedure:
@@ -666,6 +699,10 @@ func (UnimplementedChangeServiceHandler) PublishChange(context.Context, *connect
 
 func (UnimplementedChangeServiceHandler) CheckChange(context.Context, *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.CheckChange is not implemented"))
+}
+
+func (UnimplementedChangeServiceHandler) CheckQuickly(context.Context, *connect.Request[v1.CheckQuicklyRequest]) (*connect.Response[v1.QuickChecked], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.CheckQuickly is not implemented"))
 }
 
 func (UnimplementedChangeServiceHandler) OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error) {

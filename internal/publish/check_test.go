@@ -1,15 +1,26 @@
 package publish_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
+
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
+	"github.com/davecarr1024/denden/internal/testkit/worktest"
 )
 
 // checking is the context of an attempt that looks at a check.
@@ -117,6 +128,263 @@ func TestARunWithoutJobsSaysHowItEnded(t *testing.T) {
 		hub.Finish(branch, "startup_failure")
 		if verdict := look(); verdict != nil && !strings.Contains(verdict.Log, "startup_failure") {
 			t.Fatalf("got %+v", verdict)
+		}
+	}
+}
+
+// quickRuns adds a run of the quick check to what the stand-in for GitHub shows,
+// which starts runs of the check only.
+type quickRuns struct {
+	mu   sync.Mutex
+	runs []github.Run
+	jobs []github.Job
+	// refuse has the next look at a quick branch refused.
+	refuse bool
+}
+
+func (q *quickRuns) set(status, conclusion string, jobs ...github.Job) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.runs = []github.Run{{
+		ID: 1000, Path: ".github/workflows/quick.yml", Status: status, Conclusion: conclusion, URL: "https://github.test/runs/1000",
+	}}
+	q.jobs = jobs
+}
+
+// client returns a client of the stand-in that sees these runs too.
+func (q *quickRuns) client(hub *githubtest.GitHub) github.Client {
+	client := hub.Client()
+	under := client.HTTP.Transport
+	client.HTTP = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		q.mu.Lock()
+		defer q.mu.Unlock()
+		status := http.StatusOK
+		answer := func(text []byte) *http.Response {
+			return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(text)), Request: r}
+		}
+		switch {
+		case q.refuse && strings.Contains(r.URL.Path, "quick/"):
+			q.refuse, status = false, http.StatusUnprocessableEntity
+			return answer([]byte(`{"message": "no"}`)), nil
+		case strings.HasSuffix(r.URL.Path, "/actions/jobs/2000/logs"):
+			return answer([]byte("--- FAIL: TestA\n")), nil
+		case strings.HasSuffix(r.URL.Path, "/actions/runs/1000/jobs"):
+			text, err := json.Marshal(map[string]any{"jobs": q.jobs})
+			return answer(text), err
+		case !strings.HasSuffix(r.URL.Path, "/actions/runs"):
+			return under.RoundTrip(r)
+		}
+		response, err := under.RoundTrip(r)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = response.Body.Close() }()
+		var listed struct {
+			Total int          `json:"total_count"`
+			Runs  []github.Run `json:"workflow_runs"`
+		}
+		if err := json.NewDecoder(response.Body).Decode(&listed); err != nil {
+			return nil, err
+		}
+		listed.Total += len(q.runs)
+		listed.Runs = append(listed.Runs, q.runs...)
+		text, err := json.Marshal(listed)
+		return answer(text), err
+	})}
+	return client
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// brokenJob is a job of the quick check that judged the change.
+func brokenJob() github.Job {
+	return github.Job{ID: 2000, Name: "part (test)", Conclusion: "failure", Steps: []github.Step{{Name: "Run scripts/quick.sh", Conclusion: "failure"}}}
+}
+
+func TestTheQuickCheckSaysWhatItFoundOrThatItWillNot(t *testing.T) {
+	fetching := github.Job{ID: 2000, Name: "plan", Conclusion: "failure", Steps: []github.Step{{Name: "Run actions/checkout@v7", Conclusion: "failure"}}}
+	late := github.Job{ID: 2000, Name: "part (test)", Conclusion: "cancelled"}
+	for name, test := range map[string]struct {
+		status, conclusion string
+		job                github.Job
+		waits, passed      bool
+		log, none          string
+	}{
+		"running":          {status: "in_progress", waits: true},
+		"passed":           {status: "completed", conclusion: "success", passed: true},
+		"failed":           {status: "completed", conclusion: "failure", job: brokenJob(), log: "--- FAIL: TestA"},
+		"nothing to fetch": {status: "completed", conclusion: "failure", job: fetching, none: "without judging"},
+		"out of time":      {status: "completed", conclusion: "failure", job: late, none: "without judging"},
+		"cancelled":        {status: "completed", conclusion: "cancelled", none: "without judging"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			hub := githubtest.New(t, nil)
+			runs := &quickRuns{}
+			runs.set(test.status, test.conclusion, test.job)
+			got, err := publish.CheckQuick(checking(t), runs.client(hub), hub.Base, time.Now())
+			if err != nil || (got == nil) != test.waits {
+				t.Fatalf("got %+v, %v", got, err)
+			}
+			if got != nil && (got.Passed != test.passed || !strings.Contains(got.Log, test.log) || (got.Log == "") != (test.log == "") ||
+				!strings.Contains(got.NoVerdict, test.none) || (got.NoVerdict == "") != (test.none == "")) {
+				t.Errorf("got %+v", got)
+			}
+		})
+	}
+}
+
+func TestAQuickCheckThatNeverStartsGivesNoVerdict(t *testing.T) {
+	hub := githubtest.New(t, nil)
+	client := hub.Client()
+	look := func(after time.Duration) *publish.Quick {
+		t.Helper()
+		got, err := publish.CheckQuick(checking(t), client, hub.Base, time.Now().Add(after))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := look(time.Hour); got != nil {
+		t.Fatalf("got %+v without a branch", got)
+	}
+	if err := client.CreateBranch(checking(t), "quick/denden-"+hub.Base, hub.Base); err != nil {
+		t.Fatal(err)
+	}
+	if got := look(0); got != nil {
+		t.Fatalf("got %+v of a new branch", got)
+	}
+	if got := look(time.Hour); got == nil || got.Passed || !strings.Contains(got.NoVerdict, "started no run") {
+		t.Fatalf("got %+v", got)
+	}
+	client.HTTP = &http.Client{Transport: failing{http.MethodGet, "/activity", http.DefaultTransport}}
+	if got, err := publish.CheckQuick(checking(t), client, hub.Base, time.Now()); err == nil {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestAFailingGitHubFailsTheQuickLook(t *testing.T) {
+	for _, path := range []string{"/actions/runs", "/jobs", "/logs"} {
+		t.Run(path, func(t *testing.T) {
+			hub := githubtest.New(t, nil)
+			runs := &quickRuns{}
+			runs.set("completed", "failure", brokenJob())
+			client := runs.client(hub)
+			client.HTTP = &http.Client{Transport: failing{http.MethodGet, path, client.HTTP.Transport}}
+			if got, err := publish.CheckQuick(checking(t), client, hub.Base, time.Now()); err == nil {
+				t.Fatalf("got %+v", got)
+			}
+		})
+	}
+}
+
+func TestAQuickPassIsNoProofForOpeningOrLanding(t *testing.T) {
+	t.Parallel()
+	o := publishing(t)
+	o.first.Stop()
+	o.first.Wait()
+	runs := &quickRuns{}
+	client := runs.client(o.hub)
+	o.Worker("quick", publish.Publisher{
+		Hub: client, Tasks: o.Tasks, Wait: 100 * time.Millisecond, LocalRepositories: o.hub.Repositories, Now: time.Now,
+		Stopped: func(context.Context) (bool, error) { return false, nil }, Held: unheld,
+	}.Implementations()...).Start()
+	patch := o.patch("echo b >> docs/a.md")
+	head, err := o.publish("publish", patch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	asking := worktest.Ask(o.Office, "quick", publish.CheckQuickly, &changev1.CheckQuicklyRequest{Head: head})
+	o.Until(asking.ID, "postponed", func(task *taskv1.Task) bool { return len(task.Attempts) > 1 })
+	if _, found := o.hub.Branches()["quick/denden-"+head.Repository.Commit]; !found {
+		t.Fatalf("no quick check was started: %v", o.hub.Branches())
+	}
+	runs.set("completed", "success")
+	quick, err := worktest.Await(o.Office, asking)
+	if err != nil || quick.Result != changev1.QuickChecked_RESULT_PASSED || !proto.Equal(quick.Head, head) {
+		t.Fatalf("got %v, %v", quick, err)
+	}
+	// Landing asks GitHub the same way as opening does.
+	if verdict, err := publish.Check(checking(t), client, head.Repository.Commit, "", time.Now()); err != nil || verdict != nil {
+		t.Fatalf("the quick check counted as the check: %+v, %v", verdict, err)
+	}
+	claimed := &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED, RunUrl: quick.RunUrl}
+	_, err = worktest.Await(o.Office, worktest.Ask(o.Office, "open", publish.OpenChange, &changev1.OpenChangeRequest{Patch: patch, Checked: claimed}))
+	if err == nil || !strings.Contains(err.Error(), "has not passed") {
+		t.Fatalf("a quick pass opened a pull request: %v", err)
+	}
+}
+
+func TestTheQuickCheckTaskSaysEachResult(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		conclusion string
+		want       changev1.QuickChecked_Result
+	}{
+		"it fails":   {"failure", changev1.QuickChecked_RESULT_FAILED},
+		"no verdict": {"cancelled", changev1.QuickChecked_RESULT_NO_VERDICT},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o := publishing(t)
+			o.first.Stop()
+			o.first.Wait()
+			// A look that GitHub refuses is tried again.
+			runs := &quickRuns{refuse: true}
+			runs.set("completed", test.conclusion, brokenJob())
+			o.Worker("quick", publish.Publisher{
+				Hub: runs.client(o.hub), Tasks: o.Tasks, Wait: 100 * time.Millisecond, LocalRepositories: o.hub.Repositories,
+				Now: time.Now, Held: unheld,
+			}.Implementations()...).Start()
+			head, err := o.publish("publish", o.patch("echo b >> docs/a.md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := worktest.Await(o.Office, worktest.Ask(o.Office, "quick", publish.CheckQuickly, &changev1.CheckQuicklyRequest{Head: head}))
+			if err != nil || got.Result != test.want {
+				t.Fatalf("got %v, %v", got, err)
+			}
+			unpublished := proto.CloneOf(head)
+			unpublished.Repository.Commit = o.hub.Base
+			_, err = worktest.Await(o.Office, worktest.Ask(o.Office, "other", publish.CheckQuickly, &changev1.CheckQuicklyRequest{Head: unpublished}))
+			if err == nil || !strings.Contains(err.Error(), "not published") {
+				t.Errorf("got %v", err)
+			}
+		})
+	}
+}
+
+func TestAQuickVerdictIsAboutItsHeadAndSaysWhatItMust(t *testing.T) {
+	head := &changev1.Head{Branch: "a"}
+	packed := func(value proto.Message) *anypb.Any {
+		t.Helper()
+		out, err := anypb.New(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	in := packed(&changev1.CheckQuicklyRequest{Head: head})
+	const (
+		passed = changev1.QuickChecked_RESULT_PASSED
+		failed = changev1.QuickChecked_RESULT_FAILED
+		none   = changev1.QuickChecked_RESULT_NO_VERDICT
+	)
+	for i, test := range []struct {
+		out  *changev1.QuickChecked
+		fine bool
+	}{
+		{&changev1.QuickChecked{Head: head, Result: passed}, true},
+		{&changev1.QuickChecked{Head: head, Result: failed, Log: "x"}, true},
+		{&changev1.QuickChecked{Head: head, Result: none, NoVerdict: "x"}, true},
+		{&changev1.QuickChecked{Head: &changev1.Head{Branch: "b"}, Result: passed}, false},
+		{&changev1.QuickChecked{Head: head}, false},
+		{&changev1.QuickChecked{Head: head, Result: failed}, false},
+		{&changev1.QuickChecked{Head: head, Result: none}, false},
+	} {
+		if _, err := publish.CheckQuickly.CheckOutput(in, packed(test.out)); (err == nil) != test.fine {
+			t.Errorf("case %d: got %v", i, err)
 		}
 	}
 }

@@ -21,6 +21,11 @@ const (
 	checks = 3
 	// runStarts is how long GitHub may take to start the run of a new branch.
 	runStarts = 10 * time.Minute
+	// quickWorkflow is the quick check, which never counts as the check.
+	quickWorkflow = ".github/workflows/quick.yml"
+	// quickStarts is how long GitHub may take to start a quick check. It is short,
+	// because going on without one loses only time.
+	quickStarts = 5 * time.Minute
 )
 
 // ErrNoRun says that GitHub started no run for a head, however often it was
@@ -50,11 +55,77 @@ type Verdict struct {
 
 // checkRuns lists the runs of the check on a commit.
 func checkRuns(ctx context.Context, hub github.Client, commit string) ([]github.Run, error) {
+	return runsOf(ctx, hub, commit, workflow)
+}
+
+// runsOf lists the runs of one workflow on a commit.
+func runsOf(ctx context.Context, hub github.Client, commit, file string) ([]github.Run, error) {
 	runs, err := hub.Runs(ctx, commit)
 	return slices.DeleteFunc(runs, func(run github.Run) bool {
 		path, _, _ := strings.Cut(run.Path, "@")
-		return path != workflow
+		return path != file
 	}), err
+}
+
+// quickRef names the branch that starts the quick check of a head.
+func quickRef(commit string) string { return "quick/denden-" + commit }
+
+// Quick is what GitHub's quick check says about a head. It is no Verdict, so that
+// nothing takes it for the check.
+type Quick struct {
+	Passed bool
+	// NoVerdict says why there will be no verdict. It is empty if there is one.
+	NoVerdict string
+	// Log says why the quick check failed. It is empty otherwise.
+	Log string
+	URL string
+}
+
+// CheckQuick looks once at the quick check of a head that is on its quick branch.
+// It returns nothing while that is to be waited for. No run is started again: the
+// check judges the head in any case.
+func CheckQuick(ctx context.Context, hub github.Client, commit string, now time.Time) (*Quick, error) {
+	runs, err := runsOf(ctx, hub, commit, quickWorkflow)
+	if err != nil {
+		return nil, err
+	}
+	running := false
+	for _, run := range runs {
+		if run.Status == "completed" && run.Conclusion == "success" {
+			return &Quick{Passed: true, URL: run.URL}, nil
+		}
+		running = running || run.Status != "completed"
+	}
+	if running {
+		return nil, nil
+	}
+	for _, run := range runs {
+		if run.Conclusion != "failure" {
+			continue
+		}
+		jobs, err := hub.Jobs(ctx, run.ID)
+		if err != nil {
+			return nil, err
+		}
+		// A job that was cancelled, such as for its time, judged nothing.
+		broken := slices.DeleteFunc(failedJobs(jobs), func(job github.Job) bool { return job.Conclusion != "failure" })
+		if len(broken) == 0 || outside(broken) {
+			continue
+		}
+		log, err := failureLog(ctx, hub, run, broken)
+		if err != nil {
+			return nil, err
+		}
+		return &Quick{Log: log, URL: run.URL}, nil
+	}
+	if len(runs) > 0 {
+		return &Quick{NoVerdict: "the quick check ended without judging the change", URL: runs[0].URL}, nil
+	}
+	made, known, err := hub.BranchMade(ctx, quickRef(commit))
+	if err != nil || !known || now.Sub(made) < quickStarts {
+		return nil, err
+	}
+	return &Quick{NoVerdict: "GitHub started no run of the quick check"}, nil
 }
 
 // failedRun returns the address of a run that failed on the change itself, and
