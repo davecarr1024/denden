@@ -244,6 +244,16 @@ header button.tool { display: none; }
 #goal li p, #outside li p, #project li p { margin: .35rem 0; }
 #project .flag { color: var(--asks); }
 #project blockquote { margin: .35rem 0 .35rem 1rem; }
+#project .pieces { list-style: none; padding-left: 0; }
+#project .shape { width: .72em; height: .72em; fill: none; stroke: currentColor; stroke-width: 1.4; }
+#project .shape .fill { fill: currentColor; }
+/* What an address names is a fold or the anchor at the top of one, and both end
+   below the header. */
+#project details { position: relative; scroll-margin-top: 10rem; }
+#project details > span[id] { position: absolute; top: 0; scroll-margin-top: 10rem; }
+@media (max-width: 49.99rem), (max-height: 30rem) {
+  #project details, #project details > span[id] { scroll-margin-top: 3.5rem; }
+}
 /* The picture and the strict count fit into one screen of a phone. */
 #goal .answer { font-size: 1.1rem; font-weight: 700; }
 #helped > :is(p, ul) { margin: .35rem 0; }

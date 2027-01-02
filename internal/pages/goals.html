@@ -28,13 +28,11 @@
 <p><a href="/world">The map of the plan</a></p>
 <span id="plan-rows"></span>{{/* Inside the fold, so that the world's link opens it without scripts. */}}
 {{range .Problems}}<p class="flag">{{.}}</p>
-{{end}}{{if .Stands}}<p>{{template "planunder" .}}</p>
 {{end}}{{with .Rows}}<ol>{{range .}}<li value="{{.Number}}"><details data-fold="plan {{.Number}}"><summary>{{text .Title}}{{with .Where}} <span class="why">— {{text .}}</span>{{end}}</summary><span id="row-{{.Number}}"></span>
-{{with .Now}}<p class="why">Requests now</p>
+{{/* A row with pieces has them first. */}}{{if .Shown}}{{template "pieces" .Shown}}{{end}}{{with .Now}}<p class="why">Requests now</p>
 {{range .}}<p><a href="{{link .ID}}">{{text .Name}}</a></p>
-{{end}}{{end}}{{template "planrow" .}}{{if .Shown}}{{template "pieces" .Shown}}{{else if .Unbroken}}<p class="why">Not broken into pieces yet.</p>{{else}}<p class="why">The pieces of this row are not known.</p>{{end}}</details></li>
+{{end}}{{end}}{{template "planrow" .}}{{if not .Shown}}{{if .Unbroken}}<p class="why">Not broken into pieces yet.</p>{{else}}<p class="why">The pieces of this row are not known.</p>{{end}}{{end}}</details></li>
 {{end}}</ol>
-{{end}}{{range .Sources}}<p class="why">From {{.Path}} on main at revision {{text .Revision}}, read {{template "time" .ReadAt}}.</p>
 {{end}}</details></section>
 {{end}}
 

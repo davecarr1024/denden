@@ -17,6 +17,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	upkeepv1 "github.com/davecarr1024/denden/gen/denden/upkeep/v1"
 	"github.com/davecarr1024/denden/internal/pages"
+	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/upkeep"
 )
 
@@ -142,7 +143,8 @@ func TestEachPieceShowsTheStateOfTheLastCheckThatSucceeded(t *testing.T) {
 	read()
 	body := read() // The check is kept between readings.
 	shows(t, body, "<p>Denden develops itself.</p>", "0 requests now, 0 of them with no recorded place in the plan.",
-		"Not broken into pieces yet.", `<span id="row-2"></span>`, `<span id="done"></span>`,
+		"Not broken into pieces yet.", `<span id="row-2"></span>`, `<span id="piece-done"></span>`, `data-shape="partly"`,
+		"Of 7 pieces 1 is done, 1 holding, 1 partly there, 1 not holding, 1 not started, 1 not checked and 1 not known, by the check of 1 January 2027.",
 		"The piece none <span class=\"why\">— not started</span>", "The piece partly <span class=\"why\">— partly there</span>",
 		"The piece done <span class=\"why\">— done</span>", "The piece holds <span class=\"why\">— holds</span>",
 		"The piece broken <span class=\"why\">— does not hold</span>", "The piece unsure <span class=\"why\">— not known</span>",
@@ -158,8 +160,8 @@ func TestEachPieceShowsTheStateOfTheLastCheckThatSucceeded(t *testing.T) {
 		t.Errorf("want one row without pieces:\n%s", body)
 	}
 	// Only one verdict has an attempt of a judge, which names its model.
-	if strings.Count(body, "Judged by Denden on") != 1 || strings.Count(body, "Model:") != 1 || strings.Contains(body, "newer notes") {
-		t.Errorf("want one verdict of this check, and no newer notes:\n%s", body)
+	if strings.Count(body, "Judged by Denden on") != 1 || strings.Count(body, "Model:") != 1 || strings.Contains(body, "different notes") {
+		t.Errorf("want one verdict of this check, and no different notes:\n%s", body)
 	}
 }
 
@@ -180,7 +182,7 @@ func TestNewerNotesLeaveTheStateAndAreSaid(t *testing.T) {
 	t.Parallel()
 	roadmap := strings.ReplaceAll(piecedRoadmap("It is"), "looked at.", "looked at again.")
 	shows(t, projectOf(t, map[string]any{"docs/roadmap.md": roadmap}, aCheck(t, "It is"))(),
-		"The piece done <span class=\"why\">— done</span>", "There are newer notes than the last check.")
+		"The piece done <span class=\"why\">— done</span>", "There are different notes from those that the last check judged.")
 }
 
 func TestNotesThatTheJudgeWasNotGivenAreNotCalledNewer(t *testing.T) {
@@ -198,8 +200,8 @@ func TestNotesThatTheJudgeWasNotGivenAreNotCalledNewer(t *testing.T) {
 	roadmap := strings.ReplaceAll(piecedRoadmap("It is"), "looked at.", "looked at again.")
 	body := projectOf(t, map[string]any{"docs/roadmap.md": roadmap}, check)()
 	shows(t, body, "The piece done <span class=\"why\">— done</span>")
-	if strings.Contains(body, "newer notes") {
-		t.Errorf("calls notes newer that were left out:\n%s", body)
+	if strings.Contains(body, "different notes") {
+		t.Errorf("calls notes different that were left out:\n%s", body)
 	}
 }
 
@@ -212,7 +214,8 @@ func TestAFullListWithoutACheckOfDendenDoesNotSayThatThereWasNone(t *testing.T) 
 		check.checks = append(check.checks, others)
 	}
 	body := projectOf(t, map[string]any{"docs/roadmap.md": piecedRoadmap("It is")}, check)()
-	shows(t, body, "No successful check that Denden started is among the latest checks of the pieces.")
+	shows(t, body, "No successful check that Denden started is among the latest checks of the pieces.",
+		"The piece done <span class=\"why\">— not known</span>")
 	if strings.Contains(body, "has not checked") {
 		t.Errorf("says that Denden never checked:\n%s", body)
 	}
@@ -314,7 +317,8 @@ func TestThePageSaysWhatLastsInPlainWords(t *testing.T) {
 	shows(t, body, "docs/roadmap.md at revision abc123, version 1", ".denden/project.json at revision abc123",
 		"docs/decisions.md at revision abc123")
 	shows(t, body, "Denden is set to land its own ordinary changes.", "first put to a model", "Denden may start 2 changes of its own a day.",
-		"with a passkey, a change of: a/.", "Where nothing breaks, the step is “rule”, for: b/.", "Decision of day 12.", "<pre>")
+		"a signed yes of the owner can land a change of: a/.", "Where nothing breaks, the step is at least “rule”, for: b/.",
+		"the highest that matches it counts", "Decision of day 12.", "<pre>")
 	if strings.Contains(body, "Decision of day 01.") || strings.Index(body, "day 12.") > strings.Index(body, "day 10.") {
 		t.Errorf("want the latest ten, newest first:\n%s", body)
 	}
@@ -326,7 +330,48 @@ func TestThePageSaysWhatLastsInPlainWords(t *testing.T) {
 
 func TestProjectSaysThatDendenCannotBeRead(t *testing.T) {
 	t.Parallel()
-	if answer, _ := open(&flaky{failAt: 1}, "/project"); answer.Code != http.StatusServiceUnavailable {
-		t.Errorf("status = %d, want 503", answer.Code)
+	api := around(&flaky{failAt: 1}) // The first call lists the requests.
+	api.Knowledge = nil
+	answer := httptest.NewRecorder()
+	pages.Handler(api, "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/project", nil))
+	if answer.Code != http.StatusOK || strings.Contains(answer.Body.String(), "secret") {
+		t.Fatalf("status = %d, want 200 and no detail:\n%s", answer.Code, answer.Body)
+	}
+	shows(t, answer.Body.String(), "The requests cannot be read now, so those under way are not known.",
+		"The project documents cannot be read, as these pages are served without Knowledge.")
+}
+
+func TestThePageStandsWithoutTheHolds(t *testing.T) {
+	t.Parallel()
+	knowledge := shelved(t, map[string]any{"docs/roadmap.md": piecedRoadmap("It is")})
+	api := around(checked{changing{tree: []*taskv1.Task{}}, knowledge})
+	api.Knowledge = knowledge
+	api.Holdings = func(context.Context) (map[string][]scheduler.Holding, error) { return nil, errors.New("broken") }
+	answer := httptest.NewRecorder()
+	pages.Handler(api, "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/project", nil))
+	if answer.Code != http.StatusOK {
+		t.Fatalf("status = %d:\n%s", answer.Code, answer.Body)
+	}
+	shows(t, answer.Body.String(), "Denden develops itself.", `data-fold="plan 2"`, "<h2>The Goal</h2>", "<h2>Latest decisions</h2>")
+}
+
+func TestACheckWhoseInputCannotBeReadLeavesTheLatestUnknown(t *testing.T) {
+	t.Parallel()
+	check := aCheck(t, "It is")
+	// The failed one, which is the newest, now succeeded, with another input.
+	check.checks[0].State = taskv1.State_STATE_SUCCEEDED
+	check.checks[0].Input = anyOf(&upkeepv1.Pieces{})
+	shows(t, projectOf(t, map[string]any{"docs/roadmap.md": piecedRoadmap("It is")}, check)(),
+		"The checks of the pieces cannot be read now.", "The piece done <span class=\"why\">— not known</span>",
+		"Of 7 pieces 7 are not known.")
+}
+
+func TestAPieceWhoseKindDoesNotFitGetsNoVerdict(t *testing.T) {
+	t.Parallel()
+	roadmap := strings.Replace(piecedRoadmap("It is"), "Done when: It is done.", "Holds while: It is done.", 1)
+	body := projectOf(t, map[string]any{"docs/roadmap.md": roadmap}, aCheck(t, "It is"))()
+	shows(t, body, "The piece done <span class=\"why\">— not checked</span>", "It gets no verdict")
+	if strings.Contains(body, "Because of done.") {
+		t.Errorf("shows a verdict:\n%s", body)
 	}
 }
